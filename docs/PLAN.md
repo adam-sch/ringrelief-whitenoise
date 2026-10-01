@@ -1,0 +1,153 @@
+# ringrelief — Project Plan
+
+> Status: **v0.3**. Phase 1 (foundation) done.
+> Companion task list: [`../TODO.md`](../TODO.md)
+
+## 1. Goal
+
+A personal, browser-based sound mixer for tinnitus relief. Layer several sounds,
+set each one's volume, and **tune the pitch (frequency) of a sound to match the
+ringing in your ears**. Playback is continuous, with no audible loop seams.
+
+- **Primary device:** an Android phone (Chrome). Also desktop browsers on PC and macOS.
+  iOS is out of scope.
+- **Hosting:** Vercel and/or a local Mac server.
+- **Secondary goal:** a React refresher that shows current, clean practices. The code
+  will be reviewed.
+
+## 2. Tech stack
+
+| Concern         | Choice                                                                                       | Why                                                                                                                       |
+| --------------- | -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| Framework       | **Next.js 16** (App Router)                                                                  | Current recommended React framework. Deploys to Vercel with no config and runs on a Mac via `next start`.                 |
+| UI library      | **React 19**                                                                                 | Ships with Next 16.                                                                                                       |
+| Language        | **JavaScript (ES modules) + JSDoc**                                                          | No TypeScript. JSDoc on public functions gives editor hints without a build step.                                         |
+| Styling         | **Tailwind CSS v4**                                                                          | Configured in CSS with `@theme` (no `tailwind.config.js`). Minimal styling until we pick a theme.                         |
+| Audio           | **Web Audio API** (native, no library)                                                       | Exact gain and frequency control, plus noise generated in real time. Details in §4.                                       |
+| State           | **React state + Context** (`useReducer`)                                                     | The mixer state is small. Zustand is the fallback if it grows.                                                            |
+| Persistence     | `localStorage`                                                                               | Saves the last mix and presets. No backend.                                                                               |
+| Lint / format   | **ESLint flat config** (`eslint-config-next`) + **Prettier** + `prettier-plugin-tailwindcss` | Standard setup. The Tailwind plugin sorts class names automatically.                                                      |
+| Unit tests      | **Vitest** + **React Testing Library**                                                       | Fast and ESM-native.                                                                                                      |
+| E2E (later)     | **Playwright**                                                                               | Smoke tests in a real browser.                                                                                            |
+| Package manager | **pnpm**                                                                                     | Faster installs, strict dependency resolution, and a disk-efficient store. Pinned via `packageManager` in `package.json`. |
+| Node            | Pinned with `.nvmrc` and `engines`                                                           | So Vercel, the Mac server, and every dev machine run the same version.                                                    |
+| CI (later)      | GitHub Actions: lint, test, build                                                            | Quality gate.                                                                                                             |
+
+Explicitly **not** included for now: TypeScript, a component library, a database,
+auth, or an audio library (Howler, Tone.js).
+
+## 3. Proposed folder structure
+
+```
+ringrelief-whitenoise/
+├─ AGENTS.md                 # Tool-agnostic AI instructions (single source of truth)
+├─ CLAUDE.md                 # Claude Code entry point → imports AGENTS.md + Claude-specific notes
+├─ TODO.md                   # Running task list (you + Claude)
+├─ docs/
+│  ├─ PLAN.md                # This file
+│  └─ decisions/             # Short ADRs ("why we chose X")
+├─ .claude/
+│  ├─ settings.json          # Shared, committed: permissions allowlist, hooks
+│  ├─ settings.local.json    # Personal, git-ignored
+│  ├─ skills/                # Project skills (added when a workflow repeats)
+│  └─ agents/                # Project subagents (added when needed)
+├─ .idea/                    # Committed (shared across your machines); its own .gitignore excludes personal state
+├─ public/
+│  └─ sounds/                # Recorded loops, once sourced (Phase 4)
+├─ src/
+│  ├─ app/                   # Next.js routes: layout.js, page.js, globals.css
+│  ├─ components/            # Presentational React components
+│  ├─ features/mixer/        # Mixer feature: context, reducer, hooks, composed UI
+│  ├─ lib/audio/             # Framework-free audio engine (no React imports)
+│  │  ├─ engine.js           # AudioContext, master gain, add/remove/update channels
+│  │  ├─ sources/            # Source factories (noise, tone, later buffer loops)
+│  │  └─ worklets/           # AudioWorklet processors (white/pink/brown noise)
+│  └─ data/sounds.js         # Sound catalog
+└─ colocated *.test.js
+```
+
+**Main architecture rule:** the audio engine in `src/lib/audio` is plain JavaScript
+and does not import React. React talks to it through a single hook (`useMixer`).
+
+## 4. Audio approach
+
+- **One `AudioContext`**, created on the first user gesture (browser autoplay rules).
+- **Channel graph:** each active sound gets its own channel:
+  `source → filter (pitch) → GainNode → master GainNode → destination`.
+- **Generated noise** (white, pink, brown) comes from an **AudioWorklet**: no files,
+  never repeats, no seams.
+- **Pitch matching** is the core tinnitus feature. "Pitch" means different things
+  for different sources:
+  - **Tone** (sine, maybe others later): an `OscillatorNode` whose frequency is the
+    pitch. This is used to _find_ your tinnitus frequency.
+  - **Noise:** noise has no single pitch. We "tune" it with a `BiquadFilterNode`:
+    - _band-pass_ centers the noise on your frequency, or
+    - _notch_ removes your frequency from the noise ("notched noise").
+
+    Which of these to offer is a decision for later (see §7).
+
+  - Frequency changes ramp smoothly (`setTargetAtTime`) to avoid clicks. The slider
+    maps logarithmically so it matches how we hear pitch, with fine-tune steps for
+    exact matching.
+- **Volume** ramps smoothly on a perceptual curve. A master volume cap protects your
+  hearing.
+- **Recorded sounds** (Phase 4) are decoded into an `AudioBuffer` and looped with
+  `AudioBufferSourceNode.loop = true`, which loops gaplessly.
+- **Android background playback:** we'll use the **Media Session API** (lock-screen
+  controls and metadata) and check that audio keeps playing with the screen off
+  (TODO item). If Chrome suspends Web Audio in the background, we'll route the
+  output through a `MediaStreamAudioDestinationNode` into an `<audio>` element.
+
+## 5. AI tooling files
+
+| File                             | Committed? | Purpose                                                                                                                               |
+| -------------------------------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `AGENTS.md`                      | ✅         | Open, cross-tool standard (Codex, Cursor, Copilot, and others). Holds project overview, commands, conventions, and rules. Kept short. |
+| `CLAUDE.md`                      | ✅         | Claude Code reads this file. It imports `@AGENTS.md` and adds only Claude-specific notes.                                             |
+| `CLAUDE.local.md`                | ❌ ignored | Your personal notes for Claude.                                                                                                       |
+| `.claude/settings.json`          | ✅         | Shared permissions (e.g. allow `pnpm lint`, `pnpm test`) and hooks.                                                                   |
+| `.claude/settings.local.json`    | ❌ ignored | Your personal overrides.                                                                                                              |
+| `.claude/skills/<name>/SKILL.md` | ✅         | Repeatable workflows. Added only when a workflow actually repeats.                                                                    |
+| `.claude/agents/<name>.md`       | ✅         | Focused subagents. Added only when needed.                                                                                            |
+| `.mcp.json`                      | ✅         | Project-scoped MCP servers (e.g. Playwright for UI checks).                                                                           |
+| `docs/decisions/*.md`            | ✅         | Short ADRs explaining _why_, for people and agents.                                                                                   |
+
+`AGENTS.md` records the facts about the repo, and the Claude-specific files only add
+to it. Neither repeats what the code or `package.json` already says.
+
+## 6. Phases
+
+1. **Foundation:** scaffold Next 16 + Tailwind v4 (JS, `src/`, App Router) with pnpm,
+   ESLint + Prettier, Vitest, `.nvmrc`, `.gitignore`, AI files, first commit.
+2. **Audio engine MVP:** engine module, white/pink/brown worklet, tone source,
+   per-channel gain and pitch filter, master volume, play/pause, unit tests.
+3. **Mixer UI (unstyled):** tiles to toggle sounds, a volume slider and pitch control
+   per channel, master control, saved last mix.
+4. **Recorded sounds:** you source high-quality, varied recordings; we add
+   buffer-loop playback.
+5. **Theme & design:** pick a visual direction and build design tokens in `@theme`.
+6. **Tinnitus features:** frequency-matching flow, presets, sleep timer and fade,
+   volume cap.
+7. **Ship:** deploy to Vercel and/or the Mac, PWA manifest (installable on Android),
+   CI, Playwright smoke tests.
+
+## 7. Decisions log
+
+| #   | Question        | Decision                                                                              |
+| --- | --------------- | ------------------------------------------------------------------------------------- |
+| 1   | Main device     | Android phone (Chrome), plus PC and macOS browsers. No iOS.                           |
+| 2   | Mixing          | Several sounds at once, each with its own volume and pitch.                           |
+| 3   | Sound sources   | Generated only for now. You will source recordings later.                             |
+| 4   | Package manager | pnpm                                                                                  |
+| 5   | Name            | `ringrelief` (lowercase)                                                              |
+| 6   | Repo            | Placeholders removed. `.idea/` stays committed.                                       |
+| 7   | Content         | No made-up or placeholder content: no fake copy, sounds, or data.                     |
+| 8   | File extensions | `.jsx` for files with JSX, `.js` for plain logic (Vite won't parse JSX in `.js`).     |
+| 9   | React Compiler  | Enabled (Next 16 option). No manual `useMemo`/`useCallback` unless profiling says so. |
+| 10  | Node            | `.nvmrc` = 24 (LTS); `engines` = `>=24`, so local Node 26 also works.                 |
+| 11  | Fonts           | System fonts until a theme is chosen (scaffold's Geist removed).                      |
+
+### Still open (decide during Phases 2–3)
+
+- For noise channels, should pitch mean band-pass, notch, or a choice per channel?
+- Which tone shapes to offer for matching: pure sine only, or also narrow-band noise?
