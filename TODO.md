@@ -17,15 +17,20 @@ Owner tags: **[You]** = Adam · **[Claude]** = Claude Code · **[Both]** = needs
 - [x] **[Claude]** AI files: `AGENTS.md`, `CLAUDE.md` (imports AGENTS.md), `.claude/settings.json`
 - [x] **[You]** Review the scaffold, then first commit
 - [x] **[Claude]** Upgrade Next / React to latest patch
-- [ ] **[You]** Create the GitHub remote
+- [x] **[You]** Create the GitHub remote
 - [x] **[Both]** `sharp` builds stay disabled — revisit only if we use `next/image` optimization
 
 ## Next — Audio engine + mixer (Phases 2–3)
 
-- [ ] **[Claude]** Audio engine: AudioContext, channels, master gain, play/pause
-- [ ] **[Claude]** White / pink / brown noise AudioWorklet
-- [ ] **[Claude]** Tone source + per-channel pitch control (log-scale, fine-tune, click-free)
-- [ ] **[Both]** Decide what "pitch" means for noise: band-pass, notch, or a choice
+- [ ] **[You]** Review the Phase 2 PR (`feat/audio-engine`)
+- [ ] **[You]** Restart your dev server: it's still running Next 16.3.7 and returns a 500 since the upgrade
+
+- [x] **[Claude]** Audio engine: AudioContext, channels, master gain, play/pause
+- [x] **[Claude]** White / pink / brown noise AudioWorklet (level-matched, stereo)
+- [x] **[Claude]** Tone source + per-channel pitch control in the engine (click-free ramps)
+- [ ] **[Claude]** Pitch slider: log-scale mapping + fine-tune steps (Phase 3, UI)
+- [ ] **[Both]** Decide what "pitch" means for noise: band-pass, notch, or a choice (engine supports all three)
+- [ ] **[Both]** Tune relative loudness of the colors by ear (currently matched by RMS)
 - [ ] **[Claude]** Unstyled mixer UI + saved last mix
 - [ ] **[You]** Check that playback continues on Android with the screen off
 

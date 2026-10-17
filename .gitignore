@@ -45,3 +45,6 @@ next-env.d.ts
 CLAUDE.local.md
 
 # JetBrains: .idea/ is committed; its own .gitignore excludes personal state
+
+# Playwright MCP scratch output
+.playwright-mcp/

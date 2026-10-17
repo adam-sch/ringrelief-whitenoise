@@ -1,6 +1,6 @@
 # ringrelief — Project Plan
 
-> Status: **v0.3**. Phase 1 (foundation) done.
+> Status: **v0.4**. Phase 2 (audio engine) in review.
 > Companion task list: [`../TODO.md`](../TODO.md)
 
 ## 1. Goal
@@ -53,6 +53,7 @@ ringrelief-whitenoise/
 │  └─ agents/                # Project subagents (added when needed)
 ├─ .idea/                    # Committed (shared across your machines); its own .gitignore excludes personal state
 ├─ public/
+│  ├─ worklets/              # AudioWorklet processors (see ADR 0001)
 │  └─ sounds/                # Recorded loops, once sourced (Phase 4)
 ├─ src/
 │  ├─ app/                   # Next.js routes: layout.js, page.js, globals.css
@@ -61,7 +62,7 @@ ringrelief-whitenoise/
 │  ├─ lib/audio/             # Framework-free audio engine (no React imports)
 │  │  ├─ engine.js           # AudioContext, master gain, add/remove/update channels
 │  │  ├─ sources/            # Source factories (noise, tone, later buffer loops)
-│  │  └─ worklets/           # AudioWorklet processors (white/pink/brown noise)
+│  │  └─ testing/            # Web Audio fakes for unit tests
 │  └─ data/sounds.js         # Sound catalog
 └─ colocated *.test.js
 ```
