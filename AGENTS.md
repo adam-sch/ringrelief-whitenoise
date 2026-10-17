@@ -36,7 +36,11 @@ Plan and decisions: `docs/PLAN.md`. Task list: `TODO.md` — keep it updated as 
 - Server Components by default; add `"use client"` only to components that need state,
   effects, or browser APIs (all audio UI will).
 - `src/lib/audio/` is the audio engine: plain JavaScript, **no React imports**. React
-  reaches it only through the mixer hook.
+  reaches it only through the mixer hook. Its unit tests use the fakes in
+  `src/lib/audio/testing/` because jsdom has no Web Audio.
+- The noise AudioWorklet lives in `public/worklets/` and must stay self-contained (it
+  can't import from `src/`). See `docs/decisions/0001-noise-worklet-in-public.md`.
+- Record significant technical decisions as short ADRs in `docs/decisions/`.
 - Tailwind v4, configured in `src/app/globals.css` (`@theme`). No `tailwind.config.js`.
   Styling stays minimal until a theme is chosen.
 - Tests are colocated as `*.test.js` / `*.test.jsx` (Vitest + React Testing Library). Query by role/label,
