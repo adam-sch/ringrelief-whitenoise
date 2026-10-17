@@ -15,9 +15,10 @@ Owner tags: **[You]** = Adam · **[Claude]** = Claude Code · **[Both]** = needs
 - [x] **[Claude]** Vitest + React Testing Library; one passing smoke test
 - [x] **[Claude]** `.gitignore` (keep `.idea/` tracked; ignore `.claude/settings.local.json`, `CLAUDE.local.md`)
 - [x] **[Claude]** AI files: `AGENTS.md`, `CLAUDE.md` (imports AGENTS.md), `.claude/settings.json`
-- [ ] **[You]** Review the scaffold, then first commit (or ask Claude to)
+- [x] **[You]** Review the scaffold, then first commit
+- [x] **[Claude]** Upgrade Next / React to latest patch
 - [ ] **[You]** Create the GitHub remote
-- [ ] **[Both]** Decide whether to allow `sharp` builds (`pnpm-workspace.yaml`) — only needed if we use `next/image` optimization
+- [x] **[Both]** `sharp` builds stay disabled — revisit only if we use `next/image` optimization
 
 ## Next — Audio engine + mixer (Phases 2–3)
 
