@@ -1,0 +1,270 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { FADE_DURATION_MS, NOISE_PROCESSOR_NAME, NOISE_WORKLET_URL } from "./constants";
+import { createAudioEngine } from "./engine";
+import { FakeAudioContext, FakeAudioWorkletNode } from "./testing/fake-audio-context";
+
+describe("createAudioEngine", () => {
+  /** @type {FakeAudioContext} */
+  let context;
+  /** @type {ReturnType<typeof createAudioEngine>} */
+  let engine;
+
+  const masterGain = () => context.gains.find((node) => node.isConnectedTo(context.destination));
+  const lastGain = () => context.gains.at(-1);
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.stubGlobal("AudioWorkletNode", FakeAudioWorkletNode);
+    context = new FakeAudioContext();
+    engine = createAudioEngine({ createContext: () => context });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  describe("init", () => {
+    it("loads the noise worklet and creates a silent master gain", async () => {
+      await engine.init();
+
+      expect(context.audioWorklet.addModule).toHaveBeenCalledWith(NOISE_WORKLET_URL);
+      expect(masterGain().gain.value).toBe(0);
+      expect(engine.isInitialized).toBe(true);
+    });
+
+    it("creates only one context when called repeatedly", async () => {
+      const createContext = vi.fn(() => context);
+      engine = createAudioEngine({ createContext });
+
+      await Promise.all([engine.init(), engine.init()]);
+      await engine.init();
+
+      expect(createContext).toHaveBeenCalledTimes(1);
+    });
+
+    it("closes the context and allows a retry when the worklet fails to load", async () => {
+      context.audioWorklet.addModule.mockRejectedValueOnce(new Error("network"));
+
+      await expect(engine.init()).rejects.toThrow("network");
+      expect(context.close).toHaveBeenCalled();
+      expect(engine.isInitialized).toBe(false);
+
+      await engine.init();
+      expect(engine.isInitialized).toBe(true);
+    });
+  });
+
+  it("requires init before use", () => {
+    expect(() => engine.addChannel("white", { kind: "noise", color: "white", volume: 1 })).toThrow(
+      /not initialized/,
+    );
+  });
+
+  describe("play / pause", () => {
+    beforeEach(() => engine.init());
+
+    it("resumes the context and fades the master volume in", async () => {
+      engine.setMasterVolume(0.5);
+      await engine.play();
+
+      expect(context.resume).toHaveBeenCalled();
+      expect(masterGain().gain.value).toBeCloseTo(0.125);
+      expect(engine.isPlaying).toBe(true);
+    });
+
+    it("fades out, then suspends the context once the fade is inaudible", async () => {
+      await engine.play();
+      engine.pause();
+
+      expect(masterGain().gain.value).toBe(0);
+      expect(engine.isPlaying).toBe(false);
+      expect(context.suspend).not.toHaveBeenCalled();
+
+      vi.advanceTimersByTime(FADE_DURATION_MS);
+      expect(context.suspend).toHaveBeenCalled();
+    });
+
+    it("cancels the pending suspend when play is called during the fade-out", async () => {
+      await engine.play();
+      engine.pause();
+      await engine.play();
+
+      vi.advanceTimersByTime(FADE_DURATION_MS);
+      expect(context.suspend).not.toHaveBeenCalled();
+    });
+
+    it("stores the master volume while paused without changing the output", async () => {
+      engine.setMasterVolume(0.5);
+
+      expect(masterGain().gain.value).toBe(0);
+    });
+  });
+
+  describe("channels", () => {
+    beforeEach(() => engine.init());
+
+    it("adds a noise channel routed through its own gain to the master", () => {
+      engine.addChannel("pink", { kind: "noise", color: "pink", volume: 1 });
+
+      const [generator] = context.workletNodes;
+      expect(generator.name).toBe(NOISE_PROCESSOR_NAME);
+      expect(generator.options.processorOptions).toEqual({ color: "pink" });
+      expect(lastGain().isConnectedTo(masterGain())).toBe(true);
+      expect(lastGain().gain.value).toBe(1);
+      expect(engine.hasChannel("pink")).toBe(true);
+    });
+
+    it("rejects duplicate ids and unknown noise colors", () => {
+      engine.addChannel("a", { kind: "noise", color: "white", volume: 1 });
+
+      expect(() => engine.addChannel("a", { kind: "noise", color: "white", volume: 1 })).toThrow(
+        /already exists/,
+      );
+      expect(() => engine.addChannel("b", { kind: "noise", color: "blue", volume: 1 })).toThrow(
+        /Unknown noise color/,
+      );
+    });
+
+    it("ramps channel volume on the perceptual curve", () => {
+      engine.addChannel("white", { kind: "noise", color: "white", volume: 1 });
+      const gain = lastGain().gain;
+
+      engine.setChannelVolume("white", 0.5);
+
+      expect(gain.setTargetAtTime).toHaveBeenLastCalledWith(0.125, 0, expect.any(Number));
+    });
+
+    it("fades a removed channel out before releasing its nodes", () => {
+      engine.addChannel("brown", { kind: "noise", color: "brown", volume: 1 });
+      const [generator] = context.workletNodes;
+      const gain = lastGain();
+
+      engine.removeChannel("brown");
+
+      expect(engine.hasChannel("brown")).toBe(false);
+      expect(gain.gain.value).toBe(0);
+      expect(generator.port.postMessage).not.toHaveBeenCalled();
+
+      vi.advanceTimersByTime(FADE_DURATION_MS);
+      expect(generator.port.postMessage).toHaveBeenCalledWith({ type: "stop" });
+      expect(gain.connections.size).toBe(0);
+    });
+
+    it("throws for unknown channel ids", () => {
+      expect(() => engine.setChannelVolume("missing", 1)).toThrow(/No channel/);
+    });
+  });
+
+  describe("tone channels", () => {
+    beforeEach(() => engine.init());
+
+    it("plays a sine at the given frequency and ramps pitch changes", () => {
+      engine.addChannel("tone", { kind: "tone", frequency: 6000, volume: 1 });
+      const [oscillator] = context.oscillators;
+
+      expect(oscillator.type).toBe("sine");
+      expect(oscillator.frequency.value).toBe(6000);
+      expect(oscillator.start).toHaveBeenCalled();
+
+      engine.setChannelFrequency("tone", 6250);
+      expect(oscillator.frequency.setTargetAtTime).toHaveBeenCalledWith(
+        6250,
+        0,
+        expect.any(Number),
+      );
+    });
+
+    it("has no filter", () => {
+      engine.addChannel("tone", { kind: "tone", frequency: 6000, volume: 1 });
+
+      expect(() => engine.setChannelFilter("tone", { type: "notch" })).toThrow(/only noise/);
+    });
+  });
+
+  describe("noise filters", () => {
+    beforeEach(() => engine.init());
+
+    const noiseNodes = () => ({
+      generator: context.workletNodes.at(-1),
+      filter: context.filters.at(-1),
+      // The source's fixed output node is the gain the filter feeds.
+      output: context.gains.find((node) => context.filters.at(-1).isConnectedTo(node)),
+    });
+
+    it("bypasses the filter by default", () => {
+      engine.addChannel("white", { kind: "noise", color: "white", volume: 1 });
+      const { generator, filter, output } = noiseNodes();
+
+      expect(generator.isConnectedTo(output)).toBe(true);
+      expect(generator.isConnectedTo(filter)).toBe(false);
+    });
+
+    it("routes through a band-pass or notch filter at the given frequency", () => {
+      engine.addChannel("white", {
+        kind: "noise",
+        color: "white",
+        volume: 1,
+        filter: { type: "bandpass", frequency: 4000 },
+      });
+      const { generator, filter } = noiseNodes();
+
+      expect(generator.isConnectedTo(filter)).toBe(true);
+      expect(filter.type).toBe("bandpass");
+      expect(filter.frequency.value).toBe(4000);
+
+      engine.setChannelFilter("white", { type: "notch" });
+      expect(filter.type).toBe("notch");
+      expect(generator.isConnectedTo(filter)).toBe(true);
+    });
+
+    it("ramps the filter frequency when the pitch changes", () => {
+      engine.addChannel("white", {
+        kind: "noise",
+        color: "white",
+        volume: 1,
+        filter: { type: "notch", frequency: 4000 },
+      });
+      const { filter } = noiseNodes();
+
+      engine.setChannelFrequency("white", 4500);
+
+      expect(filter.frequency.setTargetAtTime).toHaveBeenCalledWith(4500, 0, expect.any(Number));
+    });
+
+    it("can switch the filter back off", () => {
+      engine.addChannel("white", {
+        kind: "noise",
+        color: "white",
+        volume: 1,
+        filter: { type: "notch", frequency: 4000 },
+      });
+      const { generator, filter, output } = noiseNodes();
+
+      engine.setChannelFilter("white", { type: "none" });
+
+      expect(generator.isConnectedTo(output)).toBe(true);
+      expect(generator.isConnectedTo(filter)).toBe(false);
+    });
+
+    it("requires a frequency before a filter can be enabled", () => {
+      engine.addChannel("white", { kind: "noise", color: "white", volume: 1 });
+
+      expect(() => engine.setChannelFilter("white", { type: "bandpass" })).toThrow(
+        /frequency is required/,
+      );
+    });
+  });
+
+  it("dispose stops all channels and closes the context", async () => {
+    await engine.init();
+    engine.addChannel("white", { kind: "noise", color: "white", volume: 1 });
+    const [generator] = context.workletNodes;
+
+    await engine.dispose();
+
+    expect(generator.port.postMessage).toHaveBeenCalledWith({ type: "stop" });
+    expect(context.close).toHaveBeenCalled();
+    expect(engine.isInitialized).toBe(false);
+  });
+});
