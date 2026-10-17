@@ -1,0 +1,68 @@
+import { useEffect, useReducer, useRef, useState } from "react";
+import { createAudioEngine } from "@/lib/audio/engine";
+import { mixerReducer } from "./mixer-state";
+import { loadMixerState, saveMixerState } from "./mixer-storage";
+import { syncEngine } from "./sync-engine";
+
+/**
+ * Mixer state plus the bridge to the audio engine.
+ *
+ * State lives in a reducer; an effect keeps the engine in sync with it (the engine
+ * is an external system, which is what effects are for). The engine is created on
+ * the first Play, inside the click handler, because browsers only allow audio to
+ * start from a user gesture.
+ *
+ * Reads localStorage while initializing, so it must only run in the browser
+ * (see ClientMixer).
+ */
+export function useMixer() {
+  const [state, dispatch] = useReducer(mixerReducer, undefined, () => loadMixerState());
+  const [error, setError] = useState(/** @type {string | null} */ (null));
+  /** @type {import("react").RefObject<ReturnType<typeof createAudioEngine> | null>} */
+  const engineRef = useRef(null);
+
+  useEffect(() => {
+    saveMixerState(state);
+  }, [state]);
+
+  useEffect(() => {
+    const engine = engineRef.current;
+    if (!engine?.isInitialized) {
+      return;
+    }
+    Promise.resolve(syncEngine(engine, state)).catch((cause) => {
+      setError(`Audio playback failed: ${cause.message}`);
+    });
+  }, [state]);
+
+  useEffect(() => {
+    return () => {
+      engineRef.current?.dispose();
+    };
+  }, []);
+
+  async function togglePlayback() {
+    if (state.playing) {
+      dispatch({ type: "pause" });
+      return;
+    }
+    try {
+      engineRef.current ??= createAudioEngine();
+      await engineRef.current.init();
+      setError(null);
+      dispatch({ type: "play" });
+    } catch (cause) {
+      setError(`Audio could not start: ${cause.message}`);
+    }
+  }
+
+  return {
+    state,
+    error,
+    togglePlayback,
+    setMasterVolume: (volume) => dispatch({ type: "setMasterVolume", volume }),
+    toggleSound: (id) => dispatch({ type: "toggleSound", id }),
+    setSoundVolume: (id, volume) => dispatch({ type: "setSoundVolume", id, volume }),
+    setSoundFrequency: (id, frequency) => dispatch({ type: "setSoundFrequency", id, frequency }),
+  };
+}

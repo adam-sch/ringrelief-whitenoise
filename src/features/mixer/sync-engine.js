@@ -1,0 +1,47 @@
+import { SOUNDS } from "@/data/sounds";
+
+/**
+ * @param {import("@/data/sounds").Sound} sound
+ * @param {import("./mixer-state").SoundSettings} settings
+ * @returns {import("@/lib/audio/engine").ChannelSpec}
+ */
+function toChannelSpec(sound, settings) {
+  return sound.kind === "tone"
+    ? { kind: "tone", frequency: settings.frequency, volume: settings.volume }
+    : { kind: "noise", color: sound.color, volume: settings.volume };
+}
+
+/**
+ * Makes the engine match the mixer state. Idempotent: it compares against what
+ * the engine currently has, so it is safe to call after every state change.
+ *
+ * @param {ReturnType<typeof import("@/lib/audio/engine").createAudioEngine>} engine
+ *   must be initialized
+ * @param {import("./mixer-state").MixerState} state
+ * @param {readonly import("@/data/sounds").Sound[]} [sounds]
+ * @returns {Promise<void> | undefined} the pending `play()`, if playback was started
+ */
+export function syncEngine(engine, state, sounds = SOUNDS) {
+  for (const sound of sounds) {
+    const settings = state.sounds[sound.id];
+    const hasChannel = engine.hasChannel(sound.id);
+
+    if (!settings.enabled) {
+      if (hasChannel) engine.removeChannel(sound.id);
+    } else if (!hasChannel) {
+      engine.addChannel(sound.id, toChannelSpec(sound, settings));
+    } else {
+      engine.setChannelVolume(sound.id, settings.volume);
+      if (sound.kind === "tone") engine.setChannelFrequency(sound.id, settings.frequency);
+    }
+  }
+
+  engine.setMasterVolume(state.masterVolume);
+
+  if (state.playing && !engine.isPlaying) {
+    return engine.play();
+  }
+  if (!state.playing && engine.isPlaying) {
+    engine.pause();
+  }
+}

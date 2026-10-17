@@ -1,0 +1,76 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { FADE_DURATION_MS } from "@/lib/audio/constants";
+import { createAudioEngine } from "@/lib/audio/engine";
+import { FakeAudioContext, FakeAudioWorkletNode } from "@/lib/audio/testing/fake-audio-context";
+import { createInitialState, mixerReducer } from "./mixer-state";
+import { syncEngine } from "./sync-engine";
+
+describe("syncEngine", () => {
+  let context;
+  let engine;
+
+  beforeEach(async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal("AudioWorkletNode", FakeAudioWorkletNode);
+    context = new FakeAudioContext();
+    engine = createAudioEngine({ createContext: () => context });
+    await engine.init();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  const apply = (state, ...actions) => actions.reduce(mixerReducer, state);
+
+  it("adds channels for enabled sounds only", () => {
+    const state = apply(createInitialState(), { type: "toggleSound", id: "pink-noise" });
+
+    syncEngine(engine, state);
+
+    expect(engine.hasChannel("pink-noise")).toBe(true);
+    expect(engine.hasChannel("white-noise")).toBe(false);
+    expect(context.workletNodes[0].options.processorOptions).toEqual({ color: "pink" });
+  });
+
+  it("removes channels for sounds that were turned off", () => {
+    const on = apply(createInitialState(), { type: "toggleSound", id: "pink-noise" });
+    syncEngine(engine, on);
+
+    syncEngine(engine, apply(on, { type: "toggleSound", id: "pink-noise" }));
+    vi.advanceTimersByTime(FADE_DURATION_MS);
+
+    expect(engine.hasChannel("pink-noise")).toBe(false);
+  });
+
+  it("passes tone frequency through, on creation and on change", () => {
+    const on = apply(createInitialState(), { type: "toggleSound", id: "tone" });
+    syncEngine(engine, on);
+    const [oscillator] = context.oscillators;
+    expect(oscillator.frequency.value).toBe(1000);
+
+    syncEngine(engine, apply(on, { type: "setSoundFrequency", id: "tone", frequency: 6000 }));
+
+    expect(oscillator.frequency.value).toBe(6000);
+  });
+
+  it("starts and pauses playback", async () => {
+    const playing = apply(createInitialState(), { type: "play" });
+
+    await syncEngine(engine, playing);
+    expect(engine.isPlaying).toBe(true);
+
+    syncEngine(engine, apply(playing, { type: "pause" }));
+    expect(engine.isPlaying).toBe(false);
+  });
+
+  it("is idempotent", () => {
+    const state = apply(createInitialState(), { type: "toggleSound", id: "white-noise" });
+
+    syncEngine(engine, state);
+    syncEngine(engine, state);
+
+    expect(context.workletNodes).toHaveLength(1);
+  });
+});
