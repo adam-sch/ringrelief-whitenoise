@@ -1,6 +1,6 @@
 # ringrelief — Project Plan
 
-> Status: **v0.4**. Phase 2 (audio engine) in review.
+> Status: **v0.5**. Phase 2 merged; Phase 3 (mixer UI) in review.
 > Companion task list: [`../TODO.md`](../TODO.md)
 
 ## 1. Goal
@@ -17,21 +17,21 @@ ringing in your ears**. Playback is continuous, with no audible loop seams.
 
 ## 2. Tech stack
 
-| Concern         | Choice                                                                                       | Why                                                                                                                       |
-| --------------- | -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| Framework       | **Next.js 16** (App Router)                                                                  | Current recommended React framework. Deploys to Vercel with no config and runs on a Mac via `next start`.                 |
-| UI library      | **React 19**                                                                                 | Ships with Next 16.                                                                                                       |
-| Language        | **JavaScript (ES modules) + JSDoc**                                                          | No TypeScript. JSDoc on public functions gives editor hints without a build step.                                         |
-| Styling         | **Tailwind CSS v4**                                                                          | Configured in CSS with `@theme` (no `tailwind.config.js`). Minimal styling until we pick a theme.                         |
-| Audio           | **Web Audio API** (native, no library)                                                       | Exact gain and frequency control, plus noise generated in real time. Details in §4.                                       |
-| State           | **React state + Context** (`useReducer`)                                                     | The mixer state is small. Zustand is the fallback if it grows.                                                            |
-| Persistence     | `localStorage`                                                                               | Saves the last mix and presets. No backend.                                                                               |
-| Lint / format   | **ESLint flat config** (`eslint-config-next`) + **Prettier** + `prettier-plugin-tailwindcss` | Standard setup. The Tailwind plugin sorts class names automatically.                                                      |
-| Unit tests      | **Vitest** + **React Testing Library**                                                       | Fast and ESM-native.                                                                                                      |
-| E2E (later)     | **Playwright**                                                                               | Smoke tests in a real browser.                                                                                            |
-| Package manager | **pnpm**                                                                                     | Faster installs, strict dependency resolution, and a disk-efficient store. Pinned via `packageManager` in `package.json`. |
-| Node            | Pinned with `.nvmrc` and `engines`                                                           | So Vercel, the Mac server, and every dev machine run the same version.                                                    |
-| CI (later)      | GitHub Actions: lint, test, build                                                            | Quality gate.                                                                                                             |
+| Concern         | Choice                                                                                       | Why                                                                                                                                                    |
+| --------------- | -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Framework       | **Next.js 16** (App Router)                                                                  | Current recommended React framework. Deploys to Vercel with no config and runs on a Mac via `next start`.                                              |
+| UI library      | **React 19**                                                                                 | Ships with Next 16.                                                                                                                                    |
+| Language        | **JavaScript (ES modules) + JSDoc**                                                          | No TypeScript. JSDoc on public functions gives editor hints without a build step.                                                                      |
+| Styling         | **Tailwind CSS v4**                                                                          | Configured in CSS with `@theme` (no `tailwind.config.js`). Minimal styling until we pick a theme.                                                      |
+| Audio           | **Web Audio API** (native, no library)                                                       | Exact gain and frequency control, plus noise generated in real time. Details in §4.                                                                    |
+| State           | **`useReducer` in a custom hook** (`useMixer`)                                               | The mixer state is small and used in one place, so props are enough. Add Context only if prop drilling becomes a problem; Zustand if it grows further. |
+| Persistence     | `localStorage`                                                                               | Saves the last mix and presets. No backend.                                                                                                            |
+| Lint / format   | **ESLint flat config** (`eslint-config-next`) + **Prettier** + `prettier-plugin-tailwindcss` | Standard setup. The Tailwind plugin sorts class names automatically.                                                                                   |
+| Unit tests      | **Vitest** + **React Testing Library**                                                       | Fast and ESM-native.                                                                                                                                   |
+| E2E (later)     | **Playwright**                                                                               | Smoke tests in a real browser.                                                                                                                         |
+| Package manager | **pnpm**                                                                                     | Faster installs, strict dependency resolution, and a disk-efficient store. Pinned via `packageManager` in `package.json`.                              |
+| Node            | Pinned with `.nvmrc` and `engines`                                                           | So Vercel, the Mac server, and every dev machine run the same version.                                                                                 |
+| CI (later)      | GitHub Actions: lint, test, build                                                            | Quality gate.                                                                                                                                          |
 
 Explicitly **not** included for now: TypeScript, a component library, a database,
 auth, or an audio library (Howler, Tone.js).
@@ -57,8 +57,8 @@ ringrelief-whitenoise/
 │  └─ sounds/                # Recorded loops, once sourced (Phase 4)
 ├─ src/
 │  ├─ app/                   # Next.js routes: layout.js, page.js, globals.css
-│  ├─ components/            # Presentational React components
-│  ├─ features/mixer/        # Mixer feature: context, reducer, hooks, composed UI
+│  ├─ components/            # Shared UI components (created once something is shared across features)
+│  ├─ features/mixer/        # Mixer feature: reducer, storage, engine sync, hook, components
 │  ├─ lib/audio/             # Framework-free audio engine (no React imports)
 │  │  ├─ engine.js           # AudioContext, master gain, add/remove/update channels
 │  │  ├─ sources/            # Source factories (noise, tone, later buffer loops)
@@ -134,19 +134,22 @@ to it. Neither repeats what the code or `package.json` already says.
 
 ## 7. Decisions log
 
-| #   | Question        | Decision                                                                              |
-| --- | --------------- | ------------------------------------------------------------------------------------- |
-| 1   | Main device     | Android phone (Chrome), plus PC and macOS browsers. No iOS.                           |
-| 2   | Mixing          | Several sounds at once, each with its own volume and pitch.                           |
-| 3   | Sound sources   | Generated only for now. You will source recordings later.                             |
-| 4   | Package manager | pnpm                                                                                  |
-| 5   | Name            | `ringrelief` (lowercase)                                                              |
-| 6   | Repo            | Placeholders removed. `.idea/` stays committed.                                       |
-| 7   | Content         | No made-up or placeholder content: no fake copy, sounds, or data.                     |
-| 8   | File extensions | `.jsx` for files with JSX, `.js` for plain logic (Vite won't parse JSX in `.js`).     |
-| 9   | React Compiler  | Enabled (Next 16 option). No manual `useMemo`/`useCallback` unless profiling says so. |
-| 10  | Node            | `.nvmrc` = 24 (LTS); `engines` = `>=24`, so local Node 26 also works.                 |
-| 11  | Fonts           | System fonts until a theme is chosen (scaffold's Geist removed).                      |
+| #   | Question           | Decision                                                                                                                                                               |
+| --- | ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Main device        | Android phone (Chrome), plus PC and macOS browsers. No iOS.                                                                                                            |
+| 2   | Mixing             | Several sounds at once, each with its own volume and pitch.                                                                                                            |
+| 3   | Sound sources      | Generated only for now. You will source recordings later.                                                                                                              |
+| 4   | Package manager    | pnpm                                                                                                                                                                   |
+| 5   | Name               | `ringrelief` (lowercase)                                                                                                                                               |
+| 6   | Repo               | Placeholders removed. `.idea/` stays committed.                                                                                                                        |
+| 7   | Content            | No made-up or placeholder content: no fake copy, sounds, or data.                                                                                                      |
+| 8   | File extensions    | `.jsx` for files with JSX, `.js` for plain logic (Vite won't parse JSX in `.js`).                                                                                      |
+| 9   | React Compiler     | Enabled (Next 16 option). No manual `useMemo`/`useCallback` unless profiling says so.                                                                                  |
+| 10  | Node               | `.nvmrc` = 24 (LTS); `engines` = `>=24`, so local Node 26 also works.                                                                                                  |
+| 11  | Fonts              | System fonts until a theme is chosen (scaffold's Geist removed).                                                                                                       |
+| 12  | UI building blocks | Tailwind + native HTML elements (`button[aria-pressed]`, `input[type=range]`). No component library; revisit headless components (Radix / Base UI) at the theme stage. |
+| 13  | Client-only mixer  | Rendered with `next/dynamic` `{ ssr: false }` so saved settings load without a hydration mismatch.                                                                     |
+| 14  | Noise pitch        | Tone pitch first; band-pass/notch for noise decided after trying it.                                                                                                   |
 
 ### Still open (decide during Phases 2–3)
 
