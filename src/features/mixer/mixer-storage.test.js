@@ -11,14 +11,21 @@ describe("mixer storage", () => {
     const state = createInitialState();
     state.playing = true;
     state.masterVolume = 0.8;
-    state.sounds.tone = { enabled: true, volume: 0.3, frequency: 6000 };
+    state.masterBalance = -0.2;
+    state.sounds.tone = { enabled: true, volume: 0.3, balance: 0.6, frequency: 6000 };
 
     saveMixerState(state);
     const loaded = loadMixerState();
 
     expect(loaded.playing).toBe(false);
     expect(loaded.masterVolume).toBe(0.8);
-    expect(loaded.sounds.tone).toEqual({ enabled: true, volume: 0.3, frequency: 6000 });
+    expect(loaded.masterBalance).toBe(-0.2);
+    expect(loaded.sounds.tone).toEqual({
+      enabled: true,
+      volume: 0.3,
+      balance: 0.6,
+      frequency: 6000,
+    });
   });
 
   it("falls back to defaults for invalid or unknown values", () => {
@@ -26,8 +33,9 @@ describe("mixer storage", () => {
       STORAGE_KEY,
       JSON.stringify({
         masterVolume: 7,
+        masterBalance: "left",
         sounds: {
-          tone: { enabled: "yes", volume: 0.2, frequency: 99_999 },
+          tone: { enabled: "yes", volume: 0.2, balance: -2, frequency: 99_999 },
           "white-noise": { enabled: true, frequency: 500, filter: "lowpass" },
           "pink-noise": { filter: "bandpass", frequency: 10 },
           rain: { enabled: true, volume: 1 },
@@ -38,6 +46,7 @@ describe("mixer storage", () => {
     const loaded = loadMixerState();
 
     expect(loaded.masterVolume).toBe(defaults.masterVolume);
+    expect(loaded.masterBalance).toBe(defaults.masterBalance);
     expect(loaded.sounds.tone).toEqual({ ...defaults.sounds.tone, volume: 0.2 });
     expect(loaded.sounds["white-noise"]).toEqual({
       ...defaults.sounds["white-noise"],
@@ -61,6 +70,7 @@ describe("mixer storage", () => {
     expect(loadMixerState().sounds["brown-noise"]).toEqual({
       enabled: true,
       volume: 0.7,
+      balance: 0,
       frequency: 1000,
       filter: "none",
     });

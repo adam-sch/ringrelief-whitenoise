@@ -139,6 +139,34 @@ describe("Mixer", () => {
     expect(filter.frequency.value).toBeCloseTo(1005.8, 1);
   });
 
+  it("sets and re-centers balance for a sound and the master", async () => {
+    const user = userEvent.setup();
+    render(<Mixer />);
+    await user.click(screen.getByRole("button", { name: "Pink noise" }));
+    const pink = within(soundSection("Pink noise"));
+    const balance = pink.getByRole("slider", { name: "Balance" });
+    const center = pink.getByRole("button", { name: "Center balance" });
+
+    expect(balance).toHaveAttribute("aria-valuetext", "Center");
+    expect(center).toBeDisabled();
+
+    act(() => {
+      fireEvent.change(balance, { target: { value: "-30" } });
+    });
+    expect(balance).toHaveAttribute("aria-valuetext", "30% left");
+    expect(center).toBeEnabled();
+
+    await user.click(center);
+    expect(balance).toHaveAttribute("aria-valuetext", "Center");
+
+    const master = screen.getByRole("slider", { name: "Master balance" });
+    act(() => {
+      fireEvent.change(master, { target: { value: "45" } });
+    });
+    expect(master).toHaveAttribute("aria-valuetext", "45% right");
+    expect(JSON.parse(localStorage.getItem(STORAGE_KEY)).masterBalance).toBe(0.45);
+  });
+
   it("restores saved settings, paused", () => {
     localStorage.setItem(
       STORAGE_KEY,

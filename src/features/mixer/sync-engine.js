@@ -10,8 +10,19 @@ const toFilter = ({ filter, frequency }) => ({ type: filter, frequency });
  */
 function toChannelSpec(sound, settings) {
   return sound.kind === "tone"
-    ? { kind: "tone", frequency: settings.frequency, volume: settings.volume }
-    : { kind: "noise", color: sound.color, volume: settings.volume, filter: toFilter(settings) };
+    ? {
+        kind: "tone",
+        frequency: settings.frequency,
+        volume: settings.volume,
+        balance: settings.balance,
+      }
+    : {
+        kind: "noise",
+        color: sound.color,
+        volume: settings.volume,
+        balance: settings.balance,
+        filter: toFilter(settings),
+      };
 }
 
 /**
@@ -35,6 +46,7 @@ export function syncEngine(engine, state, sounds = SOUNDS) {
       engine.addChannel(sound.id, toChannelSpec(sound, settings));
     } else {
       engine.setChannelVolume(sound.id, settings.volume);
+      engine.setChannelBalance(sound.id, settings.balance);
       if (sound.kind === "tone") {
         engine.setChannelFrequency(sound.id, settings.frequency);
       } else {
@@ -44,6 +56,7 @@ export function syncEngine(engine, state, sounds = SOUNDS) {
   }
 
   engine.setMasterVolume(state.masterVolume);
+  engine.setMasterBalance(state.masterBalance);
 
   if (state.playing && !engine.isPlaying) {
     return engine.play();

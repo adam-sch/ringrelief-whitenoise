@@ -1,3 +1,4 @@
+import { BalanceSlider } from "./BalanceSlider";
 import { FilterControl } from "./FilterControl";
 import { FREQUENCY_RANGE } from "./mixer-state";
 import { PitchControl } from "./PitchControl";
@@ -11,6 +12,7 @@ import { VolumeSlider } from "./VolumeSlider";
  * @param {import("./mixer-state").SoundSettings} props.settings
  * @param {() => void} props.onToggle
  * @param {(volume: number) => void} props.onVolumeChange
+ * @param {(balance: number) => void} props.onBalanceChange
  * @param {(hz: number) => void} props.onFrequencyChange
  * @param {(filter: import("@/lib/audio/sources/types").FilterType) => void} props.onFilterChange
  */
@@ -19,6 +21,7 @@ export function SoundControl({
   settings,
   onToggle,
   onVolumeChange,
+  onBalanceChange,
   onFrequencyChange,
   onFilterChange,
 }) {
@@ -46,6 +49,7 @@ export function SoundControl({
       {settings.enabled && (
         <>
           <VolumeSlider label="Volume" value={settings.volume} onChange={onVolumeChange} />
+          <BalanceSlider label="Balance" value={settings.balance} onChange={onBalanceChange} />
           {sound.kind === "tone" && pitchControl("Pitch")}
           {sound.kind === "noise" && (
             <>

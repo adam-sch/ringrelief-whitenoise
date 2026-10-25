@@ -5,6 +5,9 @@ import { clamp } from "@/lib/audio/params";
 export const DEFAULT_MASTER_VOLUME = 0.5;
 export const DEFAULT_SOUND_VOLUME = 0.5;
 
+/** −1 (left only) to 1 (right only); 0 is centred. */
+export const DEFAULT_BALANCE = 0;
+
 /** 1 kHz: the reference frequency in audiometry, a neutral starting point for matching. */
 export const DEFAULT_FREQUENCY = 1000;
 
@@ -15,20 +18,24 @@ export const FREQUENCY_RANGE = Object.freeze({ min: 125, max: 16_000 });
  * @typedef {object} SoundSettings
  * @property {boolean} enabled
  * @property {number} volume 0–1
+ * @property {number} balance −1 (left) to 1 (right)
  * @property {number} frequency Hz: the tone's pitch, or the noise filter's frequency
  * @property {import("@/lib/audio/sources/types").FilterType} [filter] noise sounds only
  *
  * @typedef {object} MixerState
  * @property {boolean} playing
  * @property {number} masterVolume 0–1
+ * @property {number} masterBalance −1 (left) to 1 (right)
  * @property {Record<string, SoundSettings>} sounds settings per sound id; kept while a
  *   sound is off so turning it back on restores them
  *
  * @typedef {{ type: "play" }
  *   | { type: "pause" }
  *   | { type: "setMasterVolume", volume: number }
+ *   | { type: "setMasterBalance", balance: number }
  *   | { type: "toggleSound", id: string }
  *   | { type: "setSoundVolume", id: string, volume: number }
+ *   | { type: "setSoundBalance", id: string, balance: number }
  *   | { type: "setSoundFrequency", id: string, frequency: number }
  *   | { type: "setSoundFilter", id: string, filter: import("@/lib/audio/sources/types").FilterType }} MixerAction
  */
@@ -38,7 +45,12 @@ export const FREQUENCY_RANGE = Object.freeze({ min: 125, max: 16_000 });
  * @returns {SoundSettings}
  */
 export function defaultSoundSettings(sound) {
-  const settings = { enabled: false, volume: DEFAULT_SOUND_VOLUME, frequency: DEFAULT_FREQUENCY };
+  const settings = {
+    enabled: false,
+    volume: DEFAULT_SOUND_VOLUME,
+    balance: DEFAULT_BALANCE,
+    frequency: DEFAULT_FREQUENCY,
+  };
   return sound.kind === "noise" ? { ...settings, filter: "none" } : settings;
 }
 
@@ -50,6 +62,7 @@ export function createInitialState(sounds = SOUNDS) {
   return {
     playing: false,
     masterVolume: DEFAULT_MASTER_VOLUME,
+    masterBalance: DEFAULT_BALANCE,
     sounds: Object.fromEntries(sounds.map((sound) => [sound.id, defaultSoundSettings(sound)])),
   };
 }
@@ -81,12 +94,19 @@ export function mixerReducer(state, action) {
       return { ...state, playing: false };
     case "setMasterVolume":
       return { ...state, masterVolume: clamp(action.volume, 0, 1) };
+    case "setMasterBalance":
+      return { ...state, masterBalance: clamp(action.balance, -1, 1) };
     case "toggleSound":
       return updateSound(state, action.id, (sound) => ({ ...sound, enabled: !sound.enabled }));
     case "setSoundVolume":
       return updateSound(state, action.id, (sound) => ({
         ...sound,
         volume: clamp(action.volume, 0, 1),
+      }));
+    case "setSoundBalance":
+      return updateSound(state, action.id, (sound) => ({
+        ...sound,
+        balance: clamp(action.balance, -1, 1),
       }));
     case "setSoundFrequency":
       return updateSound(state, action.id, (sound) => ({
