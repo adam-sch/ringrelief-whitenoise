@@ -20,23 +20,22 @@ Owner tags: **[You]** = Adam · **[Claude]** = Claude Code · **[Both]** = needs
 - [x] **[You]** Create the GitHub remote
 - [x] **[Both]** `sharp` builds stay disabled — revisit only if we use `next/image` optimization
 
-## Next — Audio engine + mixer (Phases 2–3)
-
-- [x] **[You]** Review the Phase 2 PR (`feat/audio-engine`)
-- [x] **[You]** Restart your dev server after the Next upgrade
-- [ ] **[You]** Review the Phase 3 PR (`feat/mixer-ui`). Use `pnpm dev`, not `npm run start` (that serves the last production build and won't show changes)
+## Done — Audio engine + mixer (Phases 2–3)
 
 - [x] **[Claude]** Audio engine: AudioContext, channels, master gain, play/pause
 - [x] **[Claude]** White / pink / brown noise AudioWorklet (level-matched, stereo)
 - [x] **[Claude]** Tone source + per-channel pitch control in the engine (click-free ramps)
 - [x] **[Claude]** Pitch control: log-scale slider, ±10-cent fine-tune, exact Hz field
-- [ ] **[Both]** Decide what "pitch" means for noise after trying the tone: band-pass, notch, or a choice (engine supports all three)
-- [ ] **[Claude]** Noise filter controls in the UI, once decided
-- [ ] **[Both]** Tune relative loudness of the colors by ear (currently matched by RMS)
 - [x] **[Claude]** Unstyled mixer UI + saved last mix
-- [ ] **[You]** Try it on your Android phone (same Wi-Fi: `pnpm dev --hostname 0.0.0.0`, then open `http://<mac-ip>:3000`)
-- [ ] **[You]** Check that playback continues on Android with the screen off
-- [ ] **[Claude]** Handle the OS suspending audio (phone call, other app): UI currently still shows "Pause"; pairs with Media Session (Phase 7)
+- [x] **[You]** Review Phase 2 and 3 PRs
+- [x] **[Both]** Noise pitch: a choice of band-pass or notch per noise sound
+- [x] **[Claude]** Noise filter controls in the UI
+
+## Now
+
+- [ ] **[You]** Review the noise filter PR (`feat/noise-filter`)
+- [ ] **[Both]** Tune relative loudness of the colors by ear (currently matched by RMS)
+- [ ] **[Both]** Consider a filter width control (currently fixed at Q = 1, the Web Audio default). Band-pass also makes the noise noticeably quieter
 
 ## Later
 
@@ -47,3 +46,9 @@ Owner tags: **[You]** = Adam · **[Claude]** = Claude Code · **[Both]** = needs
 - [ ] **[You]** Pick hosting: link a Vercel account and/or set up the Mac server (Phase 7)
 - [ ] **[Claude]** PWA manifest, CI, Playwright smoke tests (Phase 7)
 - [ ] **[Claude]** Add `.claude/skills/` / `.claude/agents/` / `.mcp.json` once a workflow repeats (e.g. Playwright MCP for UI checks)
+
+## End — Android testing
+
+- [ ] **[You]** Try it on your Android phone (same Wi-Fi: `pnpm dev --hostname 0.0.0.0`, then open `http://<mac-ip>:<port>`)
+- [ ] **[You]** Check that playback continues on Android with the screen off
+- [ ] **[Claude]** Handle the OS suspending audio (phone call, other app): UI currently still shows "Pause"; pairs with Media Session
