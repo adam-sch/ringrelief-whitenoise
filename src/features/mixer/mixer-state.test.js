@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   createInitialState,
-  DEFAULT_TONE_FREQUENCY,
+  DEFAULT_FREQUENCY,
   mixerReducer,
-  TONE_FREQUENCY_RANGE,
+  FREQUENCY_RANGE,
 } from "./mixer-state";
 
 const SOUNDS = [
@@ -12,15 +12,20 @@ const SOUNDS = [
 ];
 
 describe("createInitialState", () => {
-  it("starts paused with every sound off; only tones get a frequency", () => {
+  it("starts paused with every sound off; noise sounds start unfiltered", () => {
     const state = createInitialState(SOUNDS);
 
     expect(state.playing).toBe(false);
-    expect(state.sounds["white-noise"]).toEqual({ enabled: false, volume: 0.5 });
+    expect(state.sounds["white-noise"]).toEqual({
+      enabled: false,
+      volume: 0.5,
+      frequency: DEFAULT_FREQUENCY,
+      filter: "none",
+    });
     expect(state.sounds.tone).toEqual({
       enabled: false,
       volume: 0.5,
-      frequency: DEFAULT_TONE_FREQUENCY,
+      frequency: DEFAULT_FREQUENCY,
     });
   });
 });
@@ -54,7 +59,26 @@ describe("mixerReducer", () => {
   it("clamps tone frequency to the control's range", () => {
     const state = mixerReducer(initial, { type: "setSoundFrequency", id: "tone", frequency: 1 });
 
-    expect(state.sounds.tone.frequency).toBe(TONE_FREQUENCY_RANGE.min);
+    expect(state.sounds.tone.frequency).toBe(FREQUENCY_RANGE.min);
+  });
+
+  it("sets a noise sound's filter", () => {
+    const state = mixerReducer(initial, {
+      type: "setSoundFilter",
+      id: "white-noise",
+      filter: "notch",
+    });
+
+    expect(state.sounds["white-noise"].filter).toBe("notch");
+  });
+
+  it("rejects unknown filters and filters on tones", () => {
+    expect(() =>
+      mixerReducer(initial, { type: "setSoundFilter", id: "white-noise", filter: "lowpass" }),
+    ).toThrow(/Unknown filter type/);
+    expect(() =>
+      mixerReducer(initial, { type: "setSoundFilter", id: "tone", filter: "notch" }),
+    ).toThrow(/has no filter/);
   });
 
   it("does not mutate the previous state", () => {

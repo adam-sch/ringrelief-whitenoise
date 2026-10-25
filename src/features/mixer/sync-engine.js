@@ -1,5 +1,8 @@
 import { SOUNDS } from "@/data/sounds";
 
+/** @param {import("./mixer-state").SoundSettings} settings */
+const toFilter = ({ filter, frequency }) => ({ type: filter, frequency });
+
 /**
  * @param {import("@/data/sounds").Sound} sound
  * @param {import("./mixer-state").SoundSettings} settings
@@ -8,7 +11,7 @@ import { SOUNDS } from "@/data/sounds";
 function toChannelSpec(sound, settings) {
   return sound.kind === "tone"
     ? { kind: "tone", frequency: settings.frequency, volume: settings.volume }
-    : { kind: "noise", color: sound.color, volume: settings.volume };
+    : { kind: "noise", color: sound.color, volume: settings.volume, filter: toFilter(settings) };
 }
 
 /**
@@ -32,7 +35,11 @@ export function syncEngine(engine, state, sounds = SOUNDS) {
       engine.addChannel(sound.id, toChannelSpec(sound, settings));
     } else {
       engine.setChannelVolume(sound.id, settings.volume);
-      if (sound.kind === "tone") engine.setChannelFrequency(sound.id, settings.frequency);
+      if (sound.kind === "tone") {
+        engine.setChannelFrequency(sound.id, settings.frequency);
+      } else {
+        engine.setChannelFilter(sound.id, toFilter(settings));
+      }
     }
   }
 

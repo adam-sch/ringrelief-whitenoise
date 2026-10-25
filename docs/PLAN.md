@@ -1,6 +1,6 @@
 # ringrelief — Project Plan
 
-> Status: **v0.5**. Phase 2 merged; Phase 3 (mixer UI) in review.
+> Status: **v0.6**. Phases 1–3 merged; noise filter in review. Android testing moved to the end.
 > Companion task list: [`../TODO.md`](../TODO.md)
 
 ## 1. Goal
@@ -149,9 +149,9 @@ to it. Neither repeats what the code or `package.json` already says.
 | 11  | Fonts              | System fonts until a theme is chosen (scaffold's Geist removed).                                                                                                       |
 | 12  | UI building blocks | Tailwind + native HTML elements (`button[aria-pressed]`, `input[type=range]`). No component library; revisit headless components (Radix / Base UI) at the theme stage. |
 | 13  | Client-only mixer  | Rendered with `next/dynamic` `{ ssr: false }` so saved settings load without a hydration mismatch.                                                                     |
-| 14  | Noise pitch        | Tone pitch first; band-pass/notch for noise decided after trying it.                                                                                                   |
+| 14  | Noise pitch        | Each noise sound chooses Off, Band-pass, or Notch, tuned with the same pitch control as the tone.                                                                      |
 
-### Still open (decide during Phases 2–3)
+### Still open
 
-- For noise channels, should pitch mean band-pass, notch, or a choice per channel?
-- Which tone shapes to offer for matching: pure sine only, or also narrow-band noise?
+- Tone shapes for matching: pure sine for now. Band-pass noise already gives a
+  narrow-band noise option; revisit other shapes in Phase 6 (frequency-matching flow).

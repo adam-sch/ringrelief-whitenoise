@@ -1,12 +1,13 @@
 import { SOUNDS } from "@/data/sounds";
-import { createInitialState, TONE_FREQUENCY_RANGE } from "./mixer-state";
+import { FILTER_TYPES } from "@/lib/audio/constants";
+import { createInitialState, FREQUENCY_RANGE } from "./mixer-state";
 
 /** Bump the version if the saved shape changes incompatibly. */
 export const STORAGE_KEY = "ringrelief:mixer:v1";
 
 const isVolume = (value) => Number.isFinite(value) && value >= 0 && value <= 1;
-const isToneFrequency = (value) =>
-  Number.isFinite(value) && value >= TONE_FREQUENCY_RANGE.min && value <= TONE_FREQUENCY_RANGE.max;
+const isFrequency = (value) =>
+  Number.isFinite(value) && value >= FREQUENCY_RANGE.min && value <= FREQUENCY_RANGE.max;
 
 /**
  * Loads saved settings, falling back to the default for anything missing or invalid,
@@ -38,8 +39,8 @@ export function loadMixerState(storage = globalThis.localStorage) {
       ...defaults,
       ...(typeof sound.enabled === "boolean" && { enabled: sound.enabled }),
       ...(isVolume(sound.volume) && { volume: sound.volume }),
-      ...("frequency" in defaults &&
-        isToneFrequency(sound.frequency) && { frequency: sound.frequency }),
+      ...(isFrequency(sound.frequency) && { frequency: sound.frequency }),
+      ...("filter" in defaults && FILTER_TYPES.includes(sound.filter) && { filter: sound.filter }),
     };
   }
   return state;

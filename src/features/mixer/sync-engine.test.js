@@ -55,6 +55,27 @@ describe("syncEngine", () => {
     expect(oscillator.frequency.value).toBe(6000);
   });
 
+  it("applies the noise filter on creation and on change", () => {
+    const on = apply(
+      createInitialState(),
+      { type: "toggleSound", id: "white-noise" },
+      { type: "setSoundFilter", id: "white-noise", filter: "bandpass" },
+      { type: "setSoundFrequency", id: "white-noise", frequency: 4000 },
+    );
+    syncEngine(engine, on);
+    const [filter] = context.filters;
+    const [generator] = context.workletNodes;
+    expect(generator.isConnectedTo(filter)).toBe(true);
+    expect(filter.type).toBe("bandpass");
+    expect(filter.frequency.value).toBe(4000);
+
+    syncEngine(engine, apply(on, { type: "setSoundFilter", id: "white-noise", filter: "notch" }));
+    expect(filter.type).toBe("notch");
+
+    syncEngine(engine, apply(on, { type: "setSoundFilter", id: "white-noise", filter: "none" }));
+    expect(generator.isConnectedTo(filter)).toBe(false);
+  });
+
   it("starts and pauses playback", async () => {
     const playing = apply(createInitialState(), { type: "play" });
 

@@ -11,9 +11,14 @@ const FINE_TUNE_CENTS = 10;
 /**
  * Coarse log-scale slider, fine-tune buttons, and an exact Hz field.
  *
- * @param {{ frequency: number, min: number, max: number, onChange: (hz: number) => void }} props
+ * @param {object} props
+ * @param {string} [props.label] visible label for the slider
+ * @param {number} props.frequency Hz
+ * @param {number} props.min
+ * @param {number} props.max
+ * @param {(hz: number) => void} props.onChange
  */
-export function PitchControl({ frequency, min, max, onChange }) {
+export function PitchControl({ label = "Pitch", frequency, min, max, onChange }) {
   const sliderId = useId();
   const inputId = useId();
   const rounded = Math.round(frequency);
@@ -31,7 +36,7 @@ export function PitchControl({ frequency, min, max, onChange }) {
     <div className="flex flex-col gap-2">
       <div className="flex items-center gap-3">
         <label htmlFor={sliderId} className="w-32 shrink-0">
-          Pitch
+          {label}
         </label>
         <input
           id={sliderId}

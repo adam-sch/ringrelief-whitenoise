@@ -1,17 +1,22 @@
 import { SOUNDS } from "@/data/sounds";
+import { FILTER_TYPES } from "@/lib/audio/constants";
 import { clamp } from "@/lib/audio/params";
 
 export const DEFAULT_MASTER_VOLUME = 0.5;
 export const DEFAULT_SOUND_VOLUME = 0.5;
 
 /** 1 kHz: the reference frequency in audiometry, a neutral starting point for matching. */
-export const DEFAULT_TONE_FREQUENCY = 1000;
+export const DEFAULT_FREQUENCY = 1000;
 
-/** Range of the tone's pitch control, in Hz: seven octaves. */
-export const TONE_FREQUENCY_RANGE = Object.freeze({ min: 125, max: 16_000 });
+/** Range of the pitch controls (tone frequency, noise filter frequency), in Hz: seven octaves. */
+export const FREQUENCY_RANGE = Object.freeze({ min: 125, max: 16_000 });
 
 /**
- * @typedef {{ enabled: boolean, volume: number, frequency?: number }} SoundSettings
+ * @typedef {object} SoundSettings
+ * @property {boolean} enabled
+ * @property {number} volume 0–1
+ * @property {number} frequency Hz: the tone's pitch, or the noise filter's frequency
+ * @property {import("@/lib/audio/sources/types").FilterType} [filter] noise sounds only
  *
  * @typedef {object} MixerState
  * @property {boolean} playing
@@ -24,7 +29,8 @@ export const TONE_FREQUENCY_RANGE = Object.freeze({ min: 125, max: 16_000 });
  *   | { type: "setMasterVolume", volume: number }
  *   | { type: "toggleSound", id: string }
  *   | { type: "setSoundVolume", id: string, volume: number }
- *   | { type: "setSoundFrequency", id: string, frequency: number }} MixerAction
+ *   | { type: "setSoundFrequency", id: string, frequency: number }
+ *   | { type: "setSoundFilter", id: string, filter: import("@/lib/audio/sources/types").FilterType }} MixerAction
  */
 
 /**
@@ -32,8 +38,8 @@ export const TONE_FREQUENCY_RANGE = Object.freeze({ min: 125, max: 16_000 });
  * @returns {SoundSettings}
  */
 export function defaultSoundSettings(sound) {
-  const settings = { enabled: false, volume: DEFAULT_SOUND_VOLUME };
-  return sound.kind === "tone" ? { ...settings, frequency: DEFAULT_TONE_FREQUENCY } : settings;
+  const settings = { enabled: false, volume: DEFAULT_SOUND_VOLUME, frequency: DEFAULT_FREQUENCY };
+  return sound.kind === "noise" ? { ...settings, filter: "none" } : settings;
 }
 
 /**
@@ -85,8 +91,18 @@ export function mixerReducer(state, action) {
     case "setSoundFrequency":
       return updateSound(state, action.id, (sound) => ({
         ...sound,
-        frequency: clamp(action.frequency, TONE_FREQUENCY_RANGE.min, TONE_FREQUENCY_RANGE.max),
+        frequency: clamp(action.frequency, FREQUENCY_RANGE.min, FREQUENCY_RANGE.max),
       }));
+    case "setSoundFilter":
+      if (!FILTER_TYPES.includes(action.filter)) {
+        throw new Error(`Unknown filter type "${action.filter}"`);
+      }
+      return updateSound(state, action.id, (sound) => {
+        if (!("filter" in sound)) {
+          throw new Error(`Sound "${action.id}" has no filter`);
+        }
+        return { ...sound, filter: action.filter };
+      });
     default:
       throw new Error(`Unknown action type "${action.type}"`);
   }
