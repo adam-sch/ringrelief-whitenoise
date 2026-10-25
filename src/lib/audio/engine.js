@@ -1,23 +1,43 @@
 import { balanceToGains, createBalance } from "./balance";
-import { FADE_DURATION_MS, FADE_TIME_CONSTANT, NOISE_WORKLET_URL } from "./constants";
+import { FADE_DURATION_MS, FADE_TIME_CONSTANT, WORKLET_URLS } from "./constants";
 import { rampParam, volumeToGain } from "./params";
+import { createAmbientSource } from "./sources/ambient";
 import { createNoiseSource } from "./sources/noise";
 import { createToneSource } from "./sources/tone";
 
 /**
  * @typedef {import("./sources/types").NoiseColor} NoiseColor
  * @typedef {import("./sources/types").FilterSettings} FilterSettings
+ * @typedef {import("./sources/types").AmbientGenerator} AmbientGenerator
  *
  * @typedef {{ kind: "noise", color: NoiseColor, volume: number, balance?: number, filter?: FilterSettings }} NoiseChannelSpec
  * @typedef {{ kind: "tone", frequency: number, volume: number, balance?: number }} ToneChannelSpec
- * @typedef {NoiseChannelSpec | ToneChannelSpec} ChannelSpec
+ * @typedef {{ kind: "ambient", generator: AmbientGenerator, options?: object, volume: number, balance?: number, filter?: FilterSettings }} AmbientChannelSpec
+ * @typedef {NoiseChannelSpec | ToneChannelSpec | AmbientChannelSpec} ChannelSpec
  *
  * @typedef {object} Channel
  * @property {ChannelSpec["kind"]} kind
- * @property {import("./sources/types").Source | import("./sources/types").NoiseSource} source
+ * @property {import("./sources/types").Source | import("./sources/types").FilterableSource} source
  * @property {GainNode} gain
  * @property {ReturnType<typeof createBalance>} balance
  */
+
+/**
+ * @param {AudioContext} context
+ * @param {ChannelSpec} spec
+ */
+function createSource(context, spec) {
+  switch (spec.kind) {
+    case "tone":
+      return createToneSource(context, spec);
+    case "noise":
+      return createNoiseSource(context, spec);
+    case "ambient":
+      return createAmbientSource(context, spec);
+    default:
+      throw new Error(`Unknown channel kind "${spec.kind}"`);
+  }
+}
 
 /** `latencyHint: "playback"` favours stable, power-efficient output over low latency. */
 const defaultCreateContext = () => new AudioContext({ latencyHint: "playback" });
@@ -31,12 +51,12 @@ const defaultCreateContext = () => new AudioContext({ latencyHint: "playback" })
  *
  * Framework-free on purpose — React reaches it only through the mixer hook.
  *
- * @param {{ createContext?: () => AudioContext, workletUrl?: string }} [options]
+ * @param {{ createContext?: () => AudioContext, workletUrls?: readonly string[] }} [options]
  *   injectable for tests
  */
 export function createAudioEngine({
   createContext = defaultCreateContext,
-  workletUrl = NOISE_WORKLET_URL,
+  workletUrls = WORKLET_URLS,
 } = {}) {
   /** @type {AudioContext | null} */
   let context = null;
@@ -90,7 +110,7 @@ export function createAudioEngine({
     initPromise ??= (async () => {
       const ctx = createContext();
       try {
-        await ctx.audioWorklet.addModule(workletUrl);
+        await Promise.all(workletUrls.map((url) => ctx.audioWorklet.addModule(url)));
       } catch (error) {
         initPromise = null;
         await ctx.close();
@@ -167,8 +187,7 @@ export function createAudioEngine({
       throw new Error(`A channel with id "${id}" already exists`);
     }
 
-    const source =
-      spec.kind === "tone" ? createToneSource(ctx, spec) : createNoiseSource(ctx, spec);
+    const source = createSource(ctx, spec);
     const gain = ctx.createGain();
     gain.gain.value = 0;
     const balance = createBalance(ctx, spec.balance);
@@ -225,15 +244,13 @@ export function createAudioEngine({
   }
 
   /**
-   * @param {string} id a noise channel
+   * @param {string} id a noise or ambient channel
    * @param {FilterSettings} filter
    */
   function setChannelFilter(id, filter) {
     const channel = requireChannel(id);
-    if (channel.kind !== "noise") {
-      throw new Error(
-        `Channel "${id}" is a ${channel.kind} channel; only noise channels have a filter`,
-      );
+    if (channel.kind === "tone") {
+      throw new Error(`Channel "${id}" is a tone channel; tones have no filter`);
     }
     channel.source.setFilter(filter);
   }

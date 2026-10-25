@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { FADE_DURATION_MS, NOISE_PROCESSOR_NAME, NOISE_WORKLET_URL } from "./constants";
+import { FADE_DURATION_MS, NOISE_PROCESSOR_NAME, WORKLET_URLS } from "./constants";
 import { createAudioEngine } from "./engine";
 import { FakeAudioContext, FakeAudioWorkletNode } from "./testing/fake-audio-context";
 
@@ -34,7 +34,9 @@ describe("createAudioEngine", () => {
     it("loads the noise worklet and creates a silent master gain", async () => {
       await engine.init();
 
-      expect(context.audioWorklet.addModule).toHaveBeenCalledWith(NOISE_WORKLET_URL);
+      for (const url of WORKLET_URLS) {
+        expect(context.audioWorklet.addModule).toHaveBeenCalledWith(url);
+      }
       expect(masterGain().gain.value).toBe(0);
       expect(engine.isInitialized).toBe(true);
     });
@@ -242,7 +244,41 @@ describe("createAudioEngine", () => {
     it("has no filter", () => {
       engine.addChannel("tone", { kind: "tone", frequency: 6000, volume: 1 });
 
-      expect(() => engine.setChannelFilter("tone", { type: "notch" })).toThrow(/only noise/);
+      expect(() => engine.setChannelFilter("tone", { type: "notch" })).toThrow(
+        /tones have no filter/,
+      );
+    });
+  });
+
+  describe("ambient channels", () => {
+    beforeEach(() => engine.init());
+
+    it("runs the generator's processor with the preset options", () => {
+      const options = { voices: 3, carrier: 4800 };
+      engine.addChannel("crickets", { kind: "ambient", generator: "crickets", options, volume: 1 });
+
+      const [generator] = context.workletNodes;
+      expect(generator.name).toBe("cricket-processor");
+      expect(generator.options.processorOptions).toBe(options);
+      expect(generator.options.outputChannelCount).toEqual([2]);
+    });
+
+    it("supports the pitch filter, like noise", () => {
+      engine.addChannel("rain", {
+        kind: "ambient",
+        generator: "rain",
+        volume: 1,
+        filter: { type: "notch", frequency: 4000 },
+      });
+
+      expect(context.filters.at(-1).type).toBe("notch");
+      expect(context.workletNodes.at(-1).isConnectedTo(context.filters.at(-1))).toBe(true);
+    });
+
+    it("rejects unknown generators", () => {
+      expect(() =>
+        engine.addChannel("x", { kind: "ambient", generator: "thunder", volume: 1 }),
+      ).toThrow(/Unknown ambient generator/);
     });
   });
 
