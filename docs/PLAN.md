@@ -1,6 +1,6 @@
 # ringrelief — Project Plan
 
-> Status: **v0.6**. Phases 1–3 merged; noise filter in review. Android testing moved to the end.
+> Status: **v0.7**. Phases 1–3 and noise filter merged; balance in review. Android testing moved to the end.
 > Companion task list: [`../TODO.md`](../TODO.md)
 
 ## 1. Goal
@@ -74,7 +74,7 @@ and does not import React. React talks to it through a single hook (`useMixer`).
 
 - **One `AudioContext`**, created on the first user gesture (browser autoplay rules).
 - **Channel graph:** each active sound gets its own channel:
-  `source → filter (pitch) → GainNode → master GainNode → destination`.
+  `source → filter (pitch) → GainNode → balance → master GainNode → master balance → destination`.
 - **Generated noise** (white, pink, brown) comes from an **AudioWorklet**: no files,
   never repeats, no seams.
 - **Pitch matching** is the core tinnitus feature. "Pitch" means different things
@@ -150,6 +150,7 @@ to it. Neither repeats what the code or `package.json` already says.
 | 12  | UI building blocks | Tailwind + native HTML elements (`button[aria-pressed]`, `input[type=range]`). No component library; revisit headless components (Radix / Base UI) at the theme stage. |
 | 13  | Client-only mixer  | Rendered with `next/dynamic` `{ ssr: false }` so saved settings load without a hydration mismatch.                                                                     |
 | 14  | Noise pitch        | Each noise sound chooses Off, Band-pass, or Notch, tuned with the same pitch control as the tone.                                                                      |
+| 15  | Balance            | Left/right balance per sound and on the master, built as a true balance control (not `StereoPannerNode`) so stereo noise stays decorrelated. See ADR 0002.             |
 
 ### Still open
 
