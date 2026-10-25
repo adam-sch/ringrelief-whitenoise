@@ -28,7 +28,8 @@ describe("mixer storage", () => {
         masterVolume: 7,
         sounds: {
           tone: { enabled: "yes", volume: 0.2, frequency: 99_999 },
-          "white-noise": { enabled: true, frequency: 500 },
+          "white-noise": { enabled: true, frequency: 500, filter: "lowpass" },
+          "pink-noise": { filter: "bandpass", frequency: 10 },
           rain: { enabled: true, volume: 1 },
         },
       }),
@@ -38,8 +39,31 @@ describe("mixer storage", () => {
 
     expect(loaded.masterVolume).toBe(defaults.masterVolume);
     expect(loaded.sounds.tone).toEqual({ ...defaults.sounds.tone, volume: 0.2 });
-    expect(loaded.sounds["white-noise"]).toEqual({ enabled: true, volume: 0.5 });
+    expect(loaded.sounds["white-noise"]).toEqual({
+      ...defaults.sounds["white-noise"],
+      enabled: true,
+      frequency: 500,
+    });
+    expect(loaded.sounds["pink-noise"]).toEqual({
+      ...defaults.sounds["pink-noise"],
+      filter: "bandpass",
+    });
     expect(loaded.sounds).not.toHaveProperty("rain");
+  });
+
+  it("fills in settings added since the data was saved", () => {
+    // Saved before noise sounds had a filter.
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({ sounds: { "brown-noise": { enabled: true, volume: 0.7 } } }),
+    );
+
+    expect(loadMixerState().sounds["brown-noise"]).toEqual({
+      enabled: true,
+      volume: 0.7,
+      frequency: 1000,
+      filter: "none",
+    });
   });
 
   it("ignores corrupted data", () => {

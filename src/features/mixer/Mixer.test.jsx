@@ -111,6 +111,34 @@ describe("Mixer", () => {
     expect(channelGain.gain.setTargetAtTime).toHaveBeenLastCalledWith(1, 0, expect.any(Number));
   });
 
+  it("tunes a noise sound with a band-pass or notch filter", async () => {
+    const user = userEvent.setup();
+    render(<Mixer />);
+    await user.click(screen.getByRole("button", { name: "White noise" }));
+    await user.click(screen.getByRole("button", { name: "Play" }));
+    const noise = within(soundSection("White noise"));
+    const [context] = contexts;
+    const [filter] = context.filters;
+
+    expect(noise.getByRole("radio", { name: "Off" })).toBeChecked();
+    expect(noise.queryByRole("slider", { name: "Filter frequency" })).not.toBeInTheDocument();
+
+    await user.click(noise.getByRole("radio", { name: "Notch" }));
+
+    expect(noise.getByRole("group", { name: "Filter" })).toHaveAccessibleDescription(
+      "Removes the noise around the filter frequency.",
+    );
+    expect(noise.getByRole("slider", { name: "Filter frequency" })).toHaveAttribute(
+      "aria-valuetext",
+      "1000 Hz",
+    );
+    expect(filter.type).toBe("notch");
+    expect(context.workletNodes[0].isConnectedTo(filter)).toBe(true);
+
+    await user.click(noise.getByRole("button", { name: "Raise pitch by 10 cents" }));
+    expect(filter.frequency.value).toBeCloseTo(1005.8, 1);
+  });
+
   it("restores saved settings, paused", () => {
     localStorage.setItem(
       STORAGE_KEY,

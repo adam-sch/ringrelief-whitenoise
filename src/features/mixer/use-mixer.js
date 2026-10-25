@@ -64,5 +64,6 @@ export function useMixer() {
     toggleSound: (id) => dispatch({ type: "toggleSound", id }),
     setSoundVolume: (id, volume) => dispatch({ type: "setSoundVolume", id, volume }),
     setSoundFrequency: (id, frequency) => dispatch({ type: "setSoundFrequency", id, frequency }),
+    setSoundFilter: (id, filter) => dispatch({ type: "setSoundFilter", id, filter }),
   };
 }

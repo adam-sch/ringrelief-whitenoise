@@ -14,6 +14,7 @@ export default function Mixer() {
     toggleSound,
     setSoundVolume,
     setSoundFrequency,
+    setSoundFilter,
   } = useMixer();
 
   return (
@@ -43,6 +44,7 @@ export default function Mixer() {
             onToggle={() => toggleSound(sound.id)}
             onVolumeChange={(volume) => setSoundVolume(sound.id, volume)}
             onFrequencyChange={(hz) => setSoundFrequency(sound.id, hz)}
+            onFilterChange={(filter) => setSoundFilter(sound.id, filter)}
           />
         ))}
       </div>

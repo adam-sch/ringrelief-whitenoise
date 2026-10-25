@@ -1,5 +1,6 @@
+import { FilterControl } from "./FilterControl";
+import { FREQUENCY_RANGE } from "./mixer-state";
 import { PitchControl } from "./PitchControl";
-import { TONE_FREQUENCY_RANGE } from "./mixer-state";
 import { VolumeSlider } from "./VolumeSlider";
 
 /**
@@ -11,8 +12,26 @@ import { VolumeSlider } from "./VolumeSlider";
  * @param {() => void} props.onToggle
  * @param {(volume: number) => void} props.onVolumeChange
  * @param {(hz: number) => void} props.onFrequencyChange
+ * @param {(filter: import("@/lib/audio/sources/types").FilterType) => void} props.onFilterChange
  */
-export function SoundControl({ sound, settings, onToggle, onVolumeChange, onFrequencyChange }) {
+export function SoundControl({
+  sound,
+  settings,
+  onToggle,
+  onVolumeChange,
+  onFrequencyChange,
+  onFilterChange,
+}) {
+  const pitchControl = (label) => (
+    <PitchControl
+      label={label}
+      frequency={settings.frequency}
+      min={FREQUENCY_RANGE.min}
+      max={FREQUENCY_RANGE.max}
+      onChange={onFrequencyChange}
+    />
+  );
+
   return (
     <section aria-label={sound.label} className="flex flex-col gap-3 rounded border p-3">
       <button
@@ -27,13 +46,12 @@ export function SoundControl({ sound, settings, onToggle, onVolumeChange, onFreq
       {settings.enabled && (
         <>
           <VolumeSlider label="Volume" value={settings.volume} onChange={onVolumeChange} />
-          {sound.kind === "tone" && (
-            <PitchControl
-              frequency={settings.frequency}
-              min={TONE_FREQUENCY_RANGE.min}
-              max={TONE_FREQUENCY_RANGE.max}
-              onChange={onFrequencyChange}
-            />
+          {sound.kind === "tone" && pitchControl("Pitch")}
+          {sound.kind === "noise" && (
+            <>
+              <FilterControl value={settings.filter} onChange={onFilterChange} />
+              {settings.filter !== "none" && pitchControl("Filter frequency")}
+            </>
           )}
         </>
       )}
