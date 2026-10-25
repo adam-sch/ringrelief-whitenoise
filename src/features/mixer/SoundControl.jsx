@@ -51,7 +51,7 @@ export function SoundControl({
           <VolumeSlider label="Volume" value={settings.volume} onChange={onVolumeChange} />
           <BalanceSlider label="Balance" value={settings.balance} onChange={onBalanceChange} />
           {sound.kind === "tone" && pitchControl("Pitch")}
-          {sound.kind === "noise" && (
+          {sound.kind !== "tone" && (
             <>
               <FilterControl value={settings.filter} onChange={onFilterChange} />
               {settings.filter !== "none" && pitchControl("Filter frequency")}

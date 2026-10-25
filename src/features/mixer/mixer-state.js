@@ -20,7 +20,7 @@ export const FREQUENCY_RANGE = Object.freeze({ min: 125, max: 16_000 });
  * @property {number} volume 0–1
  * @property {number} balance −1 (left) to 1 (right)
  * @property {number} frequency Hz: the tone's pitch, or the noise filter's frequency
- * @property {import("@/lib/audio/sources/types").FilterType} [filter] noise sounds only
+ * @property {import("@/lib/audio/sources/types").FilterType} [filter] every sound except the tone
  *
  * @typedef {object} MixerState
  * @property {boolean} playing
@@ -51,7 +51,8 @@ export function defaultSoundSettings(sound) {
     balance: DEFAULT_BALANCE,
     frequency: DEFAULT_FREQUENCY,
   };
-  return sound.kind === "noise" ? { ...settings, filter: "none" } : settings;
+  // Every generated sound (noise, ambient) can be filtered; the tone is tuned directly.
+  return sound.kind === "tone" ? settings : { ...settings, filter: "none" };
 }
 
 /**

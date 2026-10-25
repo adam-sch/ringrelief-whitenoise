@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FakeAudioContext, FakeAudioWorkletNode } from "@/lib/audio/testing/fake-audio-context";
+import { SOUNDS } from "@/data/sounds";
 import Mixer from "./Mixer";
 import { STORAGE_KEY } from "./mixer-storage";
 
@@ -165,6 +166,25 @@ describe("Mixer", () => {
     });
     expect(master).toHaveAttribute("aria-valuetext", "45% right");
     expect(JSON.parse(localStorage.getItem(STORAGE_KEY)).masterBalance).toBe(0.45);
+  });
+
+  it("groups sounds by category and plays ambient presets through their generator", async () => {
+    const user = userEvent.setup();
+    render(<Mixer />);
+
+    expect(screen.getByRole("heading", { level: 2, name: "Rain" })).toBeInTheDocument();
+    const rain = within(screen.getByRole("region", { name: "Rain" }));
+    await user.click(rain.getByRole("button", { name: "Rain on a tent" }));
+    await user.click(screen.getByRole("button", { name: "Play" }));
+
+    const [generator] = contexts[0].workletNodes;
+    expect(generator.name).toBe("rain-processor");
+    expect(generator.options.processorOptions).toBe(
+      SOUNDS.find((sound) => sound.id === "rain-tent").options,
+    );
+    expect(
+      within(soundSection("Rain on a tent")).getByRole("radio", { name: "Band-pass" }),
+    ).toBeInTheDocument();
   });
 
   it("restores saved settings, paused", () => {
