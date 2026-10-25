@@ -1,6 +1,6 @@
 # ringrelief — Project Plan
 
-> Status: **v0.7**. Phases 1–3 and noise filter merged; balance in review. Android testing moved to the end.
+> Status: **v0.8**. Phases 1–3, noise filter, and balance merged; synthesized crickets and rain in review. Android testing moved to the end.
 > Companion task list: [`../TODO.md`](../TODO.md)
 
 ## 1. Goal
@@ -53,7 +53,7 @@ ringrelief-whitenoise/
 │  └─ agents/                # Project subagents (added when needed)
 ├─ .idea/                    # Committed (shared across your machines); its own .gitignore excludes personal state
 ├─ public/
-│  ├─ worklets/              # AudioWorklet processors (see ADR 0001)
+│  ├─ worklets/              # AudioWorklet processors: noise, crickets, rain (see ADR 0001)
 │  └─ sounds/                # Recorded loops, once sourced (Phase 4)
 ├─ src/
 │  ├─ app/                   # Next.js routes: layout.js, page.js, globals.css
@@ -134,23 +134,24 @@ to it. Neither repeats what the code or `package.json` already says.
 
 ## 7. Decisions log
 
-| #   | Question           | Decision                                                                                                                                                               |
-| --- | ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | Main device        | Android phone (Chrome), plus PC and macOS browsers. No iOS.                                                                                                            |
-| 2   | Mixing             | Several sounds at once, each with its own volume and pitch.                                                                                                            |
-| 3   | Sound sources      | Generated only for now. You will source recordings later.                                                                                                              |
-| 4   | Package manager    | pnpm                                                                                                                                                                   |
-| 5   | Name               | `ringrelief` (lowercase)                                                                                                                                               |
-| 6   | Repo               | Placeholders removed. `.idea/` stays committed.                                                                                                                        |
-| 7   | Content            | No made-up or placeholder content: no fake copy, sounds, or data.                                                                                                      |
-| 8   | File extensions    | `.jsx` for files with JSX, `.js` for plain logic (Vite won't parse JSX in `.js`).                                                                                      |
-| 9   | React Compiler     | Enabled (Next 16 option). No manual `useMemo`/`useCallback` unless profiling says so.                                                                                  |
-| 10  | Node               | `.nvmrc` = 24 (LTS); `engines` = `>=24`, so local Node 26 also works.                                                                                                  |
-| 11  | Fonts              | System fonts until a theme is chosen (scaffold's Geist removed).                                                                                                       |
-| 12  | UI building blocks | Tailwind + native HTML elements (`button[aria-pressed]`, `input[type=range]`). No component library; revisit headless components (Radix / Base UI) at the theme stage. |
-| 13  | Client-only mixer  | Rendered with `next/dynamic` `{ ssr: false }` so saved settings load without a hydration mismatch.                                                                     |
-| 14  | Noise pitch        | Each noise sound chooses Off, Band-pass, or Notch, tuned with the same pitch control as the tone.                                                                      |
-| 15  | Balance            | Left/right balance per sound and on the master, built as a true balance control (not `StereoPannerNode`) so stereo noise stays decorrelated. See ADR 0002.             |
+| #   | Question                   | Decision                                                                                                                                                                                                                                                                          |
+| --- | -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Main device                | Android phone (Chrome), plus PC and macOS browsers. No iOS.                                                                                                                                                                                                                       |
+| 2   | Mixing                     | Several sounds at once, each with its own volume and pitch.                                                                                                                                                                                                                       |
+| 3   | Sound sources              | Generated only for now. You will source recordings later.                                                                                                                                                                                                                         |
+| 4   | Package manager            | pnpm                                                                                                                                                                                                                                                                              |
+| 5   | Name                       | `ringrelief` (lowercase)                                                                                                                                                                                                                                                          |
+| 6   | Repo                       | Placeholders removed. `.idea/` stays committed.                                                                                                                                                                                                                                   |
+| 7   | Content                    | No made-up or placeholder content: no fake copy, sounds, or data.                                                                                                                                                                                                                 |
+| 8   | File extensions            | `.jsx` for files with JSX, `.js` for plain logic (Vite won't parse JSX in `.js`).                                                                                                                                                                                                 |
+| 9   | React Compiler             | Enabled (Next 16 option). No manual `useMemo`/`useCallback` unless profiling says so.                                                                                                                                                                                             |
+| 10  | Node                       | `.nvmrc` = 24 (LTS); `engines` = `>=24`, so local Node 26 also works.                                                                                                                                                                                                             |
+| 11  | Fonts                      | System fonts until a theme is chosen (scaffold's Geist removed).                                                                                                                                                                                                                  |
+| 12  | UI building blocks         | Tailwind + native HTML elements (`button[aria-pressed]`, `input[type=range]`). No component library; revisit headless components (Radix / Base UI) at the theme stage.                                                                                                            |
+| 13  | Client-only mixer          | Rendered with `next/dynamic` `{ ssr: false }` so saved settings load without a hydration mismatch.                                                                                                                                                                                |
+| 14  | Noise pitch                | Each noise sound chooses Off, Band-pass, or Notch, tuned with the same pitch control as the tone.                                                                                                                                                                                 |
+| 15  | Balance                    | Left/right balance per sound and on the master, built as a true balance control (not `StereoPannerNode`) so stereo noise stays decorrelated. See ADR 0002.                                                                                                                        |
+| 16  | Synthesized ambient sounds | Crickets (5) and rain (4) are real-time generators driven by presets in `src/data/sounds.js`, labelled by what they generate. Levels matched to the noise colors by measurement; sparse sounds are peak-limited and sit a few dB lower. Recorded sounds (Phase 4) remain planned. |
 
 ### Still open
 

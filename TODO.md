@@ -35,7 +35,10 @@ Owner tags: **[You]** = Adam · **[Claude]** = Claude Code · **[Both]** = needs
 
 - [x] **[You]** Review the noise filter PR (`feat/noise-filter`)
 - [x] **[Claude]** Left/right balance per sound and on the master (ADR 0002)
-- [ ] **[You]** Review the balance PR (`feat/balance`)
+- [x] **[You]** Review the balance PR (`feat/balance`)
+- [x] **[Claude]** Synthesized crickets (5 presets) and rain (light, heavy, tent, roof), grouped by category
+- [ ] **[You]** Review the ambient sounds PR (`feat/ambient-sounds`) and listen to each preset
+- [ ] **[Both]** Tune presets by ear (all parameters live in `src/data/sounds.js`); re-measure gains after changes
 - [ ] **[Both]** Tune relative loudness of the colors by ear (currently matched by RMS)
 - [ ] **[Both]** Consider a filter width control (currently fixed at Q = 1, the Web Audio default). Band-pass also makes the noise noticeably quieter
 
@@ -53,4 +56,5 @@ Owner tags: **[You]** = Adam · **[Claude]** = Claude Code · **[Both]** = needs
 
 - [ ] **[You]** Try it on your Android phone (same Wi-Fi: `pnpm dev --hostname 0.0.0.0`, then open `http://<mac-ip>:<port>`)
 - [ ] **[You]** Check that playback continues on Android with the screen off
+- [ ] **[Both]** Check CPU on the phone with several sounds playing (heavy rain is the most expensive generator)
 - [ ] **[Claude]** Handle the OS suspending audio (phone call, other app): UI currently still shows "Pause"; pairs with Media Session

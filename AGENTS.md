@@ -38,8 +38,12 @@ Plan and decisions: `docs/PLAN.md`. Task list: `TODO.md` — keep it updated as 
 - `src/lib/audio/` is the audio engine: plain JavaScript, **no React imports**. React
   reaches it only through the mixer hook. Its unit tests use the fakes in
   `src/lib/audio/testing/` because jsdom has no Web Audio.
-- The noise AudioWorklet lives in `public/worklets/` and must stay self-contained (it
-  can't import from `src/`). See `docs/decisions/0001-noise-worklet-in-public.md`.
+- AudioWorklet processors (noise, crickets, rain) live in `public/worklets/` and must
+  stay self-contained: they can't import from `src/`. See
+  `docs/decisions/0001-noise-worklet-in-public.md`. Audio-thread code must not allocate
+  per sample.
+- New generated sounds are presets in `src/data/sounds.js`. Set each preset's `gain` by
+  measuring it (target ≈ −14 dBFS RMS, as described there) rather than guessing.
 - Record significant technical decisions as short ADRs in `docs/decisions/`.
 - Tailwind v4, configured in `src/app/globals.css` (`@theme`). No `tailwind.config.js`.
   Styling stays minimal until a theme is chosen.

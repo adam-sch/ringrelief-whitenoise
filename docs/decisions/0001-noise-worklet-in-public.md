@@ -26,6 +26,8 @@ Option 1. The processor is a plain, self-contained script at
 
 ## Consequences
 
+- Applies to every worklet processor: the cricket and rain generators followed the
+  same pattern (2026-10-25).
 - No bundler-specific behaviour; it works the same in dev, `next build`, Vercel, and a
   local Mac server.
 - The file can't import from `src/`. The processor name is duplicated in
