@@ -1,3 +1,4 @@
+import { balanceToGains, createBalance } from "./balance";
 import { FADE_DURATION_MS, FADE_TIME_CONSTANT, NOISE_WORKLET_URL } from "./constants";
 import { rampParam, volumeToGain } from "./params";
 import { createNoiseSource } from "./sources/noise";
@@ -7,14 +8,15 @@ import { createToneSource } from "./sources/tone";
  * @typedef {import("./sources/types").NoiseColor} NoiseColor
  * @typedef {import("./sources/types").FilterSettings} FilterSettings
  *
- * @typedef {{ kind: "noise", color: NoiseColor, volume: number, filter?: FilterSettings }} NoiseChannelSpec
- * @typedef {{ kind: "tone", frequency: number, volume: number }} ToneChannelSpec
+ * @typedef {{ kind: "noise", color: NoiseColor, volume: number, balance?: number, filter?: FilterSettings }} NoiseChannelSpec
+ * @typedef {{ kind: "tone", frequency: number, volume: number, balance?: number }} ToneChannelSpec
  * @typedef {NoiseChannelSpec | ToneChannelSpec} ChannelSpec
  *
  * @typedef {object} Channel
  * @property {ChannelSpec["kind"]} kind
  * @property {import("./sources/types").Source | import("./sources/types").NoiseSource} source
  * @property {GainNode} gain
+ * @property {ReturnType<typeof createBalance>} balance
  */
 
 /** `latencyHint: "playback"` favours stable, power-efficient output over low latency. */
@@ -24,7 +26,8 @@ const defaultCreateContext = () => new AudioContext({ latencyHint: "playback" })
  * Creates the audio engine: one AudioContext, a master gain, and any number of
  * independently controlled channels.
  *
- * Graph: channel source → channel gain → master gain → destination.
+ * Graph: channel source → channel gain → channel balance → master gain → master
+ * balance → destination.
  *
  * Framework-free on purpose — React reaches it only through the mixer hook.
  *
@@ -39,9 +42,12 @@ export function createAudioEngine({
   let context = null;
   /** @type {GainNode | null} */
   let master = null;
+  /** @type {ReturnType<typeof createBalance> | null} */
+  let masterBalance = null;
   /** @type {Promise<void> | null} */
   let initPromise = null;
   let masterVolume = 1;
+  let masterBalanceValue = 0;
   let playing = false;
   /** @type {ReturnType<typeof setTimeout> | null} */
   let suspendTimer = null;
@@ -92,9 +98,12 @@ export function createAudioEngine({
       }
       const gain = ctx.createGain();
       gain.gain.value = 0;
-      gain.connect(ctx.destination);
+      const balance = createBalance(ctx, masterBalanceValue);
+      gain.connect(balance.input);
+      balance.output.connect(ctx.destination);
       context = ctx;
       master = gain;
+      masterBalance = balance;
     })();
     return initPromise;
   }
@@ -136,6 +145,17 @@ export function createAudioEngine({
   }
 
   /**
+   * Can be called before init(); the value is applied when the context is created.
+   *
+   * @param {number} balance −1 (left) to 1 (right)
+   */
+  function setMasterBalance(balance) {
+    balanceToGains(balance); // validates now, rather than failing later in init()
+    masterBalance?.setBalance(balance);
+    masterBalanceValue = balance;
+  }
+
+  /**
    * Adds a channel and fades it in.
    *
    * @param {string} id
@@ -151,10 +171,12 @@ export function createAudioEngine({
       spec.kind === "tone" ? createToneSource(ctx, spec) : createNoiseSource(ctx, spec);
     const gain = ctx.createGain();
     gain.gain.value = 0;
-    source.output.connect(gain).connect(master);
+    const balance = createBalance(ctx, spec.balance);
+    source.output.connect(gain).connect(balance.input);
+    balance.output.connect(master);
     rampParam(ctx, gain.gain, volumeToGain(spec.volume), FADE_TIME_CONSTANT);
 
-    channels.set(id, { kind: spec.kind, source, gain });
+    channels.set(id, { kind: spec.kind, source, gain, balance });
   }
 
   /**
@@ -163,7 +185,7 @@ export function createAudioEngine({
    * @param {string} id
    */
   function removeChannel(id) {
-    const { source, gain } = requireChannel(id);
+    const { source, gain, balance } = requireChannel(id);
     channels.delete(id);
     rampParam(context, gain.gain, 0, FADE_TIME_CONSTANT);
 
@@ -171,6 +193,7 @@ export function createAudioEngine({
       removalTimers.delete(timer);
       source.stop();
       gain.disconnect();
+      balance.disconnect();
     }, FADE_DURATION_MS);
     removalTimers.add(timer);
   }
@@ -181,6 +204,14 @@ export function createAudioEngine({
    */
   function setChannelVolume(id, volume) {
     rampParam(context, requireChannel(id).gain.gain, volumeToGain(volume));
+  }
+
+  /**
+   * @param {string} id
+   * @param {number} balance −1 (left) to 1 (right)
+   */
+  function setChannelBalance(id, balance) {
+    requireChannel(id).balance.setBalance(balance);
   }
 
   /**
@@ -218,6 +249,7 @@ export function createAudioEngine({
     const ctx = context;
     context = null;
     master = null;
+    masterBalance = null;
     initPromise = null;
     playing = false;
     await ctx?.close();
@@ -228,9 +260,11 @@ export function createAudioEngine({
     play,
     pause,
     setMasterVolume,
+    setMasterBalance,
     addChannel,
     removeChannel,
     setChannelVolume,
+    setChannelBalance,
     setChannelFrequency,
     setChannelFilter,
     dispose,
