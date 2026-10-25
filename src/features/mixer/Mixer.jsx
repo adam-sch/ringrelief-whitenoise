@@ -1,6 +1,7 @@
 "use client";
 
 import { SOUNDS } from "@/data/sounds";
+import { BalanceSlider } from "./BalanceSlider";
 import { SoundControl } from "./SoundControl";
 import { useMixer } from "./use-mixer";
 import { VolumeSlider } from "./VolumeSlider";
@@ -11,8 +12,10 @@ export default function Mixer() {
     error,
     togglePlayback,
     setMasterVolume,
+    setMasterBalance,
     toggleSound,
     setSoundVolume,
+    setSoundBalance,
     setSoundFrequency,
     setSoundFilter,
   } = useMixer();
@@ -28,6 +31,11 @@ export default function Mixer() {
           {state.playing ? "Pause" : "Play"}
         </button>
         <VolumeSlider label="Master volume" value={state.masterVolume} onChange={setMasterVolume} />
+        <BalanceSlider
+          label="Master balance"
+          value={state.masterBalance}
+          onChange={setMasterBalance}
+        />
         {error && (
           <p role="alert" className="text-red-600">
             {error}
@@ -43,6 +51,7 @@ export default function Mixer() {
             settings={state.sounds[sound.id]}
             onToggle={() => toggleSound(sound.id)}
             onVolumeChange={(volume) => setSoundVolume(sound.id, volume)}
+            onBalanceChange={(balance) => setSoundBalance(sound.id, balance)}
             onFrequencyChange={(hz) => setSoundFrequency(sound.id, hz)}
             onFilterChange={(filter) => setSoundFilter(sound.id, filter)}
           />

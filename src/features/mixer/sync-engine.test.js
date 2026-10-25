@@ -76,6 +76,27 @@ describe("syncEngine", () => {
     expect(generator.isConnectedTo(filter)).toBe(false);
   });
 
+  it("applies balance per sound and to the master", () => {
+    const on = apply(
+      createInitialState(),
+      { type: "toggleSound", id: "tone" },
+      { type: "setSoundBalance", id: "tone", balance: -0.5 },
+      { type: "setMasterBalance", balance: 0.25 },
+    );
+    const setChannelBalance = vi.spyOn(engine, "setChannelBalance");
+    const setMasterBalance = vi.spyOn(engine, "setMasterBalance");
+    syncEngine(engine, on);
+
+    expect(setMasterBalance).toHaveBeenLastCalledWith(0.25);
+    // A new channel gets its balance at creation: tone balance stage is the last one.
+    const sideGain = (output) =>
+      context.splitters.at(-1).routes.find((route) => route.output === output).destination;
+    expect(sideGain(1).gain.value).toBe(0.5);
+
+    syncEngine(engine, apply(on, { type: "setSoundBalance", id: "tone", balance: 0 }));
+    expect(setChannelBalance).toHaveBeenLastCalledWith("tone", 0);
+  });
+
   it("starts and pauses playback", async () => {
     const playing = apply(createInitialState(), { type: "play" });
 

@@ -16,15 +16,18 @@ describe("createInitialState", () => {
     const state = createInitialState(SOUNDS);
 
     expect(state.playing).toBe(false);
+    expect(state.masterBalance).toBe(0);
     expect(state.sounds["white-noise"]).toEqual({
       enabled: false,
       volume: 0.5,
+      balance: 0,
       frequency: DEFAULT_FREQUENCY,
       filter: "none",
     });
     expect(state.sounds.tone).toEqual({
       enabled: false,
       volume: 0.5,
+      balance: 0,
       frequency: DEFAULT_FREQUENCY,
     });
   });
@@ -54,6 +57,16 @@ describe("mixerReducer", () => {
         "white-noise"
       ].volume,
     ).toBe(0);
+  });
+
+  it("sets and clamps balance to −1–1", () => {
+    expect(mixerReducer(initial, { type: "setMasterBalance", balance: -0.3 }).masterBalance).toBe(
+      -0.3,
+    );
+    expect(
+      mixerReducer(initial, { type: "setSoundBalance", id: "tone", balance: 4 }).sounds.tone
+        .balance,
+    ).toBe(1);
   });
 
   it("clamps tone frequency to the control's range", () => {

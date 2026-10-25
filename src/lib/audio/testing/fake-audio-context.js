@@ -17,18 +17,26 @@ class FakeAudioParam {
 }
 
 class FakeAudioNode {
+  channelCount = 2;
+  channelCountMode = "max";
+  channelInterpretation = "speakers";
+
   constructor(context) {
     this.context = context;
     this.connections = new Set();
+    /** Every connection with its output/input indices, for multi-channel routing. */
+    this.routes = [];
   }
 
-  connect(destination) {
+  connect(destination, output = 0, input = 0) {
     this.connections.add(destination);
+    this.routes.push({ destination, output, input });
     return destination;
   }
 
   disconnect() {
     this.connections.clear();
+    this.routes = [];
   }
 
   isConnectedTo(node) {
@@ -53,6 +61,20 @@ class FakeBiquadFilterNode extends FakeAudioNode {
   Q = new FakeAudioParam(1);
 }
 
+class FakeChannelSplitterNode extends FakeAudioNode {
+  constructor(context, numberOfOutputs) {
+    super(context);
+    this.numberOfOutputs = numberOfOutputs;
+  }
+}
+
+class FakeChannelMergerNode extends FakeAudioNode {
+  constructor(context, numberOfInputs) {
+    super(context);
+    this.numberOfInputs = numberOfInputs;
+  }
+}
+
 export class FakeAudioWorkletNode extends FakeAudioNode {
   constructor(context, name, options) {
     super(context);
@@ -74,6 +96,8 @@ export class FakeAudioContext {
   oscillators = [];
   filters = [];
   workletNodes = [];
+  splitters = [];
+  mergers = [];
 
   resume = vi.fn(async () => {
     this.state = "running";
@@ -94,6 +118,18 @@ export class FakeAudioContext {
   createOscillator() {
     const node = new FakeOscillatorNode(this);
     this.oscillators.push(node);
+    return node;
+  }
+
+  createChannelSplitter(numberOfOutputs = 6) {
+    const node = new FakeChannelSplitterNode(this, numberOfOutputs);
+    this.splitters.push(node);
+    return node;
+  }
+
+  createChannelMerger(numberOfInputs = 6) {
+    const node = new FakeChannelMergerNode(this, numberOfInputs);
+    this.mergers.push(node);
     return node;
   }
 

@@ -6,6 +6,7 @@ import { createInitialState, FREQUENCY_RANGE } from "./mixer-state";
 export const STORAGE_KEY = "ringrelief:mixer:v1";
 
 const isVolume = (value) => Number.isFinite(value) && value >= 0 && value <= 1;
+const isBalance = (value) => Number.isFinite(value) && value >= -1 && value <= 1;
 const isFrequency = (value) =>
   Number.isFinite(value) && value >= FREQUENCY_RANGE.min && value <= FREQUENCY_RANGE.max;
 
@@ -32,6 +33,9 @@ export function loadMixerState(storage = globalThis.localStorage) {
   if (isVolume(saved.masterVolume)) {
     state.masterVolume = saved.masterVolume;
   }
+  if (isBalance(saved.masterBalance)) {
+    state.masterBalance = saved.masterBalance;
+  }
   for (const [id, defaults] of Object.entries(state.sounds)) {
     const sound = saved.sounds?.[id];
     if (!sound) continue;
@@ -39,6 +43,7 @@ export function loadMixerState(storage = globalThis.localStorage) {
       ...defaults,
       ...(typeof sound.enabled === "boolean" && { enabled: sound.enabled }),
       ...(isVolume(sound.volume) && { volume: sound.volume }),
+      ...(isBalance(sound.balance) && { balance: sound.balance }),
       ...(isFrequency(sound.frequency) && { frequency: sound.frequency }),
       ...("filter" in defaults && FILTER_TYPES.includes(sound.filter) && { filter: sound.filter }),
     };
@@ -50,9 +55,12 @@ export function loadMixerState(storage = globalThis.localStorage) {
  * @param {import("./mixer-state").MixerState} state
  * @param {Storage} [storage]
  */
-export function saveMixerState({ masterVolume, sounds }, storage = globalThis.localStorage) {
+export function saveMixerState(
+  { masterVolume, masterBalance, sounds },
+  storage = globalThis.localStorage,
+) {
   try {
-    storage.setItem(STORAGE_KEY, JSON.stringify({ masterVolume, sounds }));
+    storage.setItem(STORAGE_KEY, JSON.stringify({ masterVolume, masterBalance, sounds }));
   } catch {
     // Storage can be full or blocked (e.g. some private modes). Saving is a
     // convenience, so the mixer keeps working without it.

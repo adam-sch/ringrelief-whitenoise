@@ -33,7 +33,9 @@ Owner tags: **[You]** = Adam · **[Claude]** = Claude Code · **[Both]** = needs
 
 ## Now
 
-- [ ] **[You]** Review the noise filter PR (`feat/noise-filter`)
+- [x] **[You]** Review the noise filter PR (`feat/noise-filter`)
+- [x] **[Claude]** Left/right balance per sound and on the master (ADR 0002)
+- [ ] **[You]** Review the balance PR (`feat/balance`)
 - [ ] **[Both]** Tune relative loudness of the colors by ear (currently matched by RMS)
 - [ ] **[Both]** Consider a filter width control (currently fixed at Q = 1, the Web Audio default). Band-pass also makes the noise noticeably quieter
 

@@ -61,8 +61,10 @@ export function useMixer() {
     error,
     togglePlayback,
     setMasterVolume: (volume) => dispatch({ type: "setMasterVolume", volume }),
+    setMasterBalance: (balance) => dispatch({ type: "setMasterBalance", balance }),
     toggleSound: (id) => dispatch({ type: "toggleSound", id }),
     setSoundVolume: (id, volume) => dispatch({ type: "setSoundVolume", id, volume }),
+    setSoundBalance: (id, balance) => dispatch({ type: "setSoundBalance", id, balance }),
     setSoundFrequency: (id, frequency) => dispatch({ type: "setSoundFrequency", id, frequency }),
     setSoundFilter: (id, filter) => dispatch({ type: "setSoundFilter", id, filter }),
   };

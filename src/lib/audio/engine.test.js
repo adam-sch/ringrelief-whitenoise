@@ -9,8 +9,14 @@ describe("createAudioEngine", () => {
   /** @type {ReturnType<typeof createAudioEngine>} */
   let engine;
 
-  const masterGain = () => context.gains.find((node) => node.isConnectedTo(context.destination));
-  const lastGain = () => context.gains.at(-1);
+  /** Gains that feed a balance stage: the master gain and each channel's gain. */
+  const feedsBalance = (gain) =>
+    [...gain.connections].some((node) =>
+      context.splitters.some((splitter) => node.isConnectedTo(splitter)),
+    );
+  // init creates the master gain before any channel exists.
+  const masterGain = () => context.gains.find(feedsBalance);
+  const lastChannelGain = () => context.gains.filter(feedsBalance).at(-1);
 
   beforeEach(() => {
     vi.useFakeTimers();
@@ -110,8 +116,10 @@ describe("createAudioEngine", () => {
       const [generator] = context.workletNodes;
       expect(generator.name).toBe(NOISE_PROCESSOR_NAME);
       expect(generator.options.processorOptions).toEqual({ color: "pink" });
-      expect(lastGain().isConnectedTo(masterGain())).toBe(true);
-      expect(lastGain().gain.value).toBe(1);
+      // channel gain → channel balance → master gain
+      expect(lastChannelGain()).not.toBe(masterGain());
+      expect(context.mergers.at(-1).isConnectedTo(masterGain())).toBe(true);
+      expect(lastChannelGain().gain.value).toBe(1);
       expect(engine.hasChannel("pink")).toBe(true);
     });
 
@@ -128,7 +136,7 @@ describe("createAudioEngine", () => {
 
     it("ramps channel volume on the perceptual curve", () => {
       engine.addChannel("white", { kind: "noise", color: "white", volume: 1 });
-      const gain = lastGain().gain;
+      const gain = lastChannelGain().gain;
 
       engine.setChannelVolume("white", 0.5);
 
@@ -138,7 +146,7 @@ describe("createAudioEngine", () => {
     it("fades a removed channel out before releasing its nodes", () => {
       engine.addChannel("brown", { kind: "noise", color: "brown", volume: 1 });
       const [generator] = context.workletNodes;
-      const gain = lastGain();
+      const gain = lastChannelGain();
 
       engine.removeChannel("brown");
 
@@ -153,6 +161,62 @@ describe("createAudioEngine", () => {
 
     it("throws for unknown channel ids", () => {
       expect(() => engine.setChannelVolume("missing", 1)).toThrow(/No channel/);
+    });
+  });
+
+  describe("balance", () => {
+    /** The left/right gains of the most recent balance stage. */
+    const lastBalanceGains = () => {
+      const splitter = context.splitters.at(-1);
+      const sideGain = (output) =>
+        splitter.routes.find((route) => route.output === output).destination;
+      return { left: sideGain(0).gain, right: sideGain(1).gain };
+    };
+
+    it("routes the master output through a centred balance stage", async () => {
+      await engine.init();
+
+      expect(context.mergers[0].isConnectedTo(context.destination)).toBe(true);
+      expect(lastBalanceGains().left.value).toBe(1);
+      expect(lastBalanceGains().right.value).toBe(1);
+    });
+
+    it("applies a master balance set before init, and ramps later changes", async () => {
+      engine.setMasterBalance(-0.5);
+      await engine.init();
+      const gains = lastBalanceGains();
+      expect(gains.left.value).toBe(1);
+      expect(gains.right.value).toBe(0.5);
+
+      engine.setMasterBalance(1);
+      expect(gains.left.setTargetAtTime).toHaveBeenLastCalledWith(0, 0, expect.any(Number));
+      expect(gains.right.setTargetAtTime).toHaveBeenLastCalledWith(1, 0, expect.any(Number));
+    });
+
+    it("rejects an invalid master balance immediately, even before init", () => {
+      expect(() => engine.setMasterBalance(Number.NaN)).toThrow(RangeError);
+    });
+
+    it("gives each channel its own balance", async () => {
+      await engine.init();
+      engine.addChannel("tone", { kind: "tone", frequency: 1000, volume: 1, balance: 0.25 });
+      const gains = lastBalanceGains();
+      expect(gains.left.value).toBe(0.75);
+      expect(gains.right.value).toBe(1);
+
+      engine.setChannelBalance("tone", -1);
+      expect(gains.right.setTargetAtTime).toHaveBeenLastCalledWith(0, 0, expect.any(Number));
+    });
+
+    it("releases a removed channel's balance stage", async () => {
+      await engine.init();
+      engine.addChannel("white", { kind: "noise", color: "white", volume: 1 });
+      const merger = context.mergers.at(-1);
+
+      engine.removeChannel("white");
+      vi.advanceTimersByTime(FADE_DURATION_MS);
+
+      expect(merger.connections.size).toBe(0);
     });
   });
 
