@@ -134,23 +134,24 @@ to it. Neither repeats what the code or `package.json` already says.
 
 ## 7. Decisions log
 
-| #   | Question           | Decision                                                                                                                                                               |
-| --- | ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | Main device        | Android phone (Chrome), plus PC and macOS browsers. No iOS.                                                                                                            |
-| 2   | Mixing             | Several sounds at once, each with its own volume and pitch.                                                                                                            |
-| 3   | Sound sources      | Generated only for now. You will source recordings later.                                                                                                              |
-| 4   | Package manager    | pnpm                                                                                                                                                                   |
-| 5   | Name               | `ringrelief` (lowercase)                                                                                                                                               |
-| 6   | Repo               | Placeholders removed. `.idea/` stays committed.                                                                                                                        |
-| 7   | Content            | No made-up or placeholder content: no fake copy, sounds, or data.                                                                                                      |
-| 8   | File extensions    | `.jsx` for files with JSX, `.js` for plain logic (Vite won't parse JSX in `.js`).                                                                                      |
-| 9   | React Compiler     | Enabled (Next 16 option). No manual `useMemo`/`useCallback` unless profiling says so.                                                                                  |
-| 10  | Node               | `.nvmrc` = 24 (LTS); `engines` = `>=24`, so local Node 26 also works.                                                                                                  |
-| 11  | Fonts              | System fonts until a theme is chosen (scaffold's Geist removed).                                                                                                       |
-| 12  | UI building blocks | Tailwind + native HTML elements (`button[aria-pressed]`, `input[type=range]`). No component library; revisit headless components (Radix / Base UI) at the theme stage. |
-| 13  | Client-only mixer  | Rendered with `next/dynamic` `{ ssr: false }` so saved settings load without a hydration mismatch.                                                                     |
-| 14  | Noise pitch        | Each noise sound chooses Off, Band-pass, or Notch, tuned with the same pitch control as the tone.                                                                      |
-| 15  | Balance            | Left/right balance per sound and on the master, built as a true balance control (not `StereoPannerNode`) so stereo noise stays decorrelated. See ADR 0002.             |
+| #   | Question           | Decision                                                                                                                                                                                           |
+| --- | ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Main device        | Android phone (Chrome), plus PC and macOS browsers. No iOS.                                                                                                                                        |
+| 2   | Mixing             | Several sounds at once, each with its own volume and pitch.                                                                                                                                        |
+| 3   | Sound sources      | Generated noise and tone, plus recorded loops (see 16).                                                                                                                                            |
+| 4   | Package manager    | pnpm                                                                                                                                                                                               |
+| 5   | Name               | `ringrelief` (lowercase)                                                                                                                                                                           |
+| 6   | Repo               | Placeholders removed. `.idea/` stays committed.                                                                                                                                                    |
+| 7   | Content            | No made-up or placeholder content: no fake copy, sounds, or data.                                                                                                                                  |
+| 8   | File extensions    | `.jsx` for files with JSX, `.js` for plain logic (Vite won't parse JSX in `.js`).                                                                                                                  |
+| 9   | React Compiler     | Enabled (Next 16 option). No manual `useMemo`/`useCallback` unless profiling says so.                                                                                                              |
+| 10  | Node               | `.nvmrc` = 24 (LTS); `engines` = `>=24`, so local Node 26 also works.                                                                                                                              |
+| 11  | Fonts              | System fonts until a theme is chosen (scaffold's Geist removed).                                                                                                                                   |
+| 12  | UI building blocks | Tailwind + native HTML elements (`button[aria-pressed]`, `input[type=range]`). No component library; revisit headless components (Radix / Base UI) at the theme stage.                             |
+| 13  | Client-only mixer  | Rendered with `next/dynamic` `{ ssr: false }` so saved settings load without a hydration mismatch.                                                                                                 |
+| 14  | Noise pitch        | Each noise sound chooses Off, Band-pass, or Notch, tuned with the same pitch control as the tone.                                                                                                  |
+| 15  | Balance            | Left/right balance per sound and on the master, built as a true balance control (not `StereoPannerNode`) so stereo noise stays decorrelated. See ADR 0002.                                         |
+| 16  | Recorded sounds    | Rain, crickets/night insects, water, fan/hum. Licenses: CC0 or CC-BY only (CC-BY credited in the app). Sourced mainly from Freesound. Replaces the synthesized crickets and rain (PR #5, dropped). |
 
 ### Still open
 

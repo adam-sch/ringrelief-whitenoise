@@ -55,6 +55,21 @@ class FakeOscillatorNode extends FakeAudioNode {
   stop = vi.fn();
 }
 
+class FakeAudioBufferSourceNode extends FakeAudioNode {
+  buffer = null;
+  loop = false;
+  start = vi.fn();
+  stop = vi.fn();
+}
+
+/** Stands in for a decoded `AudioBuffer`; only `duration` is modelled. */
+export class FakeAudioBuffer {
+  /** @param {number} duration seconds */
+  constructor(duration) {
+    this.duration = duration;
+  }
+}
+
 class FakeBiquadFilterNode extends FakeAudioNode {
   type = "lowpass";
   frequency = new FakeAudioParam(350);
@@ -96,6 +111,7 @@ export class FakeAudioContext {
   oscillators = [];
   filters = [];
   workletNodes = [];
+  bufferSources = [];
   splitters = [];
   mergers = [];
 
@@ -108,6 +124,8 @@ export class FakeAudioContext {
   close = vi.fn(async () => {
     this.state = "closed";
   });
+  /** "Decodes" an ArrayBuffer into a 60-second buffer. Override per test for failures. */
+  decodeAudioData = vi.fn(async () => new FakeAudioBuffer(60));
 
   createGain() {
     const node = new FakeGainNode(this);
@@ -130,6 +148,12 @@ export class FakeAudioContext {
   createChannelMerger(numberOfInputs = 6) {
     const node = new FakeChannelMergerNode(this, numberOfInputs);
     this.mergers.push(node);
+    return node;
+  }
+
+  createBufferSource() {
+    const node = new FakeAudioBufferSourceNode(this);
+    this.bufferSources.push(node);
     return node;
   }
 

@@ -320,6 +320,61 @@ describe("createAudioEngine", () => {
     });
   });
 
+  describe("recording channels", () => {
+    const onChannelError = vi.fn();
+    const fetchArrayBuffer = vi.fn(async () => new ArrayBuffer(8));
+    // Lets the fetch and decode promises settle (fake timers are on).
+    const settle = () => vi.advanceTimersByTimeAsync(0);
+
+    beforeEach(async () => {
+      onChannelError.mockClear();
+      fetchArrayBuffer.mockClear();
+      engine = createAudioEngine({
+        createContext: () => context,
+        onChannelError,
+        fetchArrayBuffer,
+      });
+      await engine.init();
+    });
+
+    it("loads the file and loops it into the channel", async () => {
+      engine.addChannel("rain", { kind: "recording", url: "/sounds/rain.ogg", volume: 1 });
+      await settle();
+
+      expect(fetchArrayBuffer).toHaveBeenCalledWith("/sounds/rain.ogg");
+      const [player] = context.bufferSources;
+      expect(player.loop).toBe(true);
+      expect(player.start).toHaveBeenCalled();
+    });
+
+    it("decodes a file only once when a channel is re-added", async () => {
+      engine.addChannel("rain", { kind: "recording", url: "/sounds/rain.ogg", volume: 1 });
+      await settle();
+      engine.removeChannel("rain");
+      engine.addChannel("rain", { kind: "recording", url: "/sounds/rain.ogg", volume: 1 });
+      await settle();
+
+      expect(context.decodeAudioData).toHaveBeenCalledTimes(1);
+      expect(context.bufferSources).toHaveLength(2);
+    });
+
+    it("reports a file that fails to load", async () => {
+      const error = new Error("HTTP 404");
+      fetchArrayBuffer.mockRejectedValueOnce(error);
+
+      engine.addChannel("rain", { kind: "recording", url: "/sounds/missing.ogg", volume: 1 });
+      await settle();
+
+      expect(onChannelError).toHaveBeenCalledWith("rain", error);
+    });
+
+    it("has no pitch", () => {
+      engine.addChannel("rain", { kind: "recording", url: "/sounds/rain.ogg", volume: 1 });
+
+      expect(() => engine.setChannelFrequency("rain", 440)).toThrow(/no pitch/);
+    });
+  });
+
   it("dispose stops all channels and closes the context", async () => {
     await engine.init();
     engine.addChannel("white", { kind: "noise", color: "white", volume: 1 });

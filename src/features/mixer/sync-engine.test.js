@@ -107,6 +107,24 @@ describe("syncEngine", () => {
     expect(engine.isPlaying).toBe(false);
   });
 
+  it("adds recordings by URL and updates only their volume and balance", async () => {
+    const sounds = [{ id: "rain", label: "Rain", kind: "recording", url: "/sounds/rain.ogg" }];
+    const fetchArrayBuffer = vi.fn(async () => new ArrayBuffer(8));
+    engine = createAudioEngine({ createContext: () => context, fetchArrayBuffer });
+    await engine.init();
+
+    const on = apply(createInitialState(sounds), { type: "toggleSound", id: "rain" });
+    syncEngine(engine, on, sounds);
+    expect(fetchArrayBuffer).toHaveBeenCalledWith("/sounds/rain.ogg");
+
+    const setChannelVolume = vi.spyOn(engine, "setChannelVolume");
+    const setChannelFrequency = vi.spyOn(engine, "setChannelFrequency");
+    syncEngine(engine, apply(on, { type: "setSoundVolume", id: "rain", volume: 0.2 }), sounds);
+
+    expect(setChannelVolume).toHaveBeenLastCalledWith("rain", 0.2);
+    expect(setChannelFrequency).not.toHaveBeenCalled();
+  });
+
   it("is idempotent", () => {
     const state = apply(createInitialState(), { type: "toggleSound", id: "white-noise" });
 

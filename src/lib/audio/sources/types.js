@@ -11,6 +11,9 @@
  * @property {() => void} stop releases the source's nodes; it cannot be restarted
  *
  * @typedef {Source & { setFilter: (settings: FilterSettings) => void }} NoiseSource
+ *
+ * A recorded loop has no pitch to set.
+ * @typedef {{ output: AudioNode, stop: () => void }} RecordingSource
  */
 
 export {};

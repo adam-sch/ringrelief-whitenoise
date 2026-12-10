@@ -3,7 +3,12 @@
  *
  * @typedef {{ id: string, label: string, kind: "noise", color: import("@/lib/audio/sources/types").NoiseColor }} NoiseSound
  * @typedef {{ id: string, label: string, kind: "tone" }} ToneSound
- * @typedef {NoiseSound | ToneSound} Sound
+ *
+ * A recording's `credit` names its source and license; the app lists every credit.
+ * @typedef {{ title: string, author: string, url: string, license: "CC0-1.0" | "CC-BY-3.0" | "CC-BY-4.0" }} Credit
+ * @typedef {{ id: string, label: string, kind: "recording", url: string, credit: Credit }} RecordingSound
+ *
+ * @typedef {NoiseSound | ToneSound | RecordingSound} Sound
  */
 
 /** @type {readonly Sound[]} */

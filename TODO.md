@@ -35,14 +35,18 @@ Owner tags: **[You]** = Adam · **[Claude]** = Claude Code · **[Both]** = needs
 
 - [x] **[You]** Review the noise filter PR (`feat/noise-filter`)
 - [x] **[Claude]** Left/right balance per sound and on the master (ADR 0002)
-- [ ] **[You]** Review the balance PR (`feat/balance`)
+- [x] **[You]** Review the balance PR (`feat/balance`)
+- [x] **[Both]** Synthesized crickets and rain (PR #5) didn't sound real: dropped in favour of recordings
+- [x] **[Claude]** Buffer-loop playback for recorded sounds, credits section (ADR 0003)
+- [x] **[Claude]** Shortlist Freesound recordings (CC0 / CC-BY): rain, crickets, water, fan
+- [ ] **[You]** Listen to the audition loops and pick the keepers
+- [ ] **[Claude]** Prepare the picks from the original files, add them to the catalog
+- [ ] **[Both]** Should recordings get the band-pass / notch filter too?
 - [ ] **[Both]** Tune relative loudness of the colors by ear (currently matched by RMS)
 - [ ] **[Both]** Consider a filter width control (currently fixed at Q = 1, the Web Audio default). Band-pass also makes the noise noticeably quieter
 
 ## Later
 
-- [ ] **[You]** Source high-quality, varied sound recordings, and check each file's license (Phase 4)
-- [ ] **[Claude]** Buffer-loop playback for recorded sounds (Phase 4)
 - [ ] **[Both]** Choose a visual theme (Phase 5)
 - [ ] **[Both]** Frequency-matching flow, presets, sleep timer, volume cap (Phase 6)
 - [ ] **[You]** Pick hosting: link a Vercel account and/or set up the Mac server (Phase 7)

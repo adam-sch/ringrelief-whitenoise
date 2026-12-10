@@ -1,4 +1,5 @@
 import { useEffect, useReducer, useRef, useState } from "react";
+import { SOUNDS } from "@/data/sounds";
 import { createAudioEngine } from "@/lib/audio/engine";
 import { mixerReducer } from "./mixer-state";
 import { loadMixerState, saveMixerState } from "./mixer-storage";
@@ -47,7 +48,12 @@ export function useMixer() {
       return;
     }
     try {
-      engineRef.current ??= createAudioEngine();
+      engineRef.current ??= createAudioEngine({
+        onChannelError: (id, cause) => {
+          const label = SOUNDS.find((sound) => sound.id === id)?.label ?? id;
+          setError(`${label} could not be loaded: ${cause.message}`);
+        },
+      });
       await engineRef.current.init();
       setError(null);
       dispatch({ type: "play" });
