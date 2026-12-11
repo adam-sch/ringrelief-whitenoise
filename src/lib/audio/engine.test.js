@@ -242,7 +242,9 @@ describe("createAudioEngine", () => {
     it("has no filter", () => {
       engine.addChannel("tone", { kind: "tone", frequency: 6000, volume: 1 });
 
-      expect(() => engine.setChannelFilter("tone", { type: "notch" })).toThrow(/only noise/);
+      expect(() => engine.setChannelFilter("tone", { type: "notch" })).toThrow(
+        /tones have no filter/,
+      );
     });
   });
 
@@ -250,7 +252,8 @@ describe("createAudioEngine", () => {
     beforeEach(() => engine.init());
 
     const noiseNodes = () => ({
-      generator: context.workletNodes.at(-1),
+      // The generator feeds the filter stage's input, which routes to the filter or past it.
+      generator: [...context.workletNodes.at(-1).connections][0],
       filter: context.filters.at(-1),
       // The source's fixed output node is the gain the filter feeds.
       output: context.gains.find((node) => context.filters.at(-1).isConnectedTo(node)),
@@ -368,10 +371,22 @@ describe("createAudioEngine", () => {
       expect(onChannelError).toHaveBeenCalledWith("rain", error);
     });
 
-    it("has no pitch", () => {
-      engine.addChannel("rain", { kind: "recording", url: "/sounds/rain.ogg", volume: 1 });
+    it("can be band-passed or notched like noise", () => {
+      engine.addChannel("rain", {
+        kind: "recording",
+        url: "/sounds/rain.ogg",
+        volume: 1,
+        filter: { type: "notch", frequency: 4000 },
+      });
+      const filter = context.filters.at(-1);
+      expect(filter.type).toBe("notch");
+      expect(filter.frequency.value).toBe(4000);
 
-      expect(() => engine.setChannelFrequency("rain", 440)).toThrow(/no pitch/);
+      engine.setChannelFilter("rain", { type: "bandpass" });
+      engine.setChannelFrequency("rain", 6000);
+
+      expect(filter.type).toBe("bandpass");
+      expect(filter.frequency.value).toBe(6000);
     });
   });
 

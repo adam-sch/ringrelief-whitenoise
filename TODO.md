@@ -41,7 +41,7 @@ Owner tags: **[You]** = Adam · **[Claude]** = Claude Code · **[Both]** = needs
 - [x] **[Claude]** Shortlist Freesound recordings (CC0 / CC-BY): rain, crickets, water, fan
 - [ ] **[You]** Listen to the audition loops and pick the keepers
 - [ ] **[Claude]** Prepare the picks from the original files, add them to the catalog
-- [ ] **[Both]** Should recordings get the band-pass / notch filter too?
+- [x] **[Claude]** Band-pass / notch filter and pitch control on every recording
 - [ ] **[Both]** Tune relative loudness of the colors by ear (currently matched by RMS)
 - [ ] **[Both]** Consider a filter width control (currently fixed at Q = 1, the Web Audio default). Band-pass also makes the noise noticeably quieter
 

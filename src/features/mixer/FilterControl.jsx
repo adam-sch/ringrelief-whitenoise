@@ -2,12 +2,16 @@ import { useId } from "react";
 
 const OPTIONS = [
   { value: "none", label: "Off" },
-  { value: "bandpass", label: "Band-pass", hint: "Keeps the noise around the filter frequency." },
-  { value: "notch", label: "Notch", hint: "Removes the noise around the filter frequency." },
+  {
+    value: "bandpass",
+    label: "Band-pass",
+    hint: "Keeps only the sound around the filter frequency.",
+  },
+  { value: "notch", label: "Notch", hint: "Removes the sound around the filter frequency." },
 ];
 
 /**
- * Chooses how a noise sound is tuned to a frequency.
+ * Chooses how a sound without a pitch of its own (noise, recordings) is tuned to a frequency.
  *
  * @param {object} props
  * @param {import("@/lib/audio/sources/types").FilterType} props.value

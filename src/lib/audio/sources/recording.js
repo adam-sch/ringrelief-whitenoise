@@ -1,5 +1,6 @@
 import { FADE_TIME_CONSTANT } from "../constants";
 import { rampParam } from "../params";
+import { createFilterStage } from "./filter";
 
 /**
  * A recorded loop. The buffer arrives asynchronously (fetch + decode), so the source
@@ -9,18 +10,27 @@ import { rampParam } from "../params";
  * the loop itself adds no gap; the file must be prepared so that its end flows into its
  * start (see ADR 0003).
  *
- * Graph: buffer source → output. `output` fades in when playback starts, because the
- * channel's own fade-in has usually finished by the time the buffer has loaded.
+ * Graph: buffer source → fade → filter stage → output. The fade opens when playback
+ * starts, because the channel's own fade-in has usually finished by the time the buffer
+ * has loaded. Like noise, a recording can be band-passed or notched (see `filter.js`).
  *
  * @param {BaseAudioContext} context
  * @param {Promise<AudioBuffer>} buffer
- * @param {{ onError?: (error: unknown) => void, random?: () => number }} [options]
- *   `random` picks the start position (injectable for tests)
- * @returns {import("./types").RecordingSource}
+ * @param {object} [options]
+ * @param {import("./types").FilterSettings} [options.filter]
+ * @param {(error: unknown) => void} [options.onError]
+ * @param {() => number} [options.random] picks the start position (injectable for tests)
+ * @returns {import("./types").NoiseSource}
  */
-export function createRecordingSource(context, buffer, { onError, random = Math.random } = {}) {
-  const output = context.createGain();
-  output.gain.value = 0;
+export function createRecordingSource(
+  context,
+  buffer,
+  { filter, onError, random = Math.random } = {},
+) {
+  const fade = context.createGain();
+  fade.gain.value = 0;
+  const stage = createFilterStage(context, filter);
+  fade.connect(stage.input);
   /** @type {AudioBufferSourceNode | null} */
   let player = null;
   let stopped = false;
@@ -33,11 +43,11 @@ export function createRecordingSource(context, buffer, { onError, random = Math.
       player = context.createBufferSource();
       player.buffer = audioBuffer;
       player.loop = true;
-      player.connect(output);
+      player.connect(fade);
       // Start somewhere different each time, so the same few seconds don't always open
       // the session.
       player.start(0, random() * audioBuffer.duration);
-      rampParam(context, output.gain, 1, FADE_TIME_CONSTANT);
+      rampParam(context, fade.gain, 1, FADE_TIME_CONSTANT);
     },
     (error) => {
       if (!stopped) {
@@ -47,12 +57,15 @@ export function createRecordingSource(context, buffer, { onError, random = Math.
   );
 
   return {
-    output,
+    output: stage.output,
+    setFrequency: stage.setFrequency,
+    setFilter: stage.setFilter,
     stop() {
       stopped = true;
       player?.stop();
       player?.disconnect();
-      output.disconnect();
+      fade.disconnect();
+      stage.disconnect();
     },
   };
 }

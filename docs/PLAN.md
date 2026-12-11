@@ -152,6 +152,7 @@ to it. Neither repeats what the code or `package.json` already says.
 | 14  | Noise pitch        | Each noise sound chooses Off, Band-pass, or Notch, tuned with the same pitch control as the tone.                                                                                                  |
 | 15  | Balance            | Left/right balance per sound and on the master, built as a true balance control (not `StereoPannerNode`) so stereo noise stays decorrelated. See ADR 0002.                                         |
 | 16  | Recorded sounds    | Rain, crickets/night insects, water, fan/hum. Licenses: CC0 or CC-BY only (CC-BY credited in the app). Sourced mainly from Freesound. Replaces the synthesized crickets and rain (PR #5, dropped). |
+| 17  | Recording filters  | Every recording gets the same Off / Band-pass / Notch filter and pitch control as the noise sounds. All 24 shortlisted recordings ship; Adam removes ones he dislikes.                             |
 
 ### Still open
 

@@ -8,18 +8,20 @@ const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 describe("createRecordingSource", () => {
   it("is silent until the buffer arrives, then loops it from a random point and fades in", async () => {
     const context = new FakeAudioContext();
-    const source = createRecordingSource(context, Promise.resolve(new FakeAudioBuffer(80)), {
+    createRecordingSource(context, Promise.resolve(new FakeAudioBuffer(80)), {
       random: () => 0.25,
     });
-    expect(source.output.gain.value).toBe(0);
+    // The first gain created is the fade at the head of the chain.
+    const [fade] = context.gains;
+    expect(fade.gain.value).toBe(0);
 
     await flush();
 
     const [player] = context.bufferSources;
     expect(player.loop).toBe(true);
-    expect(player.isConnectedTo(source.output)).toBe(true);
+    expect(player.isConnectedTo(fade)).toBe(true);
     expect(player.start).toHaveBeenCalledWith(0, 20);
-    expect(source.output.gain.setTargetAtTime).toHaveBeenCalledWith(1, 0, expect.any(Number));
+    expect(fade.gain.value).toBe(1);
   });
 
   it("never starts if stopped before the buffer arrives", async () => {

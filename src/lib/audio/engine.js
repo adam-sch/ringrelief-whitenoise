@@ -11,12 +11,12 @@ import { createToneSource } from "./sources/tone";
  *
  * @typedef {{ kind: "noise", color: NoiseColor, volume: number, balance?: number, filter?: FilterSettings }} NoiseChannelSpec
  * @typedef {{ kind: "tone", frequency: number, volume: number, balance?: number }} ToneChannelSpec
- * @typedef {{ kind: "recording", url: string, volume: number, balance?: number }} RecordingChannelSpec
+ * @typedef {{ kind: "recording", url: string, volume: number, balance?: number, filter?: FilterSettings }} RecordingChannelSpec
  * @typedef {NoiseChannelSpec | ToneChannelSpec | RecordingChannelSpec} ChannelSpec
  *
  * @typedef {object} Channel
  * @property {ChannelSpec["kind"]} kind
- * @property {import("./sources/types").Source | import("./sources/types").NoiseSource | import("./sources/types").RecordingSource} source
+ * @property {import("./sources/types").Source | import("./sources/types").NoiseSource} source
  * @property {GainNode} gain
  * @property {ReturnType<typeof createBalance>} balance
  */
@@ -202,6 +202,7 @@ export function createAudioEngine({
         return createNoiseSource(ctx, spec);
       case "recording":
         return createRecordingSource(ctx, loadBuffer(spec.url), {
+          filter: spec.filter,
           onError: (error) => onChannelError?.(id, error),
         });
       default:
@@ -245,29 +246,24 @@ export function createAudioEngine({
   }
 
   /**
-   * Sets a channel's pitch: the tone frequency, or the noise filter's centre frequency.
+   * Sets a channel's pitch: the tone frequency, or the filter frequency of a noise or
+   * recording channel.
    *
    * @param {string} id
    * @param {number} frequency Hz
    */
   function setChannelFrequency(id, frequency) {
-    const channel = requireChannel(id);
-    if (channel.kind === "recording") {
-      throw new Error(`Channel "${id}" is a recording; recordings have no pitch`);
-    }
-    channel.source.setFrequency(frequency);
+    requireChannel(id).source.setFrequency(frequency);
   }
 
   /**
-   * @param {string} id a noise channel
+   * @param {string} id a noise or recording channel
    * @param {FilterSettings} filter
    */
   function setChannelFilter(id, filter) {
     const channel = requireChannel(id);
-    if (channel.kind !== "noise") {
-      throw new Error(
-        `Channel "${id}" is a ${channel.kind} channel; only noise channels have a filter`,
-      );
+    if (channel.kind === "tone") {
+      throw new Error(`Channel "${id}" is a tone channel; tones have no filter`);
     }
     channel.source.setFilter(filter);
   }

@@ -64,8 +64,9 @@ describe("syncEngine", () => {
     );
     syncEngine(engine, on);
     const [filter] = context.filters;
-    const [generator] = context.workletNodes;
-    expect(generator.isConnectedTo(filter)).toBe(true);
+    // The generator feeds the filter stage's input, which routes to the filter.
+    const [stageInput] = context.workletNodes[0].connections;
+    expect(stageInput.isConnectedTo(filter)).toBe(true);
     expect(filter.type).toBe("bandpass");
     expect(filter.frequency.value).toBe(4000);
 
@@ -73,7 +74,7 @@ describe("syncEngine", () => {
     expect(filter.type).toBe("notch");
 
     syncEngine(engine, apply(on, { type: "setSoundFilter", id: "white-noise", filter: "none" }));
-    expect(generator.isConnectedTo(filter)).toBe(false);
+    expect(stageInput.isConnectedTo(filter)).toBe(false);
   });
 
   it("applies balance per sound and to the master", () => {
@@ -107,7 +108,7 @@ describe("syncEngine", () => {
     expect(engine.isPlaying).toBe(false);
   });
 
-  it("adds recordings by URL and updates only their volume and balance", async () => {
+  it("adds recordings by URL and applies their filter", async () => {
     const sounds = [{ id: "rain", label: "Rain", kind: "recording", url: "/sounds/rain.ogg" }];
     const fetchArrayBuffer = vi.fn(async () => new ArrayBuffer(8));
     engine = createAudioEngine({ createContext: () => context, fetchArrayBuffer });
@@ -117,12 +118,19 @@ describe("syncEngine", () => {
     syncEngine(engine, on, sounds);
     expect(fetchArrayBuffer).toHaveBeenCalledWith("/sounds/rain.ogg");
 
-    const setChannelVolume = vi.spyOn(engine, "setChannelVolume");
-    const setChannelFrequency = vi.spyOn(engine, "setChannelFrequency");
-    syncEngine(engine, apply(on, { type: "setSoundVolume", id: "rain", volume: 0.2 }), sounds);
+    syncEngine(
+      engine,
+      apply(
+        on,
+        { type: "setSoundFilter", id: "rain", filter: "notch" },
+        { type: "setSoundFrequency", id: "rain", frequency: 6000 },
+      ),
+      sounds,
+    );
 
-    expect(setChannelVolume).toHaveBeenLastCalledWith("rain", 0.2);
-    expect(setChannelFrequency).not.toHaveBeenCalled();
+    const filter = context.filters.at(-1);
+    expect(filter.type).toBe("notch");
+    expect(filter.frequency.value).toBe(6000);
   });
 
   it("is idempotent", () => {

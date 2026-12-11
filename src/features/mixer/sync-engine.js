@@ -16,7 +16,7 @@ function toChannelSpec(sound, settings) {
     case "noise":
       return { kind: "noise", color: sound.color, volume, balance, filter: toFilter(settings) };
     case "recording":
-      return { kind: "recording", url: sound.url, volume, balance };
+      return { kind: "recording", url: sound.url, volume, balance, filter: toFilter(settings) };
   }
 }
 
@@ -44,7 +44,7 @@ export function syncEngine(engine, state, sounds = SOUNDS) {
       engine.setChannelBalance(sound.id, settings.balance);
       if (sound.kind === "tone") {
         engine.setChannelFrequency(sound.id, settings.frequency);
-      } else if (sound.kind === "noise") {
+      } else {
         engine.setChannelFilter(sound.id, toFilter(settings));
       }
     }
