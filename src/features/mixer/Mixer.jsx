@@ -1,6 +1,6 @@
 "use client";
 
-import { SOUNDS } from "@/data/sounds";
+import { CATEGORIES, SOUNDS } from "@/data/sounds";
 import { BalanceSlider } from "./BalanceSlider";
 import { SoundControl } from "./SoundControl";
 import { useMixer } from "./use-mixer";
@@ -43,20 +43,29 @@ export default function Mixer() {
         )}
       </section>
 
-      <div className="flex flex-col gap-4">
-        {SOUNDS.map((sound) => (
-          <SoundControl
-            key={sound.id}
-            sound={sound}
-            settings={state.sounds[sound.id]}
-            onToggle={() => toggleSound(sound.id)}
-            onVolumeChange={(volume) => setSoundVolume(sound.id, volume)}
-            onBalanceChange={(balance) => setSoundBalance(sound.id, balance)}
-            onFrequencyChange={(hz) => setSoundFrequency(sound.id, hz)}
-            onFilterChange={(filter) => setSoundFilter(sound.id, filter)}
-          />
-        ))}
-      </div>
+      {CATEGORIES.map((category) => (
+        <section
+          key={category.id}
+          aria-labelledby={`category-${category.id}`}
+          className="flex flex-col gap-4"
+        >
+          <h2 id={`category-${category.id}`} className="text-lg font-semibold">
+            {category.label}
+          </h2>
+          {SOUNDS.filter((sound) => sound.category === category.id).map((sound) => (
+            <SoundControl
+              key={sound.id}
+              sound={sound}
+              settings={state.sounds[sound.id]}
+              onToggle={() => toggleSound(sound.id)}
+              onVolumeChange={(volume) => setSoundVolume(sound.id, volume)}
+              onBalanceChange={(balance) => setSoundBalance(sound.id, balance)}
+              onFrequencyChange={(hz) => setSoundFrequency(sound.id, hz)}
+              onFilterChange={(filter) => setSoundFilter(sound.id, filter)}
+            />
+          ))}
+        </section>
+      ))}
     </div>
   );
 }

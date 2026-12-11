@@ -1,6 +1,6 @@
 # 0003 — Recorded sounds as prepared Opus loops
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-10
 
 ## Context
@@ -15,10 +15,11 @@ distinctive events (a car, a bird, a thump) that the ear learns to wait for.
 - **Source:** Freesound, CC0 or CC-BY only. Each sound in `src/data/sounds.js` carries
   its credit (title, author, link, license), and the app lists them.
 - **Preparation, offline, once per file:** choose the calmest stretch (screened by
-  measuring loudness events, swing, rumble, and tonal peaks, then by ear), crossfade its
+  measuring loudness events, swing, rumble, and tonal peaks; then auditioned), crossfade its
   tail into its head with an equal-power curve so the end flows into the start, high-pass
-  at 25 Hz, and match the generated noise level (≈ −14 dBFS RMS) unless peaks would
-  exceed −1 dBFS.
+  at 25 Hz, and scale toward the generated noise level (≈ −14 dBFS RMS). A lookahead
+  limiter holds peaks at −1 dBFS but may take off at most 8 dB, so spiky sounds (close
+  raindrops) keep their texture and sit somewhat lower. Per-file details: `docs/sounds.md`.
 - **Format:** Ogg Opus, 48 kHz stereo, 128 kb/s. Opus is efficient for broadband noise,
   and Ogg Opus carries its encoder delay (pre-skip), so `decodeAudioData` returns exactly
   the samples that were encoded. MP3 and AAC add padding that leaves a gap at the loop point.

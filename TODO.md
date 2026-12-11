@@ -39,8 +39,9 @@ Owner tags: **[You]** = Adam · **[Claude]** = Claude Code · **[Both]** = needs
 - [x] **[Both]** Synthesized crickets and rain (PR #5) didn't sound real: dropped in favour of recordings
 - [x] **[Claude]** Buffer-loop playback for recorded sounds, credits section (ADR 0003)
 - [x] **[Claude]** Shortlist Freesound recordings (CC0 / CC-BY): rain, crickets, water, fan
-- [ ] **[You]** Listen to the audition loops and pick the keepers
-- [ ] **[Claude]** Prepare the picks from the original files, add them to the catalog
+- [x] **[You]** Audition loops: keep all 24 for now
+- [x] **[Claude]** Loops prepared from the original files and added to the catalog (`docs/sounds.md`)
+- [ ] **[You]** Remove recordings you don't like (delete the catalog entry, its file in `public/sounds/`, and its row in `docs/sounds.md`)
 - [x] **[Claude]** Band-pass / notch filter and pitch control on every recording
 - [ ] **[Both]** Tune relative loudness of the colors by ear (currently matched by RMS)
 - [ ] **[Both]** Consider a filter width control (currently fixed at Q = 1, the Web Audio default). Band-pass also makes the noise noticeably quieter
@@ -49,7 +50,7 @@ Owner tags: **[You]** = Adam · **[Claude]** = Claude Code · **[Both]** = needs
 
 - [ ] **[Both]** Choose a visual theme (Phase 5)
 - [ ] **[Both]** Frequency-matching flow, presets, sleep timer, volume cap (Phase 6)
-- [ ] **[You]** Pick hosting: link a Vercel account and/or set up the Mac server (Phase 7)
+- [x] **[Claude]** Always-on hosting on plexbox with HTTPS via Tailscale Serve (PLAN §7, decision 18)
 - [ ] **[Claude]** PWA manifest, CI, Playwright smoke tests (Phase 7)
 - [ ] **[Claude]** Add `.claude/skills/` / `.claude/agents/` / `.mcp.json` once a workflow repeats (e.g. Playwright MCP for UI checks)
 
