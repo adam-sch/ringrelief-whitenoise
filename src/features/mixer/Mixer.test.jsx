@@ -92,6 +92,19 @@ describe("Mixer", () => {
     expect(tone.getByRole("spinbutton", { name: "Frequency in hertz" })).toHaveValue(16_000);
   });
 
+  it("shows Play again when the browser interrupts the audio", async () => {
+    const user = userEvent.setup();
+    render(<Mixer />);
+    await user.click(screen.getByRole("button", { name: "Play" }));
+    expect(screen.getByRole("button", { name: "Pause" })).toBeInTheDocument();
+
+    act(() => {
+      contexts[0].simulateStateChange("interrupted");
+    });
+
+    expect(screen.getByRole("button", { name: "Play" })).toBeInTheDocument();
+  });
+
   it("applies volume changes to the playing engine", async () => {
     const user = userEvent.setup();
     render(<Mixer />);

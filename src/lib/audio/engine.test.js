@@ -107,6 +107,47 @@ describe("createAudioEngine", () => {
     });
   });
 
+  describe("interruptions", () => {
+    const onInterruption = vi.fn();
+
+    beforeEach(async () => {
+      onInterruption.mockClear();
+      engine = createAudioEngine({ createContext: () => context, onInterruption });
+      await engine.init();
+    });
+
+    it("pauses and reports when the browser stops the audio during playback", async () => {
+      await engine.play();
+
+      context.simulateStateChange("interrupted");
+
+      expect(engine.isPlaying).toBe(false);
+      expect(masterGain().gain.value).toBe(0);
+      expect(onInterruption).toHaveBeenCalledTimes(1);
+    });
+
+    it("ignores its own pause", async () => {
+      await engine.play();
+      engine.pause();
+      vi.advanceTimersByTime(FADE_DURATION_MS);
+
+      context.simulateStateChange("suspended");
+
+      expect(onInterruption).not.toHaveBeenCalled();
+    });
+
+    it("plays again after an interruption", async () => {
+      await engine.play();
+      context.simulateStateChange("suspended");
+
+      await engine.play();
+
+      expect(context.resume).toHaveBeenCalledTimes(2);
+      expect(engine.isPlaying).toBe(true);
+      expect(masterGain().gain.value).toBeGreaterThan(0);
+    });
+  });
+
   describe("channels", () => {
     beforeEach(() => engine.init());
 

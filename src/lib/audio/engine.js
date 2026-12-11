@@ -36,12 +36,16 @@ const defaultCreateContext = () => new AudioContext({ latencyHint: "playback" })
  * @param {object} [options]
  * @param {(id: string, error: unknown) => void} [options.onChannelError] called when a
  *   channel fails after it was added, e.g. its recording could not be loaded
+ * @param {() => void} [options.onInterruption] called when the browser stops the audio
+ *   while it is playing (a phone call, another app taking audio focus); the engine is
+ *   then paused and `play()` resumes it
  * @param {() => AudioContext} [options.createContext] injectable for tests
  * @param {string} [options.workletUrl] injectable for tests
  * @param {(url: string) => Promise<ArrayBuffer>} [options.fetchArrayBuffer] injectable for tests
  */
 export function createAudioEngine({
   onChannelError,
+  onInterruption,
   createContext = defaultCreateContext,
   workletUrl = NOISE_WORKLET_URL,
   fetchArrayBuffer,
@@ -106,6 +110,17 @@ export function createAudioEngine({
         await ctx.close();
         throw error;
       }
+      ctx.addEventListener("statechange", () => {
+        // pause() suspends only after setting playing = false, so a context that stops
+        // running while we think we're playing was stopped by the browser.
+        if (playing && ctx.state !== "running") {
+          playing = false;
+          cancelPendingSuspend();
+          master.gain.cancelScheduledValues(0);
+          master.gain.value = 0; // not playing, so no click; play() fades in from here
+          onInterruption?.();
+        }
+      });
       const gain = ctx.createGain();
       gain.gain.value = 0;
       const balance = createBalance(ctx, masterBalanceValue);

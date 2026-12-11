@@ -57,4 +57,5 @@ Owner tags: **[You]** = Adam · **[Claude]** = Claude Code · **[Both]** = needs
 
 - [ ] **[You]** Try it on your Android phone (same Wi-Fi: `pnpm dev --hostname 0.0.0.0`, then open `http://<mac-ip>:<port>`)
 - [ ] **[You]** Check that playback continues on Android with the screen off
-- [ ] **[Claude]** Handle the OS suspending audio (phone call, other app): UI currently still shows "Pause"; pairs with Media Session
+- [x] **[Claude]** Handle the OS suspending audio (phone call, other app): the mixer now shows Play again
+- [ ] **[Both]** Media Session (lock-screen controls): Chrome shows them only for a playing `<audio>`/`<video>`, so likely needs the output routed through an `<audio>` element; decide after phone testing

@@ -13,6 +13,7 @@ class FakeAudioParam {
     this.setTargetAtTime = vi.fn((target) => {
       this.value = target;
     });
+    this.cancelScheduledValues = vi.fn();
   }
 }
 
@@ -101,7 +102,8 @@ export class FakeAudioWorkletNode extends FakeAudioNode {
   }
 }
 
-export class FakeAudioContext {
+/** An EventTarget, so tests can fire `statechange` with `simulateStateChange`. */
+export class FakeAudioContext extends EventTarget {
   currentTime = 0;
   state = "running";
   destination = new FakeAudioNode(this);
@@ -124,6 +126,17 @@ export class FakeAudioContext {
   close = vi.fn(async () => {
     this.state = "closed";
   });
+
+  /**
+   * Changes `state` the way the browser would on its own (e.g. an interruption) and
+   * fires `statechange`.
+   *
+   * @param {AudioContextState | "interrupted"} state
+   */
+  simulateStateChange(state) {
+    this.state = state;
+    this.dispatchEvent(new Event("statechange"));
+  }
   /** "Decodes" an ArrayBuffer into a 60-second buffer. Override per test for failures. */
   decodeAudioData = vi.fn(async () => new FakeAudioBuffer(60));
 

@@ -49,6 +49,9 @@ export function useMixer() {
     }
     try {
       engineRef.current ??= createAudioEngine({
+        // The browser stopped the audio (a call, another app): show it as paused, so the
+        // button offers Play rather than a Pause that does nothing.
+        onInterruption: () => dispatch({ type: "pause" }),
         onChannelError: (id, cause) => {
           const label = SOUNDS.find((sound) => sound.id === id)?.label ?? id;
           setError(`${label} could not be loaded: ${cause.message}`);
