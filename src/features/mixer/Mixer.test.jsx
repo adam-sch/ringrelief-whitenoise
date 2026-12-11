@@ -92,14 +92,28 @@ describe("Mixer", () => {
     expect(tone.getByRole("spinbutton", { name: "Frequency in hertz" })).toHaveValue(16_000);
   });
 
+  it("shows Play again when the browser interrupts the audio", async () => {
+    const user = userEvent.setup();
+    render(<Mixer />);
+    await user.click(screen.getByRole("button", { name: "Play" }));
+    expect(screen.getByRole("button", { name: "Pause" })).toBeInTheDocument();
+
+    act(() => {
+      contexts[0].simulateStateChange("interrupted");
+    });
+
+    expect(screen.getByRole("button", { name: "Play" })).toBeInTheDocument();
+  });
+
   it("applies volume changes to the playing engine", async () => {
     const user = userEvent.setup();
     render(<Mixer />);
     await user.click(screen.getByRole("button", { name: "Brown noise" }));
     await user.click(screen.getByRole("button", { name: "Play" }));
-    // generator → source output gain → channel gain
+    // generator → filter stage input → (filter bypassed) source output → channel gain
     const [context] = contexts;
-    const sourceOutput = context.gains.find((gain) => context.workletNodes[0].isConnectedTo(gain));
+    const [stageInput] = context.workletNodes[0].connections;
+    const [sourceOutput] = stageInput.connections;
     const channelGain = context.gains.find((gain) => sourceOutput.isConnectedTo(gain));
 
     const slider = within(soundSection("Brown noise")).getByRole("slider", { name: "Volume" });
@@ -126,14 +140,15 @@ describe("Mixer", () => {
     await user.click(noise.getByRole("radio", { name: "Notch" }));
 
     expect(noise.getByRole("group", { name: "Filter" })).toHaveAccessibleDescription(
-      "Removes the noise around the filter frequency.",
+      "Removes the sound around the filter frequency.",
     );
     expect(noise.getByRole("slider", { name: "Filter frequency" })).toHaveAttribute(
       "aria-valuetext",
       "1000 Hz",
     );
     expect(filter.type).toBe("notch");
-    expect(context.workletNodes[0].isConnectedTo(filter)).toBe(true);
+    const [stageInput] = context.workletNodes[0].connections;
+    expect(stageInput.isConnectedTo(filter)).toBe(true);
 
     await user.click(noise.getByRole("button", { name: "Raise pitch by 10 cents" }));
     expect(filter.frequency.value).toBeCloseTo(1005.8, 1);

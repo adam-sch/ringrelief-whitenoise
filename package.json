@@ -14,7 +14,7 @@
     "check": "pnpm lint && pnpm format:check && pnpm test"
   },
   "dependencies": {
-    "next": "16.4.2",
+    "next": "~16.4",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
@@ -27,7 +27,7 @@
     "@vitejs/plugin-react": "^6.1.1",
     "babel-plugin-react-compiler": "1.0.0",
     "eslint": "^9",
-    "eslint-config-next": "16.4.2",
+    "eslint-config-next": "~16.4",
     "eslint-config-prettier": "^10.1.8",
     "jsdom": "^30.1.1",
     "prettier": "^3.9.9",

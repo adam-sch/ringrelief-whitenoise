@@ -2,6 +2,7 @@ import { balanceToGains, createBalance } from "./balance";
 import { FADE_DURATION_MS, FADE_TIME_CONSTANT, NOISE_WORKLET_URL } from "./constants";
 import { rampParam, volumeToGain } from "./params";
 import { createNoiseSource } from "./sources/noise";
+import { createBufferLoader, createRecordingSource } from "./sources/recording";
 import { createToneSource } from "./sources/tone";
 
 /**
@@ -10,7 +11,8 @@ import { createToneSource } from "./sources/tone";
  *
  * @typedef {{ kind: "noise", color: NoiseColor, volume: number, balance?: number, filter?: FilterSettings }} NoiseChannelSpec
  * @typedef {{ kind: "tone", frequency: number, volume: number, balance?: number }} ToneChannelSpec
- * @typedef {NoiseChannelSpec | ToneChannelSpec} ChannelSpec
+ * @typedef {{ kind: "recording", url: string, volume: number, balance?: number, filter?: FilterSettings }} RecordingChannelSpec
+ * @typedef {NoiseChannelSpec | ToneChannelSpec | RecordingChannelSpec} ChannelSpec
  *
  * @typedef {object} Channel
  * @property {ChannelSpec["kind"]} kind
@@ -31,12 +33,22 @@ const defaultCreateContext = () => new AudioContext({ latencyHint: "playback" })
  *
  * Framework-free on purpose — React reaches it only through the mixer hook.
  *
- * @param {{ createContext?: () => AudioContext, workletUrl?: string }} [options]
- *   injectable for tests
+ * @param {object} [options]
+ * @param {(id: string, error: unknown) => void} [options.onChannelError] called when a
+ *   channel fails after it was added, e.g. its recording could not be loaded
+ * @param {() => void} [options.onInterruption] called when the browser stops the audio
+ *   while it is playing (a phone call, another app taking audio focus); the engine is
+ *   then paused and `play()` resumes it
+ * @param {() => AudioContext} [options.createContext] injectable for tests
+ * @param {string} [options.workletUrl] injectable for tests
+ * @param {(url: string) => Promise<ArrayBuffer>} [options.fetchArrayBuffer] injectable for tests
  */
 export function createAudioEngine({
+  onChannelError,
+  onInterruption,
   createContext = defaultCreateContext,
   workletUrl = NOISE_WORKLET_URL,
+  fetchArrayBuffer,
 } = {}) {
   /** @type {AudioContext | null} */
   let context = null;
@@ -44,6 +56,8 @@ export function createAudioEngine({
   let master = null;
   /** @type {ReturnType<typeof createBalance> | null} */
   let masterBalance = null;
+  /** @type {ReturnType<typeof createBufferLoader> | null} */
+  let loadBuffer = null;
   /** @type {Promise<void> | null} */
   let initPromise = null;
   let masterVolume = 1;
@@ -96,12 +110,24 @@ export function createAudioEngine({
         await ctx.close();
         throw error;
       }
+      ctx.addEventListener("statechange", () => {
+        // pause() suspends only after setting playing = false, so a context that stops
+        // running while we think we're playing was stopped by the browser.
+        if (playing && ctx.state !== "running") {
+          playing = false;
+          cancelPendingSuspend();
+          master.gain.cancelScheduledValues(0);
+          master.gain.value = 0; // not playing, so no click; play() fades in from here
+          onInterruption?.();
+        }
+      });
       const gain = ctx.createGain();
       gain.gain.value = 0;
       const balance = createBalance(ctx, masterBalanceValue);
       gain.connect(balance.input);
       balance.output.connect(ctx.destination);
       context = ctx;
+      loadBuffer = createBufferLoader(ctx, fetchArrayBuffer);
       master = gain;
       masterBalance = balance;
     })();
@@ -167,8 +193,7 @@ export function createAudioEngine({
       throw new Error(`A channel with id "${id}" already exists`);
     }
 
-    const source =
-      spec.kind === "tone" ? createToneSource(ctx, spec) : createNoiseSource(ctx, spec);
+    const source = createSource(ctx, id, spec);
     const gain = ctx.createGain();
     gain.gain.value = 0;
     const balance = createBalance(ctx, spec.balance);
@@ -177,6 +202,27 @@ export function createAudioEngine({
     rampParam(ctx, gain.gain, volumeToGain(spec.volume), FADE_TIME_CONSTANT);
 
     channels.set(id, { kind: spec.kind, source, gain, balance });
+  }
+
+  /**
+   * @param {AudioContext} ctx
+   * @param {string} id
+   * @param {ChannelSpec} spec
+   */
+  function createSource(ctx, id, spec) {
+    switch (spec.kind) {
+      case "tone":
+        return createToneSource(ctx, spec);
+      case "noise":
+        return createNoiseSource(ctx, spec);
+      case "recording":
+        return createRecordingSource(ctx, loadBuffer(spec.url), {
+          filter: spec.filter,
+          onError: (error) => onChannelError?.(id, error),
+        });
+      default:
+        throw new Error(`Unknown channel kind "${spec.kind}"`);
+    }
   }
 
   /**
@@ -215,7 +261,8 @@ export function createAudioEngine({
   }
 
   /**
-   * Sets a channel's pitch: the tone frequency, or the noise filter's centre frequency.
+   * Sets a channel's pitch: the tone frequency, or the filter frequency of a noise or
+   * recording channel.
    *
    * @param {string} id
    * @param {number} frequency Hz
@@ -225,15 +272,13 @@ export function createAudioEngine({
   }
 
   /**
-   * @param {string} id a noise channel
+   * @param {string} id a noise or recording channel
    * @param {FilterSettings} filter
    */
   function setChannelFilter(id, filter) {
     const channel = requireChannel(id);
-    if (channel.kind !== "noise") {
-      throw new Error(
-        `Channel "${id}" is a ${channel.kind} channel; only noise channels have a filter`,
-      );
+    if (channel.kind === "tone") {
+      throw new Error(`Channel "${id}" is a tone channel; tones have no filter`);
     }
     channel.source.setFilter(filter);
   }
@@ -248,6 +293,7 @@ export function createAudioEngine({
 
     const ctx = context;
     context = null;
+    loadBuffer = null;
     master = null;
     masterBalance = null;
     initPromise = null;

@@ -35,17 +35,22 @@ Owner tags: **[You]** = Adam · **[Claude]** = Claude Code · **[Both]** = needs
 
 - [x] **[You]** Review the noise filter PR (`feat/noise-filter`)
 - [x] **[Claude]** Left/right balance per sound and on the master (ADR 0002)
-- [ ] **[You]** Review the balance PR (`feat/balance`)
+- [x] **[You]** Review the balance PR (`feat/balance`)
+- [x] **[Both]** Synthesized crickets and rain (PR #5) didn't sound real: dropped in favour of recordings
+- [x] **[Claude]** Buffer-loop playback for recorded sounds, credits section (ADR 0003)
+- [x] **[Claude]** Shortlist Freesound recordings (CC0 / CC-BY): rain, crickets, water, fan
+- [x] **[You]** Audition loops: keep all 24 for now
+- [x] **[Claude]** Loops prepared from the original files and added to the catalog (`docs/sounds.md`)
+- [ ] **[You]** Remove recordings you don't like (delete the catalog entry, its file in `public/sounds/`, and its row in `docs/sounds.md`)
+- [x] **[Claude]** Band-pass / notch filter and pitch control on every recording
 - [ ] **[Both]** Tune relative loudness of the colors by ear (currently matched by RMS)
 - [ ] **[Both]** Consider a filter width control (currently fixed at Q = 1, the Web Audio default). Band-pass also makes the noise noticeably quieter
 
 ## Later
 
-- [ ] **[You]** Source high-quality, varied sound recordings, and check each file's license (Phase 4)
-- [ ] **[Claude]** Buffer-loop playback for recorded sounds (Phase 4)
 - [ ] **[Both]** Choose a visual theme (Phase 5)
 - [ ] **[Both]** Frequency-matching flow, presets, sleep timer, volume cap (Phase 6)
-- [ ] **[You]** Pick hosting: link a Vercel account and/or set up the Mac server (Phase 7)
+- [x] **[Claude]** Always-on hosting on plexbox with HTTPS via Tailscale Serve (PLAN §7, decision 18)
 - [ ] **[Claude]** PWA manifest, CI, Playwright smoke tests (Phase 7)
 - [ ] **[Claude]** Add `.claude/skills/` / `.claude/agents/` / `.mcp.json` once a workflow repeats (e.g. Playwright MCP for UI checks)
 
@@ -53,4 +58,5 @@ Owner tags: **[You]** = Adam · **[Claude]** = Claude Code · **[Both]** = needs
 
 - [ ] **[You]** Try it on your Android phone (same Wi-Fi: `pnpm dev --hostname 0.0.0.0`, then open `http://<mac-ip>:<port>`)
 - [ ] **[You]** Check that playback continues on Android with the screen off
-- [ ] **[Claude]** Handle the OS suspending audio (phone call, other app): UI currently still shows "Pause"; pairs with Media Session
+- [x] **[Claude]** Handle the OS suspending audio (phone call, other app): the mixer now shows Play again
+- [ ] **[Both]** Media Session (lock-screen controls): Chrome shows them only for a playing `<audio>`/`<video>`, so likely needs the output routed through an `<audio>` element; decide after phone testing

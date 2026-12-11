@@ -9,20 +9,15 @@ const toFilter = ({ filter, frequency }) => ({ type: filter, frequency });
  * @returns {import("@/lib/audio/engine").ChannelSpec}
  */
 function toChannelSpec(sound, settings) {
-  return sound.kind === "tone"
-    ? {
-        kind: "tone",
-        frequency: settings.frequency,
-        volume: settings.volume,
-        balance: settings.balance,
-      }
-    : {
-        kind: "noise",
-        color: sound.color,
-        volume: settings.volume,
-        balance: settings.balance,
-        filter: toFilter(settings),
-      };
+  const { volume, balance } = settings;
+  switch (sound.kind) {
+    case "tone":
+      return { kind: "tone", frequency: settings.frequency, volume, balance };
+    case "noise":
+      return { kind: "noise", color: sound.color, volume, balance, filter: toFilter(settings) };
+    case "recording":
+      return { kind: "recording", url: sound.url, volume, balance, filter: toFilter(settings) };
+  }
 }
 
 /**

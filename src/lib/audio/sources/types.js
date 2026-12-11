@@ -10,6 +10,7 @@
  * @property {(hz: number) => void} setFrequency
  * @property {() => void} stop releases the source's nodes; it cannot be restarted
  *
+ * A source without a pitch of its own (noise, recordings): `setFrequency` tunes its filter.
  * @typedef {Source & { setFilter: (settings: FilterSettings) => void }} NoiseSource
  */
 

@@ -107,6 +107,47 @@ describe("createAudioEngine", () => {
     });
   });
 
+  describe("interruptions", () => {
+    const onInterruption = vi.fn();
+
+    beforeEach(async () => {
+      onInterruption.mockClear();
+      engine = createAudioEngine({ createContext: () => context, onInterruption });
+      await engine.init();
+    });
+
+    it("pauses and reports when the browser stops the audio during playback", async () => {
+      await engine.play();
+
+      context.simulateStateChange("interrupted");
+
+      expect(engine.isPlaying).toBe(false);
+      expect(masterGain().gain.value).toBe(0);
+      expect(onInterruption).toHaveBeenCalledTimes(1);
+    });
+
+    it("ignores its own pause", async () => {
+      await engine.play();
+      engine.pause();
+      vi.advanceTimersByTime(FADE_DURATION_MS);
+
+      context.simulateStateChange("suspended");
+
+      expect(onInterruption).not.toHaveBeenCalled();
+    });
+
+    it("plays again after an interruption", async () => {
+      await engine.play();
+      context.simulateStateChange("suspended");
+
+      await engine.play();
+
+      expect(context.resume).toHaveBeenCalledTimes(2);
+      expect(engine.isPlaying).toBe(true);
+      expect(masterGain().gain.value).toBeGreaterThan(0);
+    });
+  });
+
   describe("channels", () => {
     beforeEach(() => engine.init());
 
@@ -242,7 +283,9 @@ describe("createAudioEngine", () => {
     it("has no filter", () => {
       engine.addChannel("tone", { kind: "tone", frequency: 6000, volume: 1 });
 
-      expect(() => engine.setChannelFilter("tone", { type: "notch" })).toThrow(/only noise/);
+      expect(() => engine.setChannelFilter("tone", { type: "notch" })).toThrow(
+        /tones have no filter/,
+      );
     });
   });
 
@@ -250,7 +293,8 @@ describe("createAudioEngine", () => {
     beforeEach(() => engine.init());
 
     const noiseNodes = () => ({
-      generator: context.workletNodes.at(-1),
+      // The generator feeds the filter stage's input, which routes to the filter or past it.
+      generator: [...context.workletNodes.at(-1).connections][0],
       filter: context.filters.at(-1),
       // The source's fixed output node is the gain the filter feeds.
       output: context.gains.find((node) => context.filters.at(-1).isConnectedTo(node)),
@@ -317,6 +361,73 @@ describe("createAudioEngine", () => {
       expect(() => engine.setChannelFilter("white", { type: "bandpass" })).toThrow(
         /frequency is required/,
       );
+    });
+  });
+
+  describe("recording channels", () => {
+    const onChannelError = vi.fn();
+    const fetchArrayBuffer = vi.fn(async () => new ArrayBuffer(8));
+    // Lets the fetch and decode promises settle (fake timers are on).
+    const settle = () => vi.advanceTimersByTimeAsync(0);
+
+    beforeEach(async () => {
+      onChannelError.mockClear();
+      fetchArrayBuffer.mockClear();
+      engine = createAudioEngine({
+        createContext: () => context,
+        onChannelError,
+        fetchArrayBuffer,
+      });
+      await engine.init();
+    });
+
+    it("loads the file and loops it into the channel", async () => {
+      engine.addChannel("rain", { kind: "recording", url: "/sounds/rain.ogg", volume: 1 });
+      await settle();
+
+      expect(fetchArrayBuffer).toHaveBeenCalledWith("/sounds/rain.ogg");
+      const [player] = context.bufferSources;
+      expect(player.loop).toBe(true);
+      expect(player.start).toHaveBeenCalled();
+    });
+
+    it("decodes a file only once when a channel is re-added", async () => {
+      engine.addChannel("rain", { kind: "recording", url: "/sounds/rain.ogg", volume: 1 });
+      await settle();
+      engine.removeChannel("rain");
+      engine.addChannel("rain", { kind: "recording", url: "/sounds/rain.ogg", volume: 1 });
+      await settle();
+
+      expect(context.decodeAudioData).toHaveBeenCalledTimes(1);
+      expect(context.bufferSources).toHaveLength(2);
+    });
+
+    it("reports a file that fails to load", async () => {
+      const error = new Error("HTTP 404");
+      fetchArrayBuffer.mockRejectedValueOnce(error);
+
+      engine.addChannel("rain", { kind: "recording", url: "/sounds/missing.ogg", volume: 1 });
+      await settle();
+
+      expect(onChannelError).toHaveBeenCalledWith("rain", error);
+    });
+
+    it("can be band-passed or notched like noise", () => {
+      engine.addChannel("rain", {
+        kind: "recording",
+        url: "/sounds/rain.ogg",
+        volume: 1,
+        filter: { type: "notch", frequency: 4000 },
+      });
+      const filter = context.filters.at(-1);
+      expect(filter.type).toBe("notch");
+      expect(filter.frequency.value).toBe(4000);
+
+      engine.setChannelFilter("rain", { type: "bandpass" });
+      engine.setChannelFrequency("rain", 6000);
+
+      expect(filter.type).toBe("bandpass");
+      expect(filter.frequency.value).toBe(6000);
     });
   });
 
