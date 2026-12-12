@@ -49,7 +49,7 @@ export function SoundControl({
   );
 
   return (
-    <section aria-label={sound.label} className="flex flex-col gap-3 rounded-lg border p-3">
+    <section aria-label={sound.label} className="card flex flex-col gap-3 p-4">
       <div className="flex items-start justify-between gap-3">
         <h3 className="font-semibold">{sound.label}</h3>
         <button

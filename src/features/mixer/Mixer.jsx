@@ -69,12 +69,12 @@ export default function Mixer() {
     <div className="flex flex-col gap-6">
       <section
         aria-label="Playback"
-        className="sticky top-0 z-10 -mx-4 flex items-end gap-4 border-b bg-background/95 px-4 py-3 backdrop-blur"
+        className="sticky top-0 z-10 -mx-4 flex items-center gap-4 border-b bg-background/90 px-4 py-3 backdrop-blur"
       >
         <button
           type="button"
           onClick={togglePlayback}
-          className="h-11 w-24 shrink-0 rounded-full bg-accent font-semibold text-white"
+          className="h-14 w-24 shrink-0 rounded-full bg-accent font-semibold text-accent-ink"
         >
           {state.playing ? "Pause" : "Play"}
         </button>
@@ -88,15 +88,12 @@ export default function Mixer() {
       </section>
 
       {sharedMix && (
-        <section
-          aria-label="Shared mix"
-          className="flex flex-wrap items-center gap-3 rounded-lg border border-accent p-3"
-        >
+        <section aria-label="Shared mix" className="card flex flex-wrap items-center gap-3 p-3">
           <p className="min-w-0 flex-1">This link has a shared mix.</p>
           <button
             type="button"
             onClick={acceptSharedMix}
-            className="rounded-md bg-accent px-3 py-1.5 text-sm text-white"
+            className="rounded-md bg-accent px-3 py-1.5 text-sm text-accent-ink"
           >
             Load it
           </button>
@@ -111,7 +108,7 @@ export default function Mixer() {
       )}
 
       {error && (
-        <p role="alert" className="text-red-600">
+        <p role="alert" className="text-danger">
           {error}
         </p>
       )}
@@ -200,7 +197,7 @@ export default function Mixer() {
                   type="button"
                   aria-pressed={state.sounds[sound.id].enabled}
                   onClick={() => toggleSound(sound.id)}
-                  className="rounded-full border px-3 py-1.5 text-left text-sm aria-pressed:border-accent aria-pressed:bg-accent aria-pressed:text-white"
+                  className="min-h-10 rounded-full border px-3.5 py-1.5 text-left text-sm aria-pressed:border-accent aria-pressed:bg-chip-on aria-pressed:text-chip-on-ink"
                 >
                   {sound.label}
                 </button>
