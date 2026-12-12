@@ -5,6 +5,7 @@ import { mixerReducer } from "./mixer-state";
 import { syncMediaSession } from "./media-session";
 import { loadMixerState, saveMixerState, toMix } from "./mixer-storage";
 import { loadSavedMixes, storeSavedMixes, withMix, withoutMix } from "./saved-mixes";
+import { decodeMixFragment } from "./share-link";
 import { syncEngine } from "./sync-engine";
 
 /** The sleep timer fades out over its last minute. */
@@ -29,6 +30,8 @@ export function useMixer() {
   /** When the sleep timer stops playback (a Date.now() timestamp), or null if it's off. */
   const [sleepEndsAt, setSleepEndsAt] = useState(/** @type {number | null} */ (null));
   const [savedMixes, setSavedMixes] = useState(() => loadSavedMixes());
+  /** A mix shared in this page's link (`#mix=…`), offered until loaded or dismissed. */
+  const [sharedMix, setSharedMix] = useState(() => decodeMixFragment(window.location.hash));
   /** Name of the saved mix last loaded, shown on the lock screen. */
   const [mixName, setMixName] = useState(/** @type {string | null} */ (null));
 
@@ -50,6 +53,14 @@ export function useMixer() {
     return () => {
       engineRef.current?.dispose();
     };
+  }, []);
+
+  // Take the shared mix out of the address bar once read, so a reload or a bookmark
+  // doesn't offer it again.
+  useEffect(() => {
+    if (decodeMixFragment(window.location.hash)) {
+      history.replaceState(null, "", window.location.pathname + window.location.search);
+    }
   }, []);
 
   // Sleep timer: fade out over the last SLEEP_FADE_SECONDS, then pause. The fade is
@@ -188,6 +199,14 @@ export function useMixer() {
     },
     loadMix,
     mixName,
+    sharedMix,
+    acceptSharedMix: () => {
+      if (!sharedMix) return;
+      dispatch({ type: "loadMix", mix: sharedMix });
+      setMixName(null);
+      setSharedMix(null);
+    },
+    dismissSharedMix: () => setSharedMix(null),
     setDrift: (drift) => dispatch({ type: "setDrift", drift }),
   };
 }

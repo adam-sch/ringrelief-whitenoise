@@ -9,9 +9,23 @@ import { MAX_MIX_NAME_LENGTH, normalizeMixName } from "./saved-mixes";
  * @param {(name: string) => void} props.onSave
  * @param {(name: string) => void} props.onLoad
  * @param {string | null} [props.current] the mix last loaded
+ * @param {string} [props.shareUrl] a link that opens the app with the current mix
  * @param {(name: string) => void} props.onDelete
  */
-export function SavedMixes({ mixes, onSave, onLoad, onDelete, current = null }) {
+export function SavedMixes({ mixes, onSave, onLoad, onDelete, current = null, shareUrl }) {
+  const [copyStatus, setCopyStatus] = useState(
+    /** @type {"idle" | "copied" | "failed"} */ ("idle"),
+  );
+
+  async function copyShareUrl() {
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      setCopyStatus("copied");
+    } catch {
+      setCopyStatus("failed");
+    }
+  }
+
   const inputId = useId();
   const [name, setName] = useState("");
   const willReplace = mixes.some(
@@ -52,6 +66,32 @@ export function SavedMixes({ mixes, onSave, onLoad, onDelete, current = null }) 
           {willReplace ? "Replace" : "Save current mix"}
         </button>
       </form>
+      {shareUrl && (
+        <div className="flex flex-col gap-2">
+          <button
+            type="button"
+            onClick={copyShareUrl}
+            className="self-start rounded-md border px-3 py-1.5 text-sm"
+          >
+            Copy link to current mix
+          </button>
+          <p aria-live="polite" className="text-sm opacity-75">
+            {copyStatus === "copied" &&
+              "Link copied. Open it on another device to load this mix there."}
+          </p>
+          {copyStatus === "failed" && (
+            <label className="flex flex-col gap-1 text-sm">
+              Copy this link:
+              <input
+                readOnly
+                value={shareUrl}
+                onFocus={(event) => event.target.select()}
+                className="h-9 rounded-md border bg-transparent px-2"
+              />
+            </label>
+          )}
+        </div>
+      )}
       {mixes.length > 1 && (
         <p className="text-sm opacity-75">
           The lock screen&apos;s previous / next buttons step through these mixes.

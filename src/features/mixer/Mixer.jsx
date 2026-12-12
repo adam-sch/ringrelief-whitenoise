@@ -3,7 +3,9 @@
 import { CATEGORIES, SOUNDS } from "@/data/sounds";
 import { useEffect, useEffectEvent } from "react";
 import { BalanceSlider } from "./BalanceSlider";
+import { toMix } from "./mixer-storage";
 import { SavedMixes } from "./SavedMixes";
+import { encodeMixFragment } from "./share-link";
 import { SleepTimer } from "./SleepTimer";
 import { SoundControl } from "./SoundControl";
 import { useMixer } from "./use-mixer";
@@ -37,8 +39,12 @@ export default function Mixer() {
     loadMix,
     deleteMix,
     mixName,
+    sharedMix,
+    acceptSharedMix,
+    dismissSharedMix,
     setDrift,
   } = useMixer();
+  const shareUrl = `${window.location.origin}${window.location.pathname}${encodeMixFragment(toMix(state))}`;
 
   // Space toggles playback on a desktop, unless focus is on something Space already
   // operates (a button, a slider, a text field).
@@ -80,6 +86,29 @@ export default function Mixer() {
           />
         </div>
       </section>
+
+      {sharedMix && (
+        <section
+          aria-label="Shared mix"
+          className="flex flex-wrap items-center gap-3 rounded-lg border border-accent p-3"
+        >
+          <p className="min-w-0 flex-1">This link has a shared mix.</p>
+          <button
+            type="button"
+            onClick={acceptSharedMix}
+            className="rounded-md bg-accent px-3 py-1.5 text-sm text-white"
+          >
+            Load it
+          </button>
+          <button
+            type="button"
+            onClick={dismissSharedMix}
+            className="rounded-md border px-3 py-1.5 text-sm"
+          >
+            Not now
+          </button>
+        </section>
+      )}
 
       {error && (
         <p role="alert" className="text-red-600">
@@ -147,6 +176,7 @@ export default function Mixer() {
         onLoad={loadMix}
         onDelete={deleteMix}
         current={mixName}
+        shareUrl={shareUrl}
       />
 
       <section aria-labelledby="sounds-heading" className="flex flex-col gap-4">
