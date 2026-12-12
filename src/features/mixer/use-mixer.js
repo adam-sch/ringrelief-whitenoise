@@ -52,30 +52,24 @@ export function useMixer() {
     };
   }, []);
 
-  // Sleep timer: fade out over the last SLEEP_FADE_SECONDS, then pause. Timers are an
-  // external system too, so they live in an effect that is cleaned up when the timer
-  // is changed or cancelled.
+  // Sleep timer: fade out over the last SLEEP_FADE_SECONDS, then pause. The fade is
+  // scheduled on the audio clock up front, because phones throttle page timers with the
+  // screen off; the pause only needs to happen eventually. Re-runs when playback starts,
+  // so a timer set while paused still gets its fade.
   const onSleepTimerEnd = useEffectEvent(() => pause());
   useEffect(() => {
     if (sleepEndsAt === null) {
       return;
     }
-    const remaining = Math.max(0, sleepEndsAt - Date.now());
-    const fadeTimer = setTimeout(
-      () => {
-        const engine = engineRef.current;
-        if (engine?.isPlaying) {
-          engine.startSleepFade(Math.min(SLEEP_FADE_SECONDS, remaining / 1000));
-        }
-      },
-      Math.max(0, remaining - SLEEP_FADE_SECONDS * 1000),
-    );
-    const endTimer = setTimeout(() => onSleepTimerEnd(), remaining);
-    return () => {
-      clearTimeout(fadeTimer);
-      clearTimeout(endTimer);
-    };
-  }, [sleepEndsAt]);
+    const remaining = Math.max(0, sleepEndsAt - Date.now()) / 1000;
+    const engine = engineRef.current;
+    if (state.playing && engine?.isInitialized) {
+      const fade = Math.min(SLEEP_FADE_SECONDS, remaining);
+      engine.scheduleSleepFade(remaining - fade, fade);
+    }
+    const endTimer = setTimeout(() => onSleepTimerEnd(), remaining * 1000);
+    return () => clearTimeout(endTimer);
+  }, [sleepEndsAt, state.playing]);
 
   // Lock-screen / notification controls. The handlers are Effect Events: they always see
   // the latest play(), but changing it doesn't re-run the effect. The effect re-runs only
@@ -129,12 +123,12 @@ export function useMixer() {
 
   /** @param {number} minutes */
   function startSleepTimer(minutes) {
-    if (engineRef.current?.isPlaying) engineRef.current.cancelSleepFade();
+    if (engineRef.current?.isInitialized) engineRef.current.cancelSleepFade();
     setSleepEndsAt(Date.now() + minutes * 60_000);
   }
 
   function cancelSleepTimer() {
-    if (engineRef.current?.isPlaying) engineRef.current.cancelSleepFade();
+    if (engineRef.current?.isInitialized) engineRef.current.cancelSleepFade();
     setSleepEndsAt(null);
   }
 

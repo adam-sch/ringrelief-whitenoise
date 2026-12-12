@@ -75,6 +75,9 @@ export function createAudioEngine({
   /** Separate from the master gain so a sleep fade-out never touches the volume setting. */
   /** @type {GainNode | null} */
   let sleepFade = null;
+  /** A scheduled sleep fade: when it starts (context time) and how long it takes. */
+  /** @type {{ at: number, seconds: number } | null} */
+  let sleepFadeSchedule = null;
   /** @type {ReturnType<typeof createBalance> | null} */
   let masterBalance = null;
   /** @type {ReturnType<typeof createBufferLoader> | null} */
@@ -171,6 +174,7 @@ export function createAudioEngine({
    */
   function handleInterruption() {
     playing = false;
+    sleepFadeSchedule = null;
     cancelPendingSuspend();
     master.gain.cancelScheduledValues(0);
     master.gain.value = 0; // nothing is audible now, so no click; play() fades in from here
@@ -206,6 +210,7 @@ export function createAudioEngine({
     // The master gain is silent here, so restoring a finished sleep fade can't click.
     sleepFade.gain.cancelScheduledValues(0);
     sleepFade.gain.setValueAtTime(1, ctx.currentTime);
+    applySleepFade(ctx);
     rampParam(ctx, master.gain, volumeToGain(masterVolume), FADE_TIME_CONSTANT);
     playing = true;
   }
@@ -220,6 +225,7 @@ export function createAudioEngine({
       return;
     }
     playing = false;
+    sleepFadeSchedule = null; // play() starts again at full level
     rampParam(ctx, master.gain, 0, FADE_TIME_CONSTANT);
     cancelPendingSuspend();
     suspendTimer = setTimeout(() => {
@@ -231,13 +237,26 @@ export function createAudioEngine({
   }
 
   /**
-   * Slowly fades everything out, for a sleep timer. It doesn't pause: call `pause()` when
-   * the fade is done. `play()` and `cancelSleepFade()` undo it.
+   * Schedules a slow fade of everything, for a sleep timer. It is scheduled on the
+   * audio clock, not with a page timer, so it happens on time even when the browser
+   * throttles timers (a phone with its screen off). It doesn't pause: call `pause()`
+   * when the fade is done. `pause()` and `cancelSleepFade()` cancel it.
    *
+   * @param {number} delaySeconds from now until the fade starts
    * @param {number} seconds until the output is inaudible (about −43 dB)
    */
-  function startSleepFade(seconds) {
-    rampParam(requireContext(), sleepFade.gain, 0, seconds / 5);
+  function scheduleSleepFade(delaySeconds, seconds) {
+    const ctx = requireContext();
+    sleepFadeSchedule = { at: ctx.currentTime + Math.max(0, delaySeconds), seconds };
+    applySleepFade(ctx);
+  }
+
+  /** @param {BaseAudioContext} ctx */
+  function applySleepFade(ctx) {
+    if (!sleepFadeSchedule) return;
+    const { at, seconds } = sleepFadeSchedule;
+    sleepFade.gain.cancelScheduledValues(ctx.currentTime);
+    sleepFade.gain.setTargetAtTime(0, Math.max(at, ctx.currentTime), seconds / 5);
   }
 
   /**
@@ -269,9 +288,12 @@ export function createAudioEngine({
     }
   }
 
-  /** Brings the output back to full level after `startSleepFade()`. */
+  /** Cancels a scheduled sleep fade, bringing the output back to full level if it had begun. */
   function cancelSleepFade() {
-    rampParam(requireContext(), sleepFade.gain, 1);
+    const ctx = requireContext();
+    sleepFadeSchedule = null;
+    sleepFade.gain.cancelScheduledValues(ctx.currentTime);
+    rampParam(ctx, sleepFade.gain, 1);
   }
 
   /** @param {number} volume 0–1 */
@@ -451,6 +473,7 @@ export function createAudioEngine({
     loadBuffer = null;
     master = null;
     sleepFade = null;
+    sleepFadeSchedule = null;
     masterBalance = null;
     initPromise = null;
     playing = false;
@@ -463,7 +486,7 @@ export function createAudioEngine({
     pause,
     setMasterVolume,
     setMasterBalance,
-    startSleepFade,
+    scheduleSleepFade,
     cancelSleepFade,
     setDrift,
     addChannel,
