@@ -24,6 +24,16 @@ file's first ~2.5 minutes, measured by sudden loudness events and loudness sprea
 | `crickets-georgia.ogg`            | [197328](https://freesound.org/s/197328/) | wav      | 50         |
 | `crickets-thailand.ogg`           | [177687](https://freesound.org/s/177687/) | flac     | 40         |
 | `crickets-rural-summer.ogg`       | [425425](https://freesound.org/s/425425/) | wav      | 25         |
+| `crickets-salem-oregon.ogg`       | [399328](https://freesound.org/s/399328/) | wav      | 45         |
+| `crickets-backyard-evening.ogg`   | [195969](https://freesound.org/s/195969/) | wav      | 35         |
+| `crickets-france-garden.ogg`      | [521842](https://freesound.org/s/521842/) | wav      | 10         |
+| `crickets-michigan-forest.ogg`    | [347049](https://freesound.org/s/347049/) | wav      | 20         |
+| `crickets-korea-chorus.ogg`       | [841277](https://freesound.org/s/841277/) | wav      | 0          |
+| `crickets-calm-evening.ogg`       | [376054](https://freesound.org/s/376054/) | wav      | 0          |
+| `crickets-cicadas-afternoon.ogg`  | [592110](https://freesound.org/s/592110/) | wav      | 20         |
+| `crickets-amazon-night.ogg`       | [473570](https://freesound.org/s/473570/) | wav      | 50         |
+| `crickets-forest-night.ogg`       | [751465](https://freesound.org/s/751465/) | wav      | 75         |
+| `crickets-night-field.ogg`        | [530920](https://freesound.org/s/530920/) | wav      | 30         |
 | `water-waterfall-river.ogg`       | [669180](https://freesound.org/s/669180/) | wav      | 5          |
 | `water-winter-river.ogg`          | [611207](https://freesound.org/s/611207/) | wav      | 50         |
 | `water-small-river.ogg`           | [124733](https://freesound.org/s/124733/) | wav      | 0          |

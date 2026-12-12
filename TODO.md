@@ -40,6 +40,7 @@ Owner tags: **[You]** = Adam · **[Claude]** = Claude Code · **[Both]** = needs
 - [x] **[Claude]** Buffer-loop playback for recorded sounds, credits section (ADR 0003)
 - [x] **[Claude]** Shortlist Freesound recordings (CC0 / CC-BY): rain, crickets, water, fan
 - [x] **[You]** Audition loops: keep all 24 for now
+- [x] **[Claude]** 10 more crickets and night insects (16 in total)
 - [x] **[Claude]** Loops prepared from the original files and added to the catalog (`docs/sounds.md`)
 - [ ] **[You]** Remove recordings you don't like (delete the catalog entry, its file in `public/sounds/`, and its row in `docs/sounds.md`)
 - [x] **[Claude]** Band-pass / notch filter and pitch control on every recording
