@@ -161,6 +161,7 @@ to it. Neither repeats what the code or `package.json` already says.
 | 23  | Filter width       | Narrow / Medium / Wide (Q 4 / 1 / 0.35), shown when a filter is on. Medium is the old fixed Q = 1. No automatic level make-up for band-pass.                                                                                                                                                  |
 | 24  | Claude's corner 2  | Lock-screen previous/next step through saved mixes (the mix name shows as the album); Gentle drift (each sound glides to a new level between −4 and +1 dB every 8 s, saved with the mix); Space toggles playback on desktop when no control has focus.                                        |
 | 25  | Find my pitch      | Phase 6 frequency matching, first version: on the Pure tone card, 8 higher/lower answers halve the 125 Hz–16 kHz range in octaves (ends within ~0.1 octave), then octave-lower/higher checks for octave confusion and the existing ±10-cent fine-tune.                                        |
+| 26  | Share a mix        | Saved mixes are per browser, so "Copy link to current mix" puts the mix in the URL fragment (`#mix=`, base64url JSON of only non-default settings; never sent to the server). Opening such a link offers "Load it / Not now" and clears the fragment.                                         |
 
 ### Still open
 

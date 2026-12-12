@@ -3,7 +3,9 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FakeAudioContext, FakeAudioWorkletNode } from "@/lib/audio/testing/fake-audio-context";
 import Mixer from "./Mixer";
-import { STORAGE_KEY } from "./mixer-storage";
+import { createInitialState, mixerReducer } from "./mixer-state";
+import { STORAGE_KEY, toMix } from "./mixer-storage";
+import { encodeMixFragment } from "./share-link";
 
 /**
  * Drives the real Mixer → useMixer → engine stack; only Web Audio itself is faked.
@@ -302,6 +304,36 @@ describe("Mixer", () => {
     expect(tone.getByText(/Closest match/)).toHaveTextContent("4757 Hz");
     await user.click(tone.getByRole("button", { name: "Try an octave lower" }));
     expect(pitch()).toHaveAttribute("aria-valuetext", "2379 Hz");
+  });
+
+  it("offers a mix shared in the link, then clears it from the address", async () => {
+    const user = userEvent.setup();
+    let state = createInitialState();
+    state = mixerReducer(state, { type: "toggleSound", id: "brown-noise" });
+    window.history.replaceState(null, "", "/" + encodeMixFragment(toMix(state)));
+    render(<Mixer />);
+
+    expect(window.location.hash).toBe("");
+    const shared = within(screen.getByRole("region", { name: "Shared mix" }));
+    await user.click(shared.getByRole("button", { name: "Load it" }));
+
+    expect(screen.getByRole("button", { name: "Brown noise" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(screen.queryByRole("region", { name: "Shared mix" })).not.toBeInTheDocument();
+  });
+
+  it("copies a link to the current mix", async () => {
+    const user = userEvent.setup();
+    render(<Mixer />);
+    await user.click(screen.getByRole("button", { name: "Pink noise" }));
+
+    await user.click(screen.getByRole("button", { name: "Copy link to current mix" }));
+
+    const copied = await navigator.clipboard.readText();
+    expect(copied).toMatch(/#mix=/);
+    expect(screen.getByText(/Link copied/)).toBeInTheDocument();
   });
 
   describe("Claude's corner", () => {
