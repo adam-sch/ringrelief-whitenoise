@@ -49,3 +49,9 @@ file's first ~2.5 minutes, measured by sudden loudness events and loudness sprea
 | `fan-dorm-ac.ogg`                 | [441840](https://freesound.org/s/441840/) | wav      | 5          |
 | `fan-window-ac.ogg`               | [625419](https://freesound.org/s/625419/) | wav      | 0          |
 | `fan-climate-control.ogg`         | [195852](https://freesound.org/s/195852/) | flac     | 75         |
+| `claude-mountain-stream.ogg`      | [204904](https://freesound.org/s/204904/) | wav      | 270        |
+| `claude-waves.ogg`                | [400632](https://freesound.org/s/400632/) | wav      | 155        |
+| `claude-fireplace.ogg`            | [484338](https://freesound.org/s/484338/) | wav      | 10         |
+| `claude-steam-train.ogg`          | [442209](https://freesound.org/s/442209/) | wav      | 15         |
+| `claude-underwater-lake.ogg`      | [197751](https://freesound.org/s/197751/) | flac     | 10         |
+| `claude-purr.ogg`                 | [376378](https://freesound.org/s/376378/) | wav      | 70         |
