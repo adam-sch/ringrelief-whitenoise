@@ -64,6 +64,8 @@ Owner tags: **[You]** = Adam · **[Claude]** = Claude Code · **[Both]** = needs
 - [x] **[Claude]** Always-on hosting on plexbox with HTTPS via Tailscale Serve (PLAN §7, decision 18)
 - [x] **[Claude]** CI: GitHub Actions runs `pnpm check` and `pnpm build` on every PR
 - [x] **[Claude]** PWA manifest and home-screen icons (decision 27)
+- [x] **[Claude]** Offline: service worker saves the app and every sound (decision 28, ADR 0006)
+- [ ] **[You]** On the phone: open the app once online, wait for "Works offline", then try it with Tailscale off
 - [ ] **[Claude]** Playwright smoke tests (Phase 7)
 - [ ] **[Claude]** Add `.claude/skills/` / `.claude/agents/` / `.mcp.json` once a workflow repeats (e.g. Playwright MCP for UI checks)
 
