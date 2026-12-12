@@ -12,7 +12,7 @@
  * @typedef {{ id: string, label: string, category: SoundCategory, kind: "recording", url: string, credit: Credit }} RecordingSound
  *
  * @typedef {NoiseSound | ToneSound | RecordingSound} Sound
- * @typedef {"noise" | "tone" | "rain" | "crickets" | "water" | "fan"} SoundCategory
+ * @typedef {"noise" | "tone" | "rain" | "crickets" | "water" | "fan" | "claude"} SoundCategory
  */
 
 /** Display order and headings of the categories. */
@@ -23,6 +23,7 @@ export const CATEGORIES = Object.freeze([
   { id: "crickets", label: "Crickets and night insects" },
   { id: "water", label: "Water" },
   { id: "fan", label: "Fans and hum" },
+  { id: "claude", label: "What Claude would listen to" },
 ]);
 
 /** @type {readonly Sound[]} */
@@ -511,6 +512,84 @@ export const SOUNDS = Object.freeze([
       author: "klankbeeld",
       url: "https://freesound.org/people/klankbeeld/sounds/195852/",
       license: "CC-BY-4.0",
+    },
+  },
+  {
+    id: "claude-mountain-stream",
+    label: "Mountain stream",
+    category: "claude",
+    kind: "recording",
+    url: "/sounds/claude-mountain-stream.ogg",
+    credit: {
+      title: "small-forest-stream-in-mountains-surround-sound-front",
+      author: "CRAFTCREST.com",
+      url: "https://freesound.org/people/CRAFTCREST.com/sounds/204904/",
+      license: "CC-BY-4.0",
+    },
+  },
+  {
+    id: "claude-waves",
+    label: "Ocean waves",
+    category: "claude",
+    kind: "recording",
+    url: "/sounds/claude-waves.ogg",
+    credit: {
+      title: "Ambience, Seaside Waves, Close, A.wav",
+      author: "InspectorJ",
+      url: "https://freesound.org/people/InspectorJ/sounds/400632/",
+      license: "CC-BY-4.0",
+    },
+  },
+  {
+    id: "claude-fireplace",
+    label: "Fireplace",
+    category: "claude",
+    kind: "recording",
+    url: "/sounds/claude-fireplace.ogg",
+    credit: {
+      title: "Fireplace crackling wood little flame.wav",
+      author: "BonnyOrbit",
+      url: "https://freesound.org/people/BonnyOrbit/sounds/484338/",
+      license: "CC0-1.0",
+    },
+  },
+  {
+    id: "claude-steam-train",
+    label: "Old steam train carriage",
+    category: "claude",
+    kind: "recording",
+    url: "/sounds/claude-steam-train.ogg",
+    credit: {
+      title: "Interior Carriage Slow Moving Steam Train",
+      author: "kangaroovindaloo",
+      url: "https://freesound.org/people/kangaroovindaloo/sounds/442209/",
+      license: "CC-BY-4.0",
+    },
+  },
+  {
+    id: "claude-underwater-lake",
+    label: "Underwater in a lake",
+    category: "claude",
+    kind: "recording",
+    url: "/sounds/claude-underwater-lake.ogg",
+    credit: {
+      title: "underwater_ambience_lake_lbj_08232013_1.flac",
+      author: "wjoojoo",
+      url: "https://freesound.org/people/wjoojoo/sounds/197751/",
+      license: "CC0-1.0",
+    },
+  },
+  {
+    id: "claude-purr",
+    label: "A cat purring",
+    category: "claude",
+    kind: "recording",
+    url: "/sounds/claude-purr.ogg",
+    credit: {
+      title: "Misha purrs",
+      author: "AstronautDown",
+      url: "https://freesound.org/people/AstronautDown/sounds/376378/",
+      license: "CC0-1.0",
     },
   },
 ]);

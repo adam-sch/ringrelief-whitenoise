@@ -19,3 +19,9 @@ Python 3 with `numpy` and `scipy`, plus an `ffmpeg` build with `libopus`. Run Py
    needs the client id, the API key as client secret, the code, and the PKCE verifier),
    then `python3 -I prepare_loop.py ffmpeg <original> <best_start> 60 public/sounds/<slug>.ogg`.
 4. Add the sound to `src/data/sounds.js` with its credit, and a row to `docs/sounds.md`.
+
+**Library**: `python3 -I grab.py <library-dir> --per-category 9 --tranches 3` searches
+every category listed in the script and downloads the originals (with an OAuth token in
+`~/.config/freesound/token.json`) to `<library-dir>/<category>/<id>.<type>`, best first, a
+tranche at a time. Credits metadata goes to `<library-dir>/index.json`. Re-running resumes.
+The library is raw material: screen a file with `analyze.py`, then continue at step 3.
