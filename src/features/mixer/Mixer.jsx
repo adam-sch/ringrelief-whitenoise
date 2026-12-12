@@ -24,6 +24,8 @@ export default function Mixer() {
     setSoundBalance,
     setSoundFrequency,
     setSoundFilter,
+    setSoundTone,
+    setSoundShift,
     notchOthersAt,
     sleepEndsAt,
     startSleepTimer,
@@ -88,6 +90,8 @@ export default function Mixer() {
             onBalanceChange={(balance) => setSoundBalance(sound.id, balance)}
             onFrequencyChange={(hz) => setSoundFrequency(sound.id, hz)}
             onFilterChange={(filter) => setSoundFilter(sound.id, filter)}
+            onToneChange={(tone) => setSoundTone(sound.id, tone)}
+            onShiftChange={(shift) => setSoundShift(sound.id, shift)}
             onNotchOthers={
               sound.kind === "tone" && activeSounds.length > 1
                 ? () => notchOthersAt(state.sounds[sound.id].frequency)

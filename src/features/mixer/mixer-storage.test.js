@@ -73,6 +73,7 @@ describe("mixer storage", () => {
       balance: 0,
       frequency: 1000,
       filter: "none",
+      tone: 0,
     });
   });
 

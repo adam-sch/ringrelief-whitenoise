@@ -13,6 +13,18 @@ export const FILTER_TYPES = Object.freeze(["none", "bandpass", "notch"]);
 export const MIN_FREQUENCY = 20;
 export const MAX_FREQUENCY = 20_000;
 
+/** Pivot of the tone (tilt) control: below it gets louder as above gets quieter, and vice versa. */
+export const TILT_PIVOT_HZ = 1000;
+
+/** Each shelf of the tone control moves by up to this much, in dB, so the full tilt is twice this. */
+export const TILT_SHELF_DB = 8;
+
+/** How far a recording can be shifted, in semitones, each way: one octave. */
+export const MAX_SHIFT_SEMITONES = 12;
+
+/** Time constant (seconds) for pitch shifts: slow enough to glide rather than jump. */
+export const SHIFT_TIME_CONSTANT = 0.15;
+
 /** Time constant (seconds) for parameter changes: fast, but long enough to avoid clicks. */
 export const RAMP_TIME_CONSTANT = 0.02;
 

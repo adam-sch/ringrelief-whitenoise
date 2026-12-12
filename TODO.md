@@ -54,6 +54,7 @@ Owner tags: **[You]** = Adam · **[Claude]** = Claude Code · **[Both]** = needs
 - [ ] **[Both]** Choose a visual theme (Phase 5)
 - [x] **[Claude]** Claude's corner: sleep timer with fade-out, saved mixes, notch other sounds at the tone's pitch (PLAN §7, decision 21)
 - [ ] **[You]** Try Claude's corner; keep, change, or drop each feature
+- [x] **[Claude]** Pitch shift for recordings, darker/brighter tone for every sound except the pure tone (ADR 0005)
 - [ ] **[Both]** Frequency-matching flow, volume cap (Phase 6)
 - [x] **[Claude]** Always-on hosting on plexbox with HTTPS via Tailscale Serve (PLAN §7, decision 18)
 - [ ] **[Claude]** PWA manifest, CI, Playwright smoke tests (Phase 7)

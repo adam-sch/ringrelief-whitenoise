@@ -2,6 +2,7 @@ import { BalanceSlider } from "./BalanceSlider";
 import { FilterControl } from "./FilterControl";
 import { FREQUENCY_RANGE } from "./mixer-state";
 import { PitchControl } from "./PitchControl";
+import { ShapeControls } from "./ShapeControls";
 import { VolumeSlider } from "./VolumeSlider";
 
 /**
@@ -16,6 +17,8 @@ import { VolumeSlider } from "./VolumeSlider";
  * @param {(balance: number) => void} props.onBalanceChange
  * @param {(hz: number) => void} props.onFrequencyChange
  * @param {(filter: import("@/lib/audio/sources/types").FilterType) => void} props.onFilterChange
+ * @param {(tone: number) => void} [props.onToneChange]
+ * @param {(shift: number) => void} [props.onShiftChange]
  * @param {() => void} [props.onNotchOthers] tone only: notch the other sounds at its pitch
  */
 export function SoundControl({
@@ -26,6 +29,8 @@ export function SoundControl({
   onBalanceChange,
   onFrequencyChange,
   onFilterChange,
+  onToneChange,
+  onShiftChange,
   onNotchOthers,
 }) {
   const pitchControl = (label) => (
@@ -71,6 +76,13 @@ export function SoundControl({
         <>
           <FilterControl value={settings.filter} onChange={onFilterChange} />
           {settings.filter !== "none" && pitchControl("Filter frequency")}
+          <ShapeControls
+            soundLabel={sound.label}
+            tone={settings.tone}
+            onToneChange={onToneChange}
+            shift={settings.shift}
+            onShiftChange={onShiftChange}
+          />
         </>
       )}
     </section>

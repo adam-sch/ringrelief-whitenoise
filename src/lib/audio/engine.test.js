@@ -23,6 +23,12 @@ describe("createAudioEngine", () => {
   const masterGain = () => context.gains[0];
   const sleepFadeGain = () => context.gains[1];
   const lastChannelGain = () => context.gains.filter(feedsBalance).at(-1);
+  /** The last channel's band-pass / notch filter (not one of its tone shelves). */
+  const stageFilter = () => context.filters.filter((node) => !node.type.endsWith("shelf")).at(-1);
+  const shelves = () => ({
+    low: context.filters.filter((node) => node.type === "lowshelf").at(-1),
+    high: context.filters.filter((node) => node.type === "highshelf").at(-1),
+  });
 
   beforeEach(() => {
     vi.useFakeTimers();
@@ -386,13 +392,16 @@ describe("createAudioEngine", () => {
   describe("noise filters", () => {
     beforeEach(() => engine.init());
 
-    const noiseNodes = () => ({
-      // The generator feeds the filter stage's input, which routes to the filter or past it.
-      generator: [...context.workletNodes.at(-1).connections][0],
-      filter: context.filters.at(-1),
-      // The source's fixed output node is the gain the filter feeds.
-      output: context.gains.find((node) => context.filters.at(-1).isConnectedTo(node)),
-    });
+    const noiseNodes = () => {
+      const filter = stageFilter();
+      return {
+        // The generator feeds the filter stage's input, which routes to the filter or past it.
+        generator: [...context.workletNodes.at(-1).connections][0],
+        filter,
+        // The source's fixed output node is the gain the filter feeds.
+        output: context.gains.find((node) => filter.isConnectedTo(node)),
+      };
+    };
 
     it("bypasses the filter by default", () => {
       engine.addChannel("white", { kind: "noise", color: "white", volume: 1 });
@@ -513,7 +522,7 @@ describe("createAudioEngine", () => {
         volume: 1,
         filter: { type: "notch", frequency: 4000 },
       });
-      const filter = context.filters.at(-1);
+      const filter = stageFilter();
       expect(filter.type).toBe("notch");
       expect(filter.frequency.value).toBe(4000);
 
@@ -522,6 +531,61 @@ describe("createAudioEngine", () => {
 
       expect(filter.type).toBe("bandpass");
       expect(filter.frequency.value).toBe(6000);
+    });
+  });
+
+  describe("tone and pitch shift", () => {
+    beforeEach(() => {
+      engine = createAudioEngine({
+        createContext: () => context,
+        fetchArrayBuffer: async () => new ArrayBuffer(8),
+      });
+      return engine.init();
+    });
+
+    it("tilts a channel's tone with opposing shelves, flat by default", () => {
+      engine.addChannel("white", { kind: "noise", color: "white", volume: 1 });
+      expect(shelves().low.gain.value).toBe(0);
+      expect(shelves().high.gain.value).toBe(0);
+
+      engine.setChannelTone("white", -0.5);
+
+      expect(shelves().low.gain.setTargetAtTime).toHaveBeenLastCalledWith(4, 0, expect.any(Number));
+      expect(shelves().high.gain.setTargetAtTime).toHaveBeenLastCalledWith(
+        -4,
+        0,
+        expect.any(Number),
+      );
+    });
+
+    it("starts a recording at its shift and glides later shifts", async () => {
+      engine.addChannel("rain", {
+        kind: "recording",
+        url: "/sounds/rain.ogg",
+        volume: 1,
+        shift: 12,
+        tone: 1,
+      });
+      await vi.advanceTimersByTimeAsync(0); // let the fetch and decode settle
+      const [player] = context.bufferSources;
+      expect(player.playbackRate.value).toBe(2);
+      expect(shelves().high.gain.value).toBe(8);
+
+      engine.setChannelShift("rain", -12);
+
+      expect(player.playbackRate.setTargetAtTime).toHaveBeenLastCalledWith(
+        0.5,
+        0,
+        expect.any(Number),
+      );
+    });
+
+    it("has no tone or shift where they make no sense", () => {
+      engine.addChannel("tone", { kind: "tone", frequency: 1000, volume: 1 });
+      engine.addChannel("white", { kind: "noise", color: "white", volume: 1 });
+
+      expect(() => engine.setChannelTone("tone", 0.5)).toThrow(/no tone control/);
+      expect(() => engine.setChannelShift("white", 2)).toThrow(/only recordings/);
     });
   });
 

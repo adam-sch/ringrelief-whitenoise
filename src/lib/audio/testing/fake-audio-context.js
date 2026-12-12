@@ -62,6 +62,7 @@ class FakeOscillatorNode extends FakeAudioNode {
 class FakeAudioBufferSourceNode extends FakeAudioNode {
   buffer = null;
   loop = false;
+  playbackRate = new FakeAudioParam(1);
   start = vi.fn();
   stop = vi.fn();
 }
@@ -78,6 +79,7 @@ class FakeBiquadFilterNode extends FakeAudioNode {
   type = "lowpass";
   frequency = new FakeAudioParam(350);
   Q = new FakeAudioParam(1);
+  gain = new FakeAudioParam(0);
 }
 
 class FakeChannelSplitterNode extends FakeAudioNode {
