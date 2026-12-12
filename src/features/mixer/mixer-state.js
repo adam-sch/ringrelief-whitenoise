@@ -1,5 +1,5 @@
 import { SOUNDS } from "@/data/sounds";
-import { FILTER_TYPES } from "@/lib/audio/constants";
+import { FILTER_TYPES, MAX_SHIFT_SEMITONES } from "@/lib/audio/constants";
 import { clamp } from "@/lib/audio/params";
 
 export const DEFAULT_MASTER_VOLUME = 0.5;
@@ -21,6 +21,8 @@ export const FREQUENCY_RANGE = Object.freeze({ min: 125, max: 16_000 });
  * @property {number} balance −1 (left) to 1 (right)
  * @property {number} frequency Hz: the tone's pitch, or the filter's frequency
  * @property {import("@/lib/audio/sources/types").FilterType} [filter] every sound except the tone
+ * @property {number} [tone] −1 (darker) to 1 (brighter); every sound except the tone
+ * @property {number} [shift] semitones, −12 to 12; recordings only
  *
  * @typedef {object} MixerState
  * @property {boolean} playing
@@ -38,6 +40,8 @@ export const FREQUENCY_RANGE = Object.freeze({ min: 125, max: 16_000 });
  *   | { type: "setSoundBalance", id: string, balance: number }
  *   | { type: "setSoundFrequency", id: string, frequency: number }
  *   | { type: "setSoundFilter", id: string, filter: import("@/lib/audio/sources/types").FilterType }
+ *   | { type: "setSoundTone", id: string, tone: number }
+ *   | { type: "setSoundShift", id: string, shift: number }
  *   | { type: "notchOthersAt", frequency: number }
  *   | { type: "loadMix", mix: Mix }} MixerAction
  *
@@ -56,7 +60,14 @@ export function defaultSoundSettings(sound) {
     balance: DEFAULT_BALANCE,
     frequency: DEFAULT_FREQUENCY,
   };
-  return sound.kind === "tone" ? settings : { ...settings, filter: "none" };
+  switch (sound.kind) {
+    case "tone":
+      return settings;
+    case "recording":
+      return { ...settings, filter: "none", tone: 0, shift: 0 };
+    default:
+      return { ...settings, filter: "none", tone: 0 };
+  }
 }
 
 /**
@@ -127,6 +138,23 @@ export function mixerReducer(state, action) {
           throw new Error(`Sound "${action.id}" has no filter`);
         }
         return { ...sound, filter: action.filter };
+      });
+    case "setSoundTone":
+      return updateSound(state, action.id, (sound) => {
+        if (!("tone" in sound)) {
+          throw new Error(`Sound "${action.id}" has no tone control`);
+        }
+        return { ...sound, tone: clamp(action.tone, -1, 1) };
+      });
+    case "setSoundShift":
+      return updateSound(state, action.id, (sound) => {
+        if (!("shift" in sound)) {
+          throw new Error(`Sound "${action.id}" can't be pitch-shifted`);
+        }
+        return {
+          ...sound,
+          shift: clamp(Math.round(action.shift), -MAX_SHIFT_SEMITONES, MAX_SHIFT_SEMITONES),
+        };
       });
     case "notchOthersAt": {
       // Every sound that is on and has a filter gets a notch at this frequency; the tone

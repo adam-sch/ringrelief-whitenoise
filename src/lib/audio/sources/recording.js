@@ -1,5 +1,5 @@
-import { FADE_TIME_CONSTANT } from "../constants";
-import { rampParam } from "../params";
+import { FADE_TIME_CONSTANT, MAX_SHIFT_SEMITONES, SHIFT_TIME_CONSTANT } from "../constants";
+import { clamp, rampParam } from "../params";
 import { createFilterStage } from "./filter";
 
 /**
@@ -14,19 +14,26 @@ import { createFilterStage } from "./filter";
  * starts, because the channel's own fade-in has usually finished by the time the buffer
  * has loaded. Like noise, a recording can be band-passed or notched (see `filter.js`).
  *
+ * Pitch shifting changes the playback rate, so the sound also gets faster or slower,
+ * like a tape played at another speed. That keeps it free of the warbling artifacts of
+ * shifting pitch alone, and for rhythmic sounds such as crickets the faster chirp
+ * matches the higher pitch.
+ *
  * @param {BaseAudioContext} context
  * @param {Promise<AudioBuffer>} buffer
  * @param {object} [options]
  * @param {import("./types").FilterSettings} [options.filter]
+ * @param {number} [options.shift] semitones, −12 to 12
  * @param {(error: unknown) => void} [options.onError]
  * @param {() => number} [options.random] picks the start position (injectable for tests)
- * @returns {import("./types").NoiseSource}
+ * @returns {import("./types").NoiseSource & { setShift: (semitones: number) => void }}
  */
 export function createRecordingSource(
   context,
   buffer,
-  { filter, onError, random = Math.random } = {},
+  { filter, shift = 0, onError, random = Math.random } = {},
 ) {
+  let rate = shiftToRate(shift);
   const fade = context.createGain();
   fade.gain.value = 0;
   const stage = createFilterStage(context, filter);
@@ -43,6 +50,7 @@ export function createRecordingSource(
       player = context.createBufferSource();
       player.buffer = audioBuffer;
       player.loop = true;
+      player.playbackRate.value = rate; // before start(), so nothing can click
       player.connect(fade);
       // Start somewhere different each time, so the same few seconds don't always open
       // the session.
@@ -60,6 +68,13 @@ export function createRecordingSource(
     output: stage.output,
     setFrequency: stage.setFrequency,
     setFilter: stage.setFilter,
+    /** @param {number} semitones −12 to 12 */
+    setShift(semitones) {
+      rate = shiftToRate(semitones);
+      if (player) {
+        rampParam(context, player.playbackRate, rate, SHIFT_TIME_CONSTANT);
+      }
+    },
     stop() {
       stopped = true;
       player?.stop();
@@ -68,6 +83,14 @@ export function createRecordingSource(
       stage.disconnect();
     },
   };
+}
+
+/**
+ * @param {number} semitones clamped to ±MAX_SHIFT_SEMITONES
+ * @returns {number} playback rate: 2 is an octave up, 0.5 an octave down
+ */
+export function shiftToRate(semitones) {
+  return 2 ** (clamp(semitones, -MAX_SHIFT_SEMITONES, MAX_SHIFT_SEMITONES) / 12);
 }
 
 /**

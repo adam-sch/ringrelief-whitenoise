@@ -157,6 +157,7 @@ to it. Neither repeats what the code or `package.json` already says.
 | 19  | OS media controls  | Output plays through a hidden `<audio>` element fed by a MediaStream, so Android shows lock-screen controls; Media Session supplies the title and play/pause. See ADR 0004.                                                                                                                   |
 | 20  | UI pass            | Before real styling: sounds are on/off buttons by category; only sounds that are on show controls; Play and master volume pinned; balance has 10% step buttons and snaps to center.                                                                                                           |
 | 21  | Claude's corner    | Features Claude chose (Adam asked for a few): a sleep timer (15/30/60/90 min, fades out over the last minute, then pauses; pausing cancels it), saved mixes by name in localStorage, and "Notch other sounds at <tone pitch>" on the tone card for matching the ringing then notching it out. |
+| 22  | Pitch shift, tone  | Recordings get a ±12-semitone pitch shift (playback rate, so speed changes too); noise and recordings get a darker/brighter Tone tilt. Both sit in a folded "Shape the sound" section on each card. See ADR 0005.                                                                             |
 
 ### Still open
 

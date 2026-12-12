@@ -132,11 +132,10 @@ describe("Mixer", () => {
     render(<Mixer />);
     await user.click(screen.getByRole("button", { name: "Brown noise" }));
     await user.click(screen.getByRole("button", { name: "Play" }));
-    // generator → filter stage input → (filter bypassed) source output → channel gain
+    // generator → filter stage → tone shelves → channel gain
     const [context] = contexts;
-    const [stageInput] = context.workletNodes[0].connections;
-    const [sourceOutput] = stageInput.connections;
-    const channelGain = context.gains.find((gain) => sourceOutput.isConnectedTo(gain));
+    const highShelf = context.filters.find((node) => node.type === "highshelf");
+    const channelGain = context.gains.find((gain) => highShelf.isConnectedTo(gain));
 
     const slider = within(soundSection("Brown noise")).getByRole("slider", { name: "Volume" });
     act(() => {
@@ -241,6 +240,44 @@ describe("Mixer", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("Audio could not start: blocked");
     expect(screen.getByRole("button", { name: "Play" })).toBeInTheDocument();
   });
+  it("shifts a recording's pitch and tilts its tone", async () => {
+    const user = userEvent.setup();
+    render(<Mixer />);
+    await user.click(screen.getByRole("button", { name: "Rain on a skylight" }));
+    const rain = within(soundSection("Rain on a skylight"));
+
+    await user.click(rain.getByText("Shape the sound"));
+    await user.click(rain.getByRole("button", { name: "Raise Rain on a skylight by a semitone" }));
+    await user.click(rain.getByRole("button", { name: "Raise Rain on a skylight by a semitone" }));
+    expect(rain.getByRole("slider", { name: "Pitch shift" })).toHaveAttribute(
+      "aria-valuetext",
+      "+2 semitones",
+    );
+
+    const tone = rain.getByRole("slider", { name: "Tone" });
+    act(() => {
+      fireEvent.change(tone, { target: { value: "-40" } });
+    });
+    expect(tone).toHaveAttribute("aria-valuetext", "40% darker");
+
+    await user.click(rain.getByRole("button", { name: "Reset shape" }));
+    expect(tone).toHaveAttribute("aria-valuetext", "Neutral");
+    expect(rain.getByRole("slider", { name: "Pitch shift" })).toHaveAttribute(
+      "aria-valuetext",
+      "Original",
+    );
+  });
+
+  it("offers tone but not pitch shift on generated noise", async () => {
+    const user = userEvent.setup();
+    render(<Mixer />);
+    await user.click(screen.getByRole("button", { name: "Pink noise" }));
+    const pink = within(soundSection("Pink noise"));
+
+    expect(pink.getByRole("slider", { name: "Tone" })).toBeInTheDocument();
+    expect(pink.queryByRole("slider", { name: "Pitch shift" })).not.toBeInTheDocument();
+  });
+
   describe("Claude's corner", () => {
     it("notches the other sounds at the tone's pitch", async () => {
       const user = userEvent.setup();

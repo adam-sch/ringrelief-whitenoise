@@ -4,15 +4,16 @@ import { createMediaOutput } from "./media-output";
 import { rampParam, volumeToGain } from "./params";
 import { createNoiseSource } from "./sources/noise";
 import { createBufferLoader, createRecordingSource } from "./sources/recording";
+import { createTiltStage } from "./sources/tilt";
 import { createToneSource } from "./sources/tone";
 
 /**
  * @typedef {import("./sources/types").NoiseColor} NoiseColor
  * @typedef {import("./sources/types").FilterSettings} FilterSettings
  *
- * @typedef {{ kind: "noise", color: NoiseColor, volume: number, balance?: number, filter?: FilterSettings }} NoiseChannelSpec
+ * @typedef {{ kind: "noise", color: NoiseColor, volume: number, balance?: number, filter?: FilterSettings, tone?: number }} NoiseChannelSpec
  * @typedef {{ kind: "tone", frequency: number, volume: number, balance?: number }} ToneChannelSpec
- * @typedef {{ kind: "recording", url: string, volume: number, balance?: number, filter?: FilterSettings }} RecordingChannelSpec
+ * @typedef {{ kind: "recording", url: string, volume: number, balance?: number, filter?: FilterSettings, tone?: number, shift?: number }} RecordingChannelSpec
  * @typedef {NoiseChannelSpec | ToneChannelSpec | RecordingChannelSpec} ChannelSpec
  *
  * @typedef {object} Channel
@@ -20,6 +21,7 @@ import { createToneSource } from "./sources/tone";
  * @property {import("./sources/types").Source | import("./sources/types").NoiseSource} source
  * @property {GainNode} gain
  * @property {ReturnType<typeof createBalance>} balance
+ * @property {ReturnType<typeof createTiltStage> | null} tilt the tone control; null for tone channels
  */
 
 /** `latencyHint: "playback"` favours stable, power-efficient output over low latency. */
@@ -29,7 +31,7 @@ const defaultCreateContext = () => new AudioContext({ latencyHint: "playback" })
  * Creates the audio engine: one AudioContext, a master gain, and any number of
  * independently controlled channels.
  *
- * Graph: channel source → channel gain → channel balance → master gain → sleep fade →
+ * Graph: channel source → tone (tilt, except pure tones) → channel gain → channel balance → master gain → sleep fade →
  * master balance → destination.
  *
  * Framework-free on purpose — React reaches it only through the mixer hook.
@@ -267,11 +269,19 @@ export function createAudioEngine({
     const gain = ctx.createGain();
     gain.gain.value = 0;
     const balance = createBalance(ctx, spec.balance);
-    source.output.connect(gain).connect(balance.input);
+    // A pure tone has no spectrum to tilt.
+    const tilt = spec.kind === "tone" ? null : createTiltStage(ctx, spec.tone);
+    if (tilt) {
+      source.output.connect(tilt.input);
+      tilt.output.connect(gain);
+    } else {
+      source.output.connect(gain);
+    }
+    gain.connect(balance.input);
     balance.output.connect(master);
     rampParam(ctx, gain.gain, volumeToGain(spec.volume), FADE_TIME_CONSTANT);
 
-    channels.set(id, { kind: spec.kind, source, gain, balance });
+    channels.set(id, { kind: spec.kind, source, gain, balance, tilt });
   }
 
   /**
@@ -288,6 +298,7 @@ export function createAudioEngine({
       case "recording":
         return createRecordingSource(ctx, loadBuffer(spec.url), {
           filter: spec.filter,
+          shift: spec.shift,
           onError: (error) => onChannelError?.(id, error),
         });
       default:
@@ -301,13 +312,14 @@ export function createAudioEngine({
    * @param {string} id
    */
   function removeChannel(id) {
-    const { source, gain, balance } = requireChannel(id);
+    const { source, gain, balance, tilt } = requireChannel(id);
     channels.delete(id);
     rampParam(context, gain.gain, 0, FADE_TIME_CONSTANT);
 
     const timer = setTimeout(() => {
       removalTimers.delete(timer);
       source.stop();
+      tilt?.disconnect();
       gain.disconnect();
       balance.disconnect();
     }, FADE_DURATION_MS);
@@ -320,6 +332,32 @@ export function createAudioEngine({
    */
   function setChannelVolume(id, volume) {
     rampParam(context, requireChannel(id).gain.gain, volumeToGain(volume));
+  }
+
+  /**
+   * @param {string} id a noise or recording channel
+   * @param {number} tone −1 (darkest) to 1 (brightest)
+   */
+  function setChannelTone(id, tone) {
+    const channel = requireChannel(id);
+    if (!channel.tilt) {
+      throw new Error(`Channel "${id}" is a tone channel; it has no tone control`);
+    }
+    channel.tilt.setTilt(tone);
+  }
+
+  /**
+   * Shifts a recording's pitch (and with it, its speed).
+   *
+   * @param {string} id a recording channel
+   * @param {number} semitones −12 to 12
+   */
+  function setChannelShift(id, semitones) {
+    const channel = requireChannel(id);
+    if (channel.kind !== "recording") {
+      throw new Error(`Channel "${id}" is not a recording; only recordings can be shifted`);
+    }
+    channel.source.setShift(semitones);
   }
 
   /**
@@ -388,6 +426,8 @@ export function createAudioEngine({
     setChannelBalance,
     setChannelFrequency,
     setChannelFilter,
+    setChannelTone,
+    setChannelShift,
     dispose,
     /** @param {string} id */
     hasChannel: (id) => channels.has(id),

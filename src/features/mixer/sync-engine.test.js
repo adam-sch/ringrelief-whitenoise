@@ -128,9 +128,35 @@ describe("syncEngine", () => {
       sounds,
     );
 
-    const filter = context.filters.at(-1);
+    const filter = context.filters.find((node) => !node.type.endsWith("shelf"));
     expect(filter.type).toBe("notch");
     expect(filter.frequency.value).toBe(6000);
+  });
+
+  it("applies tone and pitch shift to a playing recording", async () => {
+    const sounds = [{ id: "rain", label: "Rain", kind: "recording", url: "/sounds/rain.ogg" }];
+    engine = createAudioEngine({
+      createContext: () => context,
+      fetchArrayBuffer: async () => new ArrayBuffer(8),
+    });
+    await engine.init();
+    const on = apply(createInitialState(sounds), { type: "toggleSound", id: "rain" });
+    syncEngine(engine, on, sounds);
+    await vi.waitFor(() => expect(context.bufferSources).toHaveLength(1));
+
+    syncEngine(
+      engine,
+      apply(
+        on,
+        { type: "setSoundTone", id: "rain", tone: 1 },
+        { type: "setSoundShift", id: "rain", shift: 12 },
+      ),
+      sounds,
+    );
+
+    const high = context.filters.find((node) => node.type === "highshelf");
+    expect(high.gain.value).toBe(8);
+    expect(context.bufferSources[0].playbackRate.value).toBe(2);
   });
 
   it("is idempotent", () => {

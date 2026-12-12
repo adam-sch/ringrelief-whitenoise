@@ -1,5 +1,5 @@
 import { SOUNDS } from "@/data/sounds";
-import { FILTER_TYPES } from "@/lib/audio/constants";
+import { FILTER_TYPES, MAX_SHIFT_SEMITONES } from "@/lib/audio/constants";
 import { createInitialState, FREQUENCY_RANGE } from "./mixer-state";
 
 /** Bump the version if the saved shape changes incompatibly. */
@@ -7,6 +7,7 @@ export const STORAGE_KEY = "ringrelief:mixer:v1";
 
 const isVolume = (value) => Number.isFinite(value) && value >= 0 && value <= 1;
 const isBalance = (value) => Number.isFinite(value) && value >= -1 && value <= 1;
+const isShift = (value) => Number.isInteger(value) && Math.abs(value) <= MAX_SHIFT_SEMITONES;
 const isFrequency = (value) =>
   Number.isFinite(value) && value >= FREQUENCY_RANGE.min && value <= FREQUENCY_RANGE.max;
 
@@ -57,6 +58,8 @@ export function parseMix(saved) {
       ...(isBalance(sound.balance) && { balance: sound.balance }),
       ...(isFrequency(sound.frequency) && { frequency: sound.frequency }),
       ...("filter" in defaults && FILTER_TYPES.includes(sound.filter) && { filter: sound.filter }),
+      ...("tone" in defaults && isBalance(sound.tone) && { tone: sound.tone }),
+      ...("shift" in defaults && isShift(sound.shift) && { shift: sound.shift }),
     };
   }
   return state;

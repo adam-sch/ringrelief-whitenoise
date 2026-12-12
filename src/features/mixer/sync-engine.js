@@ -14,9 +14,24 @@ function toChannelSpec(sound, settings) {
     case "tone":
       return { kind: "tone", frequency: settings.frequency, volume, balance };
     case "noise":
-      return { kind: "noise", color: sound.color, volume, balance, filter: toFilter(settings) };
+      return {
+        kind: "noise",
+        color: sound.color,
+        volume,
+        balance,
+        filter: toFilter(settings),
+        tone: settings.tone,
+      };
     case "recording":
-      return { kind: "recording", url: sound.url, volume, balance, filter: toFilter(settings) };
+      return {
+        kind: "recording",
+        url: sound.url,
+        volume,
+        balance,
+        filter: toFilter(settings),
+        tone: settings.tone,
+        shift: settings.shift,
+      };
   }
 }
 
@@ -46,6 +61,10 @@ export function syncEngine(engine, state, sounds = SOUNDS) {
         engine.setChannelFrequency(sound.id, settings.frequency);
       } else {
         engine.setChannelFilter(sound.id, toFilter(settings));
+        engine.setChannelTone(sound.id, settings.tone);
+      }
+      if (sound.kind === "recording") {
+        engine.setChannelShift(sound.id, settings.shift);
       }
     }
   }
