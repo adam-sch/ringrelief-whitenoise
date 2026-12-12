@@ -126,22 +126,30 @@ describe("createAudioEngine", () => {
       engine.setMasterVolume(0.5);
       await engine.play();
 
-      engine.startSleepFade(60);
+      engine.scheduleSleepFade(840, 60);
 
-      expect(sleepFadeGain().gain.setTargetAtTime).toHaveBeenLastCalledWith(0, 0, 12);
+      // Scheduled on the audio clock, 14 minutes ahead.
+      expect(sleepFadeGain().gain.setTargetAtTime).toHaveBeenLastCalledWith(0, 840, 12);
       expect(masterGain().gain.value).toBeCloseTo(0.125);
     });
 
     it("restores full level when cancelled or when playing again", async () => {
       await engine.play();
-      engine.startSleepFade(60);
+      engine.scheduleSleepFade(0, 60);
       engine.cancelSleepFade();
       expect(sleepFadeGain().gain.value).toBe(1);
 
-      engine.startSleepFade(60);
+      engine.scheduleSleepFade(0, 60);
       engine.pause();
       await engine.play();
       expect(sleepFadeGain().gain.setValueAtTime).toHaveBeenLastCalledWith(1, 0);
+      expect(sleepFadeGain().gain.value).toBe(1);
+    });
+
+    it("keeps a schedule made before playback starts", async () => {
+      engine.scheduleSleepFade(300, 60);
+      await engine.play();
+      expect(sleepFadeGain().gain.setTargetAtTime).toHaveBeenLastCalledWith(0, 300, 12);
     });
   });
 

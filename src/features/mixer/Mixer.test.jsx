@@ -370,9 +370,10 @@ describe("Mixer", () => {
         await user.click(screen.getByRole("button", { name: "Stop after 15 minutes" }));
         expect(screen.getByRole("timer")).toHaveTextContent("Stops in 15:00");
         const fadeGain = contexts[0].gains[1].gain;
+        // Scheduled at once on the audio clock, to start 14 minutes from now.
+        expect(fadeGain.setTargetAtTime).toHaveBeenLastCalledWith(0, expect.closeTo(840, 0), 12);
 
         act(() => vi.advanceTimersByTime(14 * 60_000));
-        expect(fadeGain.setTargetAtTime).toHaveBeenLastCalledWith(0, 0, 12);
 
         act(() => vi.advanceTimersByTime(60_000));
         expect(screen.getByRole("button", { name: "Play" })).toBeInTheDocument();
