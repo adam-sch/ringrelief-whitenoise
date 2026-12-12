@@ -284,6 +284,26 @@ describe("Mixer", () => {
     expect(pink.queryByRole("slider", { name: "Pitch shift" })).not.toBeInTheDocument();
   });
 
+  it("finds the pitch of a ringing by higher / lower answers", async () => {
+    const user = userEvent.setup();
+    render(<Mixer />);
+    await user.click(screen.getByRole("button", { name: "Pure tone" }));
+    const tone = within(soundSection("Pure tone"));
+    const pitch = () => tone.getByRole("slider", { name: "Pitch" });
+
+    await user.click(tone.getByText("Find my pitch"));
+    await user.click(tone.getByRole("button", { name: "Start" }));
+    expect(pitch()).toHaveAttribute("aria-valuetext", "1414 Hz");
+
+    await user.click(tone.getByRole("button", { name: "Ringing is higher" }));
+    expect(pitch()).toHaveAttribute("aria-valuetext", "4757 Hz");
+    await user.click(tone.getByRole("button", { name: "Sounds the same" }));
+
+    expect(tone.getByText(/Closest match/)).toHaveTextContent("4757 Hz");
+    await user.click(tone.getByRole("button", { name: "Try an octave lower" }));
+    expect(pitch()).toHaveAttribute("aria-valuetext", "2379 Hz");
+  });
+
   describe("Claude's corner", () => {
     it("notches the other sounds at the tone's pitch", async () => {
       const user = userEvent.setup();

@@ -160,8 +160,9 @@ to it. Neither repeats what the code or `package.json` already says.
 | 22  | Pitch shift, tone  | Recordings get a ±12-semitone pitch shift (playback rate, so speed changes too); noise and recordings get a darker/brighter Tone tilt. Both sit in a folded "Shape the sound" section on each card. See ADR 0005.                                                                             |
 | 23  | Filter width       | Narrow / Medium / Wide (Q 4 / 1 / 0.35), shown when a filter is on. Medium is the old fixed Q = 1. No automatic level make-up for band-pass.                                                                                                                                                  |
 | 24  | Claude's corner 2  | Lock-screen previous/next step through saved mixes (the mix name shows as the album); Gentle drift (each sound glides to a new level between −4 and +1 dB every 8 s, saved with the mix); Space toggles playback on desktop when no control has focus.                                        |
+| 25  | Find my pitch      | Phase 6 frequency matching, first version: on the Pure tone card, 8 higher/lower answers halve the 125 Hz–16 kHz range in octaves (ends within ~0.1 octave), then octave-lower/higher checks for octave confusion and the existing ±10-cent fine-tune.                                        |
 
 ### Still open
 
 - Tone shapes for matching: pure sine for now. Band-pass noise already gives a
-  narrow-band noise option; revisit other shapes in Phase 6 (frequency-matching flow).
+  narrow-band noise option; the guided matcher (decision 25) uses the sine.

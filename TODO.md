@@ -56,7 +56,8 @@ Owner tags: **[You]** = Adam · **[Claude]** = Claude Code · **[Both]** = needs
 - [x] **[Claude]** Claude's corner 2: lock-screen previous/next through saved mixes, gentle drift, Space to play/pause (PLAN §7, decision 24)
 - [ ] **[You]** Try Claude's corner; keep, change, or drop each feature
 - [x] **[Claude]** Pitch shift for recordings, darker/brighter tone for every sound except the pure tone (ADR 0005)
-- [ ] **[Both]** Frequency-matching flow, volume cap (Phase 6)
+- [x] **[Claude]** Frequency matching: guided "Find my pitch" on the Pure tone card (decision 25)
+- [ ] **[Both]** Volume cap (Phase 6)
 - [x] **[Claude]** Always-on hosting on plexbox with HTTPS via Tailscale Serve (PLAN §7, decision 18)
 - [x] **[Claude]** CI: GitHub Actions runs `pnpm check` and `pnpm build` on every PR
 - [ ] **[Claude]** PWA manifest (after the visual theme and icon are chosen), Playwright smoke tests (Phase 7)
