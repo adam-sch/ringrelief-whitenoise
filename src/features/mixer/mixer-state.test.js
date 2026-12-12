@@ -23,6 +23,7 @@ describe("createInitialState", () => {
       balance: 0,
       frequency: DEFAULT_FREQUENCY,
       filter: "none",
+      width: "medium",
       tone: 0,
     });
     expect(state.sounds.tone).toEqual({

@@ -1,7 +1,7 @@
 import { SOUNDS } from "@/data/sounds";
 
 /** @param {import("./mixer-state").SoundSettings} settings */
-const toFilter = ({ filter, frequency }) => ({ type: filter, frequency });
+const toFilter = ({ filter, frequency, width }) => ({ type: filter, frequency, width });
 
 /**
  * @param {import("@/data/sounds").Sound} sound
