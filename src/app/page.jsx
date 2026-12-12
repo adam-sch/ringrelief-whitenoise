@@ -1,6 +1,7 @@
 import { MoonLogo } from "@/features/brand/MoonLogo";
 import Credits from "@/features/credits/Credits";
 import ClientMixer from "@/features/mixer/ClientMixer";
+import { OfflineStatus } from "@/features/offline/OfflineStatus";
 
 export default function HomePage() {
   return (
@@ -8,6 +9,7 @@ export default function HomePage() {
       <header className="flex items-center gap-3">
         <MoonLogo size={40} />
         <h1 className="text-2xl tracking-wide">ringrelief</h1>
+        <OfflineStatus />
       </header>
       <ClientMixer />
       <Credits />

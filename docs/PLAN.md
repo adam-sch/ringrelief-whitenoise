@@ -163,6 +163,7 @@ to it. Neither repeats what the code or `package.json` already says.
 | 25  | Find my pitch      | Phase 6 frequency matching, first version: on the Pure tone card, 8 higher/lower answers halve the 125 Hz–16 kHz range in octaves (ends within ~0.1 octave), then octave-lower/higher checks for octave confusion and the existing ±10-cent fine-tune.                                                                                         |
 | 26  | Share a mix        | Saved mixes are per browser, so "Copy link to current mix" puts the mix in the URL fragment (`#mix=`, base64url JSON of only non-default settings; never sent to the server). Opening such a link offers "Load it / Not now" and clears the fragment.                                                                                          |
 | 27  | Theme              | "Pine night" (design B3): dark pine greens, linen text, sage accent, gradient ramp card borders, faint linen weave, slow 900 ms transitions. Logo: crescent moon rising over sage hills (logo 4), animated 14 s, still for reduced motion. Fraunces headings, Inter body, self-hosted by `next/font`. Dark only. PWA manifest and icons added. |
+| 28  | Offline            | A service worker keeps the app and all 43 loops on the device after one online visit, so the mixer works with no connection to plexbox. Network first for pages, saved copy first for build output and sounds (ADR 0006).                                                                                                                      |
 
 ### Still open
 
