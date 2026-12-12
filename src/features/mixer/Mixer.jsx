@@ -24,6 +24,7 @@ export default function Mixer() {
     setSoundBalance,
     setSoundFrequency,
     setSoundFilter,
+    setSoundWidth,
     setSoundTone,
     setSoundShift,
     notchOthersAt,
@@ -90,6 +91,7 @@ export default function Mixer() {
             onBalanceChange={(balance) => setSoundBalance(sound.id, balance)}
             onFrequencyChange={(hz) => setSoundFrequency(sound.id, hz)}
             onFilterChange={(filter) => setSoundFilter(sound.id, filter)}
+            onWidthChange={(width) => setSoundWidth(sound.id, width)}
             onToneChange={(tone) => setSoundTone(sound.id, tone)}
             onShiftChange={(shift) => setSoundShift(sound.id, shift)}
             onNotchOthers={

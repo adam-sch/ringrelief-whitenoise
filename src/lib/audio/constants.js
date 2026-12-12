@@ -6,6 +6,9 @@ export const NOISE_WORKLET_URL = "/worklets/noise-processor.js";
 
 export const NOISE_COLORS = Object.freeze(["white", "pink", "brown"]);
 
+/** Filter widths, as the biquad's Q: a higher Q is a narrower band or notch. */
+export const FILTER_WIDTHS = Object.freeze({ narrow: 4, medium: 1, wide: 0.35 });
+
 /** `"none"` bypasses the filter; the others are `BiquadFilterNode` types. */
 export const FILTER_TYPES = Object.freeze(["none", "bandpass", "notch"]);
 

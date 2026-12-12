@@ -173,6 +173,11 @@ describe("Mixer", () => {
 
     await user.click(noise.getByRole("button", { name: "Raise pitch by 10 cents" }));
     expect(filter.frequency.value).toBeCloseTo(1005.8, 1);
+
+    expect(noise.getByRole("radio", { name: "Medium" })).toBeChecked();
+    expect(filter.Q.value).toBe(1);
+    await user.click(noise.getByRole("radio", { name: "Narrow" }));
+    expect(filter.Q.setTargetAtTime).toHaveBeenLastCalledWith(4, 0, expect.any(Number));
   });
 
   it("sets and re-centers balance for a sound and the master", async () => {

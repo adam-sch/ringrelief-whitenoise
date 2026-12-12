@@ -3,7 +3,8 @@
  *
  * @typedef {"white" | "pink" | "brown"} NoiseColor
  * @typedef {"none" | "bandpass" | "notch"} FilterType
- * @typedef {{ type: FilterType, frequency?: number }} FilterSettings
+ * @typedef {"narrow" | "medium" | "wide"} FilterWidth
+ * @typedef {{ type: FilterType, frequency?: number, width?: FilterWidth }} FilterSettings
  *
  * @typedef {object} Source
  * @property {AudioNode} output node to connect onward

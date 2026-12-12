@@ -1,5 +1,5 @@
 import { SOUNDS } from "@/data/sounds";
-import { FILTER_TYPES, MAX_SHIFT_SEMITONES } from "@/lib/audio/constants";
+import { FILTER_TYPES, FILTER_WIDTHS, MAX_SHIFT_SEMITONES } from "@/lib/audio/constants";
 import { createInitialState, FREQUENCY_RANGE } from "./mixer-state";
 
 /** Bump the version if the saved shape changes incompatibly. */
@@ -58,6 +58,7 @@ export function parseMix(saved) {
       ...(isBalance(sound.balance) && { balance: sound.balance }),
       ...(isFrequency(sound.frequency) && { frequency: sound.frequency }),
       ...("filter" in defaults && FILTER_TYPES.includes(sound.filter) && { filter: sound.filter }),
+      ...("width" in defaults && sound.width in FILTER_WIDTHS && { width: sound.width }),
       ...("tone" in defaults && isBalance(sound.tone) && { tone: sound.tone }),
       ...("shift" in defaults && isShift(sound.shift) && { shift: sound.shift }),
     };

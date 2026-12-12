@@ -10,24 +10,25 @@ const OPTIONS = [
   { value: "notch", label: "Notch", hint: "Removes the sound around the filter frequency." },
 ];
 
-/**
- * Chooses how a sound without a pitch of its own (noise, recordings) is tuned to a frequency.
- *
- * @param {object} props
- * @param {import("@/lib/audio/sources/types").FilterType} props.value
- * @param {(filter: import("@/lib/audio/sources/types").FilterType) => void} props.onChange
- */
-export function FilterControl({ value, onChange }) {
-  const name = useId();
-  const hintId = useId();
-  const hint = OPTIONS.find((option) => option.value === value)?.hint;
+const WIDTHS = [
+  { value: "narrow", label: "Narrow" },
+  { value: "medium", label: "Medium" },
+  { value: "wide", label: "Wide" },
+];
 
+/**
+ * Radios styled as a segmented control; the native inputs stay for keyboard use.
+ *
+ * @param {{ legend: string, options: { value: string, label: string }[], value: string,
+ *   onChange: (value: string) => void, describedBy?: string }} props
+ */
+function Segmented({ legend, options, value, onChange, describedBy }) {
+  const name = useId();
   return (
-    <fieldset aria-describedby={hint ? hintId : undefined} className="flex flex-col gap-1">
-      <legend className="mb-1 text-sm font-medium">Filter</legend>
-      {/* Radios styled as a segmented control; the native inputs stay for keyboard use. */}
+    <fieldset aria-describedby={describedBy} className="flex flex-col gap-1">
+      <legend className="mb-1 text-sm font-medium">{legend}</legend>
       <div className="flex w-fit overflow-hidden rounded-md border">
-        {OPTIONS.map((option) => (
+        {options.map((option) => (
           <label
             key={option.value}
             className="flex cursor-pointer items-center px-3 py-1.5 text-sm not-first:border-l has-checked:bg-accent has-checked:text-white has-focus-visible:outline-2"
@@ -44,11 +45,40 @@ export function FilterControl({ value, onChange }) {
           </label>
         ))}
       </div>
+    </fieldset>
+  );
+}
+
+/**
+ * Chooses how a sound without a pitch of its own (noise, recordings) is tuned to a frequency.
+ *
+ * @param {object} props
+ * @param {import("@/lib/audio/sources/types").FilterType} props.value
+ * @param {(filter: import("@/lib/audio/sources/types").FilterType) => void} props.onChange
+ * @param {import("@/lib/audio/sources/types").FilterWidth} [props.width]
+ * @param {(width: import("@/lib/audio/sources/types").FilterWidth) => void} [props.onWidthChange]
+ */
+export function FilterControl({ value, onChange, width, onWidthChange }) {
+  const hintId = useId();
+  const hint = OPTIONS.find((option) => option.value === value)?.hint;
+
+  return (
+    <div className="flex flex-col gap-2">
+      <Segmented
+        legend="Filter"
+        options={OPTIONS}
+        value={value}
+        onChange={onChange}
+        describedBy={hint ? hintId : undefined}
+      />
       {hint && (
-        <p id={hintId} className="text-sm opacity-75">
+        <p id={hintId} className="-mt-1 text-sm opacity-75">
           {hint}
         </p>
       )}
-    </fieldset>
+      {value !== "none" && width && onWidthChange && (
+        <Segmented legend="Width" options={WIDTHS} value={width} onChange={onWidthChange} />
+      )}
+    </div>
   );
 }

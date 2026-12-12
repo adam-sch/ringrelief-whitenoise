@@ -47,7 +47,7 @@ Owner tags: **[You]** = Adam · **[Claude]** = Claude Code · **[Both]** = needs
 - [x] **[Claude]** Band-pass / notch filter and pitch control on every recording
 - [x] **[Claude]** Simple UI pass: on/off chips per category, controls only for sounds that are on, pinned Play bar, easier balance (‹ / › 10% steps, center snap)
 - [ ] **[Both]** Tune relative loudness of the colors by ear (currently matched by RMS)
-- [ ] **[Both]** Consider a filter width control (currently fixed at Q = 1, the Web Audio default). Band-pass also makes the noise noticeably quieter
+- [x] **[Claude]** Filter width: Narrow / Medium / Wide (Q 4 / 1 / 0.35). Band-pass still makes a sound quieter; raise its volume to match
 
 ## Later
 
@@ -57,12 +57,13 @@ Owner tags: **[You]** = Adam · **[Claude]** = Claude Code · **[Both]** = needs
 - [x] **[Claude]** Pitch shift for recordings, darker/brighter tone for every sound except the pure tone (ADR 0005)
 - [ ] **[Both]** Frequency-matching flow, volume cap (Phase 6)
 - [x] **[Claude]** Always-on hosting on plexbox with HTTPS via Tailscale Serve (PLAN §7, decision 18)
-- [ ] **[Claude]** PWA manifest, CI, Playwright smoke tests (Phase 7)
+- [x] **[Claude]** CI: GitHub Actions runs `pnpm check` and `pnpm build` on every PR
+- [ ] **[Claude]** PWA manifest (after the visual theme and icon are chosen), Playwright smoke tests (Phase 7)
 - [ ] **[Claude]** Add `.claude/skills/` / `.claude/agents/` / `.mcp.json` once a workflow repeats (e.g. Playwright MCP for UI checks)
 
 ## End — Android testing
 
-- [ ] **[You]** Try it on your Android phone (same Wi-Fi: `pnpm dev --hostname 0.0.0.0`, then open `http://<mac-ip>:<port>`)
+- [ ] **[You]** Try it on your Android phone at `https://plexbox.taileaf539.ts.net` (Tailscale on)
 - [ ] **[You]** Check that playback continues on Android with the screen off
 - [x] **[Claude]** Handle the OS suspending audio (phone call, other app): the mixer now shows Play again
 - [x] **[Claude]** Media Session lock-screen controls via a media-element output (ADR 0004)

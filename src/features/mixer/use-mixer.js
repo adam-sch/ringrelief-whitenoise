@@ -150,6 +150,7 @@ export function useMixer() {
     setSoundBalance: (id, balance) => dispatch({ type: "setSoundBalance", id, balance }),
     setSoundFrequency: (id, frequency) => dispatch({ type: "setSoundFrequency", id, frequency }),
     setSoundFilter: (id, filter) => dispatch({ type: "setSoundFilter", id, filter }),
+    setSoundWidth: (id, width) => dispatch({ type: "setSoundWidth", id, width }),
     setSoundTone: (id, tone) => dispatch({ type: "setSoundTone", id, tone }),
     setSoundShift: (id, shift) => dispatch({ type: "setSoundShift", id, shift }),
     notchOthersAt: (frequency) => dispatch({ type: "notchOthersAt", frequency }),

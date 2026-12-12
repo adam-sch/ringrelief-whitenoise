@@ -1,5 +1,5 @@
 import { SOUNDS } from "@/data/sounds";
-import { FILTER_TYPES, MAX_SHIFT_SEMITONES } from "@/lib/audio/constants";
+import { FILTER_TYPES, FILTER_WIDTHS, MAX_SHIFT_SEMITONES } from "@/lib/audio/constants";
 import { clamp } from "@/lib/audio/params";
 
 export const DEFAULT_MASTER_VOLUME = 0.5;
@@ -21,6 +21,7 @@ export const FREQUENCY_RANGE = Object.freeze({ min: 125, max: 16_000 });
  * @property {number} balance −1 (left) to 1 (right)
  * @property {number} frequency Hz: the tone's pitch, or the filter's frequency
  * @property {import("@/lib/audio/sources/types").FilterType} [filter] every sound except the tone
+ * @property {import("@/lib/audio/sources/types").FilterWidth} [width] filter width; every sound except the tone
  * @property {number} [tone] −1 (darker) to 1 (brighter); every sound except the tone
  * @property {number} [shift] semitones, −12 to 12; recordings only
  *
@@ -40,6 +41,7 @@ export const FREQUENCY_RANGE = Object.freeze({ min: 125, max: 16_000 });
  *   | { type: "setSoundBalance", id: string, balance: number }
  *   | { type: "setSoundFrequency", id: string, frequency: number }
  *   | { type: "setSoundFilter", id: string, filter: import("@/lib/audio/sources/types").FilterType }
+ *   | { type: "setSoundWidth", id: string, width: import("@/lib/audio/sources/types").FilterWidth }
  *   | { type: "setSoundTone", id: string, tone: number }
  *   | { type: "setSoundShift", id: string, shift: number }
  *   | { type: "notchOthersAt", frequency: number }
@@ -64,9 +66,9 @@ export function defaultSoundSettings(sound) {
     case "tone":
       return settings;
     case "recording":
-      return { ...settings, filter: "none", tone: 0, shift: 0 };
+      return { ...settings, filter: "none", width: "medium", tone: 0, shift: 0 };
     default:
-      return { ...settings, filter: "none", tone: 0 };
+      return { ...settings, filter: "none", width: "medium", tone: 0 };
   }
 }
 
@@ -138,6 +140,16 @@ export function mixerReducer(state, action) {
           throw new Error(`Sound "${action.id}" has no filter`);
         }
         return { ...sound, filter: action.filter };
+      });
+    case "setSoundWidth":
+      if (!(action.width in FILTER_WIDTHS)) {
+        throw new Error(`Unknown filter width "${action.width}"`);
+      }
+      return updateSound(state, action.id, (sound) => {
+        if (!("width" in sound)) {
+          throw new Error(`Sound "${action.id}" has no filter`);
+        }
+        return { ...sound, width: action.width };
       });
     case "setSoundTone":
       return updateSound(state, action.id, (sound) => {

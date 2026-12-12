@@ -1,4 +1,4 @@
-import { FILTER_TYPES } from "../constants";
+import { FILTER_TYPES, FILTER_WIDTHS } from "../constants";
 import { clampFrequency, rampParam } from "../params";
 
 /**
@@ -22,6 +22,19 @@ export function createFilterStage(context, initial = { type: "none" }) {
   let filterType;
   /** @type {number | undefined} */
   let filterFrequency;
+  /** @type {import("./types").FilterWidth} */
+  let filterWidth = "medium";
+  filterNode.Q.value = FILTER_WIDTHS.medium;
+
+  /** @param {import("./types").FilterWidth} width */
+  function setWidth(width) {
+    if (!(width in FILTER_WIDTHS)) {
+      throw new Error(`Unknown filter width "${width}"`);
+    }
+    if (width === filterWidth) return;
+    filterWidth = width;
+    rampParam(context, filterNode.Q, FILTER_WIDTHS[width]);
+  }
 
   /** @param {number} hz */
   function setFrequency(hz) {
@@ -40,12 +53,15 @@ export function createFilterStage(context, initial = { type: "none" }) {
    *
    * @param {import("./types").FilterSettings} settings
    */
-  function setFilter({ type, frequency }) {
+  function setFilter({ type, frequency, width }) {
     if (!FILTER_TYPES.includes(type)) {
       throw new Error(`Unknown filter type "${type}"`);
     }
     if (frequency !== undefined) {
       setFrequency(frequency);
+    }
+    if (width !== undefined) {
+      setWidth(width);
     }
     if (type !== "none" && filterFrequency === undefined) {
       throw new Error(`A frequency is required to use a ${type} filter`);
