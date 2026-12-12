@@ -29,6 +29,8 @@ export function useMixer() {
   /** When the sleep timer stops playback (a Date.now() timestamp), or null if it's off. */
   const [sleepEndsAt, setSleepEndsAt] = useState(/** @type {number | null} */ (null));
   const [savedMixes, setSavedMixes] = useState(() => loadSavedMixes());
+  /** Name of the saved mix last loaded, shown on the lock screen. */
+  const [mixName, setMixName] = useState(/** @type {string | null} */ (null));
 
   useEffect(() => {
     saveMixerState(state);
@@ -80,6 +82,8 @@ export function useMixer() {
   // when what the OS should display changes.
   const onMediaPlay = useEffectEvent(() => play());
   const onMediaPause = useEffectEvent(() => pause());
+  const onMediaStep = useEffectEvent((/** @type {1 | -1} */ step) => stepMix(step));
+  const hasMixes = savedMixes.length > 0;
   const activeLabels = SOUNDS.filter((sound) => state.sounds[sound.id].enabled).map(
     (sound) => sound.label,
   );
@@ -90,8 +94,33 @@ export function useMixer() {
       labels: labelsKey ? labelsKey.split("\n") : [],
       onPlay: () => onMediaPlay(),
       onPause: () => onMediaPause(),
+      mixName: mixName ?? undefined,
+      // ⏮ / ⏭ on the lock screen or a headset step through saved mixes.
+      onNext: hasMixes ? () => onMediaStep(1) : undefined,
+      onPrevious: hasMixes ? () => onMediaStep(-1) : undefined,
     });
-  }, [state.playing, labelsKey]);
+  }, [state.playing, labelsKey, mixName, hasMixes]);
+
+  /** @param {string} name */
+  function loadMix(name) {
+    const saved = savedMixes.find((entry) => entry.name === name);
+    if (!saved) return;
+    dispatch({ type: "loadMix", mix: saved.mix });
+    setMixName(saved.name);
+  }
+
+  /** @param {1 | -1} step */
+  function stepMix(step) {
+    if (savedMixes.length === 0) return;
+    const current = savedMixes.findIndex((entry) => entry.name === mixName);
+    const next =
+      current === -1
+        ? step > 0
+          ? 0
+          : savedMixes.length - 1
+        : (current + step + savedMixes.length) % savedMixes.length;
+    loadMix(savedMixes[next].name);
+  }
 
   function pause() {
     setSleepEndsAt(null);
@@ -159,7 +188,12 @@ export function useMixer() {
     cancelSleepTimer,
     savedMixes,
     saveMix: (name) => updateSavedMixes((mixes) => withMix(mixes, name, toMix(state))),
-    deleteMix: (name) => updateSavedMixes((mixes) => withoutMix(mixes, name)),
-    loadMix: (mix) => dispatch({ type: "loadMix", mix }),
+    deleteMix: (name) => {
+      updateSavedMixes((mixes) => withoutMix(mixes, name));
+      if (name === mixName) setMixName(null);
+    },
+    loadMix,
+    mixName,
+    setDrift: (drift) => dispatch({ type: "setDrift", drift }),
   };
 }

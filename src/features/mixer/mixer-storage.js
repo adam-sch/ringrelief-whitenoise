@@ -48,6 +48,9 @@ export function parseMix(saved) {
   if (isBalance(saved.masterBalance)) {
     state.masterBalance = saved.masterBalance;
   }
+  if (typeof saved.drift === "boolean") {
+    state.drift = saved.drift;
+  }
   for (const [id, defaults] of Object.entries(state.sounds)) {
     const sound = saved.sounds?.[id];
     if (!sound) continue;
@@ -70,8 +73,8 @@ export function parseMix(saved) {
  * @param {import("./mixer-state").MixerState} state
  * @returns {import("./mixer-state").Mix}
  */
-export function toMix({ masterVolume, masterBalance, sounds }) {
-  return { masterVolume, masterBalance, sounds };
+export function toMix({ masterVolume, masterBalance, drift, sounds }) {
+  return { masterVolume, masterBalance, drift, sounds };
 }
 
 /**

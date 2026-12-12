@@ -1,6 +1,7 @@
 "use client";
 
 import { CATEGORIES, SOUNDS } from "@/data/sounds";
+import { useEffect, useEffectEvent } from "react";
 import { BalanceSlider } from "./BalanceSlider";
 import { SavedMixes } from "./SavedMixes";
 import { SleepTimer } from "./SleepTimer";
@@ -35,7 +36,27 @@ export default function Mixer() {
     saveMix,
     loadMix,
     deleteMix,
+    mixName,
+    setDrift,
   } = useMixer();
+
+  // Space toggles playback on a desktop, unless focus is on something Space already
+  // operates (a button, a slider, a text field).
+  const onSpace = useEffectEvent(() => togglePlayback());
+  useEffect(() => {
+    /** @param {KeyboardEvent} event */
+    function handleKeyDown(event) {
+      if (event.code !== "Space" || event.repeat) return;
+      const target = /** @type {HTMLElement} */ (event.target);
+      if (target.closest?.("button, input, select, textarea, summary, a, [contenteditable]")) {
+        return;
+      }
+      event.preventDefault();
+      onSpace();
+    }
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, []);
   const activeSounds = SOUNDS.filter((sound) => state.sounds[sound.id].enabled);
 
   return (
@@ -74,6 +95,22 @@ export default function Mixer() {
 
       <SleepTimer endsAt={sleepEndsAt} onStart={startSleepTimer} onCancel={cancelSleepTimer} />
 
+      <div className="flex flex-col gap-0.5">
+        <label className="flex items-center gap-3 font-medium">
+          <input
+            type="checkbox"
+            checked={state.drift}
+            onChange={(event) => setDrift(event.target.checked)}
+            aria-describedby="drift-hint"
+            className="size-5 accent-accent"
+          />
+          Gentle drift
+        </label>
+        <p id="drift-hint" className="pl-8 text-sm opacity-75">
+          Each sound&apos;s level wanders a little, slowly, so the mix never sounds frozen.
+        </p>
+      </div>
+
       <section aria-labelledby="on-now-heading" className="flex flex-col gap-3">
         <h2 id="on-now-heading" className="text-lg font-semibold">
           On now ({activeSounds.length})
@@ -103,7 +140,13 @@ export default function Mixer() {
         ))}
       </section>
 
-      <SavedMixes mixes={savedMixes} onSave={saveMix} onLoad={loadMix} onDelete={deleteMix} />
+      <SavedMixes
+        mixes={savedMixes}
+        onSave={saveMix}
+        onLoad={loadMix}
+        onDelete={deleteMix}
+        current={mixName}
+      />
 
       <section aria-labelledby="sounds-heading" className="flex flex-col gap-4">
         <h2 id="sounds-heading" className="text-lg font-semibold">

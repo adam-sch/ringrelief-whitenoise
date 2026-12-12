@@ -135,7 +135,8 @@ describe("Mixer", () => {
     // generator → filter stage → tone shelves → channel gain
     const [context] = contexts;
     const highShelf = context.filters.find((node) => node.type === "highshelf");
-    const channelGain = context.gains.find((gain) => highShelf.isConnectedTo(gain));
+    const driftGain = context.gains.find((gain) => highShelf.isConnectedTo(gain));
+    const channelGain = context.gains.find((gain) => driftGain.isConnectedTo(gain));
 
     const slider = within(soundSection("Brown noise")).getByRole("slider", { name: "Volume" });
     act(() => {
@@ -317,6 +318,27 @@ describe("Mixer", () => {
 
       await user.click(screen.getByRole("button", { name: "Delete Bedtime" }));
       expect(screen.queryByRole("button", { name: "Load Bedtime" })).not.toBeInTheDocument();
+    });
+
+    it("toggles playback with the space bar, but not while a control has focus", async () => {
+      const user = userEvent.setup();
+      render(<Mixer />);
+
+      await user.keyboard(" ");
+      expect(await screen.findByRole("button", { name: "Pause" })).toBeInTheDocument();
+
+      screen.getByRole("slider", { name: "Master volume" }).focus();
+      await user.keyboard(" ");
+      expect(screen.getByRole("button", { name: "Pause" })).toBeInTheDocument();
+    });
+
+    it("saves gentle drift with the mix", async () => {
+      const user = userEvent.setup();
+      render(<Mixer />);
+
+      await user.click(screen.getByRole("checkbox", { name: "Gentle drift" }));
+
+      expect(JSON.parse(localStorage.getItem(STORAGE_KEY)).drift).toBe(true);
     });
 
     it("fades out and pauses when the sleep timer ends", async () => {

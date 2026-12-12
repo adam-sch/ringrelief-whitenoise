@@ -29,6 +29,7 @@ export const FREQUENCY_RANGE = Object.freeze({ min: 125, max: 16_000 });
  * @property {boolean} playing
  * @property {number} masterVolume 0–1
  * @property {number} masterBalance −1 (left) to 1 (right)
+ * @property {boolean} drift gentle drift: each sound's level wanders a little
  * @property {Record<string, SoundSettings>} sounds settings per sound id; kept while a
  *   sound is off so turning it back on restores them
  *
@@ -44,6 +45,7 @@ export const FREQUENCY_RANGE = Object.freeze({ min: 125, max: 16_000 });
  *   | { type: "setSoundWidth", id: string, width: import("@/lib/audio/sources/types").FilterWidth }
  *   | { type: "setSoundTone", id: string, tone: number }
  *   | { type: "setSoundShift", id: string, shift: number }
+ *   | { type: "setDrift", drift: boolean }
  *   | { type: "notchOthersAt", frequency: number }
  *   | { type: "loadMix", mix: Mix }} MixerAction
  *
@@ -81,6 +83,7 @@ export function createInitialState(sounds = SOUNDS) {
     playing: false,
     masterVolume: DEFAULT_MASTER_VOLUME,
     masterBalance: DEFAULT_BALANCE,
+    drift: false,
     sounds: Object.fromEntries(sounds.map((sound) => [sound.id, defaultSoundSettings(sound)])),
   };
 }
@@ -168,6 +171,8 @@ export function mixerReducer(state, action) {
           shift: clamp(Math.round(action.shift), -MAX_SHIFT_SEMITONES, MAX_SHIFT_SEMITONES),
         };
       });
+    case "setDrift":
+      return { ...state, drift: Boolean(action.drift) };
     case "notchOthersAt": {
       // Every sound that is on and has a filter gets a notch at this frequency; the tone
       // (the sound used to find it) is left as it is.

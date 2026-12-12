@@ -159,6 +159,7 @@ to it. Neither repeats what the code or `package.json` already says.
 | 21  | Claude's corner    | Features Claude chose (Adam asked for a few): a sleep timer (15/30/60/90 min, fades out over the last minute, then pauses; pausing cancels it), saved mixes by name in localStorage, and "Notch other sounds at <tone pitch>" on the tone card for matching the ringing then notching it out. |
 | 22  | Pitch shift, tone  | Recordings get a ±12-semitone pitch shift (playback rate, so speed changes too); noise and recordings get a darker/brighter Tone tilt. Both sit in a folded "Shape the sound" section on each card. See ADR 0005.                                                                             |
 | 23  | Filter width       | Narrow / Medium / Wide (Q 4 / 1 / 0.35), shown when a filter is on. Medium is the old fixed Q = 1. No automatic level make-up for band-pass.                                                                                                                                                  |
+| 24  | Claude's corner 2  | Lock-screen previous/next step through saved mixes (the mix name shows as the album); Gentle drift (each sound glides to a new level between −4 and +1 dB every 8 s, saved with the mix); Space toggles playback on desktop when no control has focus.                                        |
 
 ### Still open
 

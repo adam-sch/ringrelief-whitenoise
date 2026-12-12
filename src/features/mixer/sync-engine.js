@@ -71,6 +71,7 @@ export function syncEngine(engine, state, sounds = SOUNDS) {
 
   engine.setMasterVolume(state.masterVolume);
   engine.setMasterBalance(state.masterBalance);
+  engine.setDrift(state.drift);
 
   if (state.playing && !engine.isPlaying) {
     return engine.play();

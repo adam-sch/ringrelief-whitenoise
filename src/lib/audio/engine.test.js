@@ -534,6 +534,32 @@ describe("createAudioEngine", () => {
     });
   });
 
+  describe("gentle drift", () => {
+    it("moves each channel's drift gain within range, and back to unity when off", async () => {
+      const values = [0, 1];
+      engine = createAudioEngine({ createContext: () => context, random: () => values.shift() });
+      await engine.init();
+      engine.addChannel("white", { kind: "noise", color: "white", volume: 1 });
+      engine.addChannel("tone", { kind: "tone", frequency: 1000, volume: 1 });
+      // Drift gains feed a channel gain; the master gain feeds the sleep fade instead.
+      const driftGains = context.gains.filter(
+        (gain) =>
+          gain !== masterGain() &&
+          [...gain.connections].some((node) => context.gains.includes(node) && feedsBalance(node)),
+      );
+      expect(driftGains).toHaveLength(2);
+
+      engine.setDrift(true);
+      vi.advanceTimersByTime(8000);
+
+      expect(driftGains[0].gain.value).toBeCloseTo(10 ** (-4 / 20));
+      expect(driftGains[1].gain.value).toBeCloseTo(10 ** (1 / 20));
+
+      engine.setDrift(false);
+      expect(driftGains.map((gain) => gain.gain.value)).toEqual([1, 1]);
+    });
+  });
+
   describe("tone and pitch shift", () => {
     beforeEach(() => {
       engine = createAudioEngine({
