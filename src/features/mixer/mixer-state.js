@@ -37,7 +37,12 @@ export const FREQUENCY_RANGE = Object.freeze({ min: 125, max: 16_000 });
  *   | { type: "setSoundVolume", id: string, volume: number }
  *   | { type: "setSoundBalance", id: string, balance: number }
  *   | { type: "setSoundFrequency", id: string, frequency: number }
- *   | { type: "setSoundFilter", id: string, filter: import("@/lib/audio/sources/types").FilterType }} MixerAction
+ *   | { type: "setSoundFilter", id: string, filter: import("@/lib/audio/sources/types").FilterType }
+ *   | { type: "notchOthersAt", frequency: number }
+ *   | { type: "loadMix", mix: Mix }} MixerAction
+ *
+ * @typedef {Omit<MixerState, "playing">} Mix the saved part of the state: everything
+ *   but whether it is playing
  */
 
 /**
@@ -123,6 +128,20 @@ export function mixerReducer(state, action) {
         }
         return { ...sound, filter: action.filter };
       });
+    case "notchOthersAt": {
+      // Every sound that is on and has a filter gets a notch at this frequency; the tone
+      // (the sound used to find it) is left as it is.
+      const frequency = clamp(action.frequency, FREQUENCY_RANGE.min, FREQUENCY_RANGE.max);
+      const sounds = Object.fromEntries(
+        Object.entries(state.sounds).map(([id, sound]) => [
+          id,
+          sound.enabled && "filter" in sound ? { ...sound, filter: "notch", frequency } : sound,
+        ]),
+      );
+      return { ...state, sounds };
+    }
+    case "loadMix":
+      return { ...action.mix, playing: state.playing };
     default:
       throw new Error(`Unknown action type "${action.type}"`);
   }

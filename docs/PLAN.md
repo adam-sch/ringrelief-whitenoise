@@ -155,6 +155,8 @@ to it. Neither repeats what the code or `package.json` already says.
 | 17  | Recording filters  | Every recording gets the same Off / Band-pass / Notch filter and pitch control as the noise sounds. All 24 shortlisted recordings ship; Adam removes ones he dislikes.                                                                                                                        |
 | 18  | Hosting (first)    | Always-on on plexbox: systemd user service `ringrelief` runs `next start` on port 3300 from the worktree `~/services/ringrelief`; `ringrelief-deploy [branch]` rebuilds and restarts. HTTPS (required for AudioWorklet on phones) via Tailscale Serve at `https://plexbox.taileaf539.ts.net`. |
 | 19  | OS media controls  | Output plays through a hidden `<audio>` element fed by a MediaStream, so Android shows lock-screen controls; Media Session supplies the title and play/pause. See ADR 0004.                                                                                                                   |
+| 20  | UI pass            | Before real styling: sounds are on/off buttons by category; only sounds that are on show controls; Play and master volume pinned; balance has 10% step buttons and snaps to center.                                                                                                           |
+| 21  | Claude's corner    | Features Claude chose (Adam asked for a few): a sleep timer (15/30/60/90 min, fades out over the last minute, then pauses; pausing cancels it), saved mixes by name in localStorage, and "Notch other sounds at <tone pitch>" on the tone card for matching the ringing then notching it out. |
 
 ### Still open
 
