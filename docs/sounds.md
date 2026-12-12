@@ -34,6 +34,9 @@ file's first ~2.5 minutes, measured by sudden loudness events and loudness sprea
 | `crickets-amazon-night.ogg`       | [473570](https://freesound.org/s/473570/) | wav      | 50         |
 | `crickets-forest-night.ogg`       | [751465](https://freesound.org/s/751465/) | wav      | 75         |
 | `crickets-night-field.ogg`        | [530920](https://freesound.org/s/530920/) | wav      | 30         |
+| `crickets-lebanon-night.ogg`      | [319941](https://freesound.org/s/319941/) | wav      | 10         |
+| `crickets-summer-morning.ogg`     | [179289](https://freesound.org/s/179289/) | wav      | 60         |
+| `crickets-montenegro-beach.ogg`   | [198229](https://freesound.org/s/198229/) | wav      | 10         |
 | `water-waterfall-river.ogg`       | [669180](https://freesound.org/s/669180/) | wav      | 5          |
 | `water-winter-river.ogg`          | [611207](https://freesound.org/s/611207/) | wav      | 50         |
 | `water-small-river.ogg`           | [124733](https://freesound.org/s/124733/) | wav      | 0          |

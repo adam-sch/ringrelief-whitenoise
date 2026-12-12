@@ -13,6 +13,8 @@ Python 3 with `numpy` and `scipy`, plus an `ffmpeg` build with `libopus`. Run Py
 2. **Screen**: download each candidate's HQ preview (`previews["preview-hq-ogg"]` in the
    search results) as `<id>.ogg`, then `python3 -I analyze.py ffmpeg analysis.json *.ogg`.
    See the script's docstring for what each measure means.
+   To look for a particular chirp shape, `python3 -I sweep.py ffmpeg sweep.json *.ogg` scores
+   repeated chirps that rise in pitch (low to high), as wanted for the sweeping crickets.
 3. **Prepare**: download the original (Freesound OAuth2 with PKCE; the token endpoint
    needs the client id, the API key as client secret, the code, and the PKCE verifier),
    then `python3 -I prepare_loop.py ffmpeg <original> <best_start> 60 public/sounds/<slug>.ogg`.
