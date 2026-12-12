@@ -102,6 +102,43 @@ export class FakeAudioWorkletNode extends FakeAudioNode {
   }
 }
 
+/**
+ * Stands in for an `<audio>` element. `pause()` fires `pause` asynchronously, as browsers
+ * do; `simulateExternalPause()` pauses it the way the OS would.
+ */
+export class FakeMediaElement extends EventTarget {
+  srcObject = null;
+  paused = true;
+  play = vi.fn(async () => {
+    this.paused = false;
+  });
+  pause = vi.fn(() => {
+    this.paused = true;
+    queueMicrotask(() => this.dispatchEvent(new Event("pause")));
+  });
+
+  simulateExternalPause() {
+    this.paused = true;
+    this.dispatchEvent(new Event("pause"));
+  }
+}
+
+/**
+ * A context that can also route into a MediaStream, as real browsers can. The plain
+ * FakeAudioContext leaves `createMediaStreamDestination` out, so engines built on it
+ * play straight to `destination`.
+ */
+export function withMediaStream(context) {
+  context.streamDestinations = [];
+  context.createMediaStreamDestination = () => {
+    const node = new FakeAudioNode(context);
+    node.stream = { id: "fake-stream" };
+    context.streamDestinations.push(node);
+    return node;
+  };
+  return context;
+}
+
 /** An EventTarget, so tests can fire `statechange` with `simulateStateChange`. */
 export class FakeAudioContext extends EventTarget {
   currentTime = 0;

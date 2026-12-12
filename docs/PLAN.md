@@ -154,6 +154,7 @@ to it. Neither repeats what the code or `package.json` already says.
 | 16  | Recorded sounds    | Rain, crickets/night insects, water, fan/hum. Licenses: CC0 or CC-BY only (CC-BY credited in the app). Sourced mainly from Freesound. Replaces the synthesized crickets and rain (PR #5, dropped).                                                                                            |
 | 17  | Recording filters  | Every recording gets the same Off / Band-pass / Notch filter and pitch control as the noise sounds. All 24 shortlisted recordings ship; Adam removes ones he dislikes.                                                                                                                        |
 | 18  | Hosting (first)    | Always-on on plexbox: systemd user service `ringrelief` runs `next start` on port 3300 from the worktree `~/services/ringrelief`; `ringrelief-deploy [branch]` rebuilds and restarts. HTTPS (required for AudioWorklet on phones) via Tailscale Serve at `https://plexbox.taileaf539.ts.net`. |
+| 19  | OS media controls  | Output plays through a hidden `<audio>` element fed by a MediaStream, so Android shows lock-screen controls; Media Session supplies the title and play/pause. See ADR 0004.                                                                                                                   |
 
 ### Still open
 

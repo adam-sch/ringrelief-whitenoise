@@ -1,7 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FADE_DURATION_MS, NOISE_PROCESSOR_NAME, NOISE_WORKLET_URL } from "./constants";
 import { createAudioEngine } from "./engine";
-import { FakeAudioContext, FakeAudioWorkletNode } from "./testing/fake-audio-context";
+import {
+  FakeAudioContext,
+  FakeAudioWorkletNode,
+  FakeMediaElement,
+  withMediaStream,
+} from "./testing/fake-audio-context";
 
 describe("createAudioEngine", () => {
   /** @type {FakeAudioContext} */
@@ -145,6 +150,68 @@ describe("createAudioEngine", () => {
       expect(context.resume).toHaveBeenCalledTimes(2);
       expect(engine.isPlaying).toBe(true);
       expect(masterGain().gain.value).toBeGreaterThan(0);
+    });
+  });
+
+  describe("media element output", () => {
+    /** @type {FakeMediaElement} */
+    let element;
+    const onInterruption = vi.fn();
+
+    beforeEach(async () => {
+      onInterruption.mockClear();
+      element = new FakeMediaElement();
+      withMediaStream(context);
+      engine = createAudioEngine({
+        createContext: () => context,
+        createMediaElement: () => element,
+        onInterruption,
+      });
+      await engine.init();
+    });
+
+    it("routes the master output into the element's stream", async () => {
+      await engine.play();
+
+      const [stream] = context.streamDestinations;
+      expect(context.mergers.some((merger) => merger.isConnectedTo(stream))).toBe(true);
+      expect(context.mergers.some((merger) => merger.isConnectedTo(context.destination))).toBe(
+        false,
+      );
+      expect(element.play).toHaveBeenCalled();
+      expect(engine.hasMediaOutput).toBe(true);
+    });
+
+    it("pauses the element only after the fade-out", async () => {
+      await engine.play();
+      engine.pause();
+      expect(element.pause).not.toHaveBeenCalled();
+
+      vi.advanceTimersByTime(FADE_DURATION_MS);
+
+      expect(element.pause).toHaveBeenCalled();
+    });
+
+    it("treats the OS pausing the element as an interruption", async () => {
+      await engine.play();
+
+      element.simulateExternalPause();
+
+      expect(engine.isPlaying).toBe(false);
+      expect(onInterruption).toHaveBeenCalledTimes(1);
+    });
+
+    it("falls back to direct output when the element won't play", async () => {
+      element.play.mockRejectedValueOnce(new DOMException("blocked", "NotAllowedError"));
+      vi.spyOn(console, "warn").mockImplementation(() => {});
+
+      await engine.play();
+
+      expect(engine.isPlaying).toBe(true);
+      expect(engine.hasMediaOutput).toBe(false);
+      expect(context.mergers.some((merger) => merger.isConnectedTo(context.destination))).toBe(
+        true,
+      );
     });
   });
 

@@ -1,7 +1,8 @@
-import { useEffect, useReducer, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useReducer, useRef, useState } from "react";
 import { SOUNDS } from "@/data/sounds";
 import { createAudioEngine } from "@/lib/audio/engine";
 import { mixerReducer } from "./mixer-state";
+import { syncMediaSession } from "./media-session";
 import { loadMixerState, saveMixerState } from "./mixer-storage";
 import { syncEngine } from "./sync-engine";
 
@@ -42,11 +43,29 @@ export function useMixer() {
     };
   }, []);
 
-  async function togglePlayback() {
-    if (state.playing) {
-      dispatch({ type: "pause" });
-      return;
-    }
+  // Lock-screen / notification controls. The handlers are Effect Events: they always see
+  // the latest play(), but changing it doesn't re-run the effect. The effect re-runs only
+  // when what the OS should display changes.
+  const onMediaPlay = useEffectEvent(() => play());
+  const onMediaPause = useEffectEvent(() => pause());
+  const activeLabels = SOUNDS.filter((sound) => state.sounds[sound.id].enabled).map(
+    (sound) => sound.label,
+  );
+  const labelsKey = activeLabels.join("\n");
+  useEffect(() => {
+    return syncMediaSession({
+      playing: state.playing,
+      labels: labelsKey ? labelsKey.split("\n") : [],
+      onPlay: () => onMediaPlay(),
+      onPause: () => onMediaPause(),
+    });
+  }, [state.playing, labelsKey]);
+
+  function pause() {
+    dispatch({ type: "pause" });
+  }
+
+  async function play() {
     try {
       engineRef.current ??= createAudioEngine({
         // The browser stopped the audio (a call, another app): show it as paused, so the
@@ -63,6 +82,10 @@ export function useMixer() {
     } catch (cause) {
       setError(`Audio could not start: ${cause.message}`);
     }
+  }
+
+  function togglePlayback() {
+    return state.playing ? pause() : play();
   }
 
   return {
