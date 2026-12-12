@@ -241,4 +241,61 @@ describe("Mixer", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("Audio could not start: blocked");
     expect(screen.getByRole("button", { name: "Play" })).toBeInTheDocument();
   });
+  describe("Claude's corner", () => {
+    it("notches the other sounds at the tone's pitch", async () => {
+      const user = userEvent.setup();
+      render(<Mixer />);
+      await user.click(screen.getByRole("button", { name: "Pure tone" }));
+      expect(screen.queryByRole("button", { name: /Notch other sounds/ })).not.toBeInTheDocument();
+      await user.click(screen.getByRole("button", { name: "Pink noise" }));
+
+      await user.click(screen.getByRole("button", { name: "Notch other sounds at 1000 Hz" }));
+
+      const pink = within(soundSection("Pink noise"));
+      expect(pink.getByRole("radio", { name: "Notch" })).toBeChecked();
+      expect(pink.getByRole("slider", { name: "Filter frequency" })).toHaveAttribute(
+        "aria-valuetext",
+        "1000 Hz",
+      );
+    });
+
+    it("saves, loads, and deletes mixes", async () => {
+      const user = userEvent.setup();
+      render(<Mixer />);
+      await user.click(screen.getByRole("button", { name: "Pink noise" }));
+      await user.type(screen.getByRole("textbox", { name: "Mix name" }), "Bedtime");
+      await user.click(screen.getByRole("button", { name: "Save current mix" }));
+
+      await user.click(screen.getByRole("button", { name: "Turn off Pink noise" }));
+      await user.click(screen.getByRole("button", { name: "Load Bedtime" }));
+      expect(screen.getByRole("button", { name: "Pink noise" })).toHaveAttribute(
+        "aria-pressed",
+        "true",
+      );
+
+      await user.click(screen.getByRole("button", { name: "Delete Bedtime" }));
+      expect(screen.queryByRole("button", { name: "Load Bedtime" })).not.toBeInTheDocument();
+    });
+
+    it("fades out and pauses when the sleep timer ends", async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      try {
+        const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+        render(<Mixer />);
+        await user.click(screen.getByRole("button", { name: "Play" }));
+        await user.click(screen.getByRole("button", { name: "Stop after 15 minutes" }));
+        expect(screen.getByRole("timer")).toHaveTextContent("Stops in 15:00");
+        const fadeGain = contexts[0].gains[1].gain;
+
+        act(() => vi.advanceTimersByTime(14 * 60_000));
+        expect(fadeGain.setTargetAtTime).toHaveBeenLastCalledWith(0, 0, 12);
+
+        act(() => vi.advanceTimersByTime(60_000));
+        expect(screen.getByRole("button", { name: "Play" })).toBeInTheDocument();
+        expect(screen.queryByRole("timer")).not.toBeInTheDocument();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+  });
 });

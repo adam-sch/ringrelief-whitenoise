@@ -19,13 +19,24 @@ const isFrequency = (value) =>
  * @returns {import("./mixer-state").MixerState}
  */
 export function loadMixerState(storage = globalThis.localStorage) {
-  const state = createInitialState(SOUNDS);
   let saved;
   try {
     saved = JSON.parse(storage.getItem(STORAGE_KEY));
   } catch {
-    return state;
+    saved = null;
   }
+  return { ...parseMix(saved), playing: false };
+}
+
+/**
+ * Turns saved mix data into a complete mix, using the default for anything missing or
+ * invalid. Sounds the data doesn't mention are off.
+ *
+ * @param {unknown} saved
+ * @returns {import("./mixer-state").Mix}
+ */
+export function parseMix(saved) {
+  const { playing: _playing, ...state } = createInitialState(SOUNDS);
   if (!saved || typeof saved !== "object") {
     return state;
   }
@@ -53,14 +64,19 @@ export function loadMixerState(storage = globalThis.localStorage) {
 
 /**
  * @param {import("./mixer-state").MixerState} state
+ * @returns {import("./mixer-state").Mix}
+ */
+export function toMix({ masterVolume, masterBalance, sounds }) {
+  return { masterVolume, masterBalance, sounds };
+}
+
+/**
+ * @param {import("./mixer-state").MixerState} state
  * @param {Storage} [storage]
  */
-export function saveMixerState(
-  { masterVolume, masterBalance, sounds },
-  storage = globalThis.localStorage,
-) {
+export function saveMixerState(state, storage = globalThis.localStorage) {
   try {
-    storage.setItem(STORAGE_KEY, JSON.stringify({ masterVolume, masterBalance, sounds }));
+    storage.setItem(STORAGE_KEY, JSON.stringify(toMix(state)));
   } catch {
     // Storage can be full or blocked (e.g. some private modes). Saving is a
     // convenience, so the mixer keeps working without it.

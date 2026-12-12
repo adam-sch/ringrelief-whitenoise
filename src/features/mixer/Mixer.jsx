@@ -2,6 +2,8 @@
 
 import { CATEGORIES, SOUNDS } from "@/data/sounds";
 import { BalanceSlider } from "./BalanceSlider";
+import { SavedMixes } from "./SavedMixes";
+import { SleepTimer } from "./SleepTimer";
 import { SoundControl } from "./SoundControl";
 import { useMixer } from "./use-mixer";
 import { VolumeSlider } from "./VolumeSlider";
@@ -22,6 +24,14 @@ export default function Mixer() {
     setSoundBalance,
     setSoundFrequency,
     setSoundFilter,
+    notchOthersAt,
+    sleepEndsAt,
+    startSleepTimer,
+    cancelSleepTimer,
+    savedMixes,
+    saveMix,
+    loadMix,
+    deleteMix,
   } = useMixer();
   const activeSounds = SOUNDS.filter((sound) => state.sounds[sound.id].enabled);
 
@@ -59,6 +69,8 @@ export default function Mixer() {
         onChange={setMasterBalance}
       />
 
+      <SleepTimer endsAt={sleepEndsAt} onStart={startSleepTimer} onCancel={cancelSleepTimer} />
+
       <section aria-labelledby="on-now-heading" className="flex flex-col gap-3">
         <h2 id="on-now-heading" className="text-lg font-semibold">
           On now ({activeSounds.length})
@@ -76,9 +88,16 @@ export default function Mixer() {
             onBalanceChange={(balance) => setSoundBalance(sound.id, balance)}
             onFrequencyChange={(hz) => setSoundFrequency(sound.id, hz)}
             onFilterChange={(filter) => setSoundFilter(sound.id, filter)}
+            onNotchOthers={
+              sound.kind === "tone" && activeSounds.length > 1
+                ? () => notchOthersAt(state.sounds[sound.id].frequency)
+                : undefined
+            }
           />
         ))}
       </section>
+
+      <SavedMixes mixes={savedMixes} onSave={saveMix} onLoad={loadMix} onDelete={deleteMix} />
 
       <section aria-labelledby="sounds-heading" className="flex flex-col gap-4">
         <h2 id="sounds-heading" className="text-lg font-semibold">

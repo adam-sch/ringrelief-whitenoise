@@ -16,6 +16,7 @@ import { VolumeSlider } from "./VolumeSlider";
  * @param {(balance: number) => void} props.onBalanceChange
  * @param {(hz: number) => void} props.onFrequencyChange
  * @param {(filter: import("@/lib/audio/sources/types").FilterType) => void} props.onFilterChange
+ * @param {() => void} [props.onNotchOthers] tone only: notch the other sounds at its pitch
  */
 export function SoundControl({
   sound,
@@ -25,6 +26,7 @@ export function SoundControl({
   onBalanceChange,
   onFrequencyChange,
   onFilterChange,
+  onNotchOthers,
 }) {
   const pitchControl = (label) => (
     <PitchControl
@@ -51,7 +53,20 @@ export function SoundControl({
       </div>
       <VolumeSlider label="Volume" value={settings.volume} onChange={onVolumeChange} />
       <BalanceSlider label="Balance" value={settings.balance} onChange={onBalanceChange} />
-      {sound.kind === "tone" && pitchControl("Pitch")}
+      {sound.kind === "tone" && (
+        <>
+          {pitchControl("Pitch")}
+          {onNotchOthers && (
+            <button
+              type="button"
+              onClick={onNotchOthers}
+              className="self-start rounded-md border px-3 py-1.5 text-sm"
+            >
+              Notch other sounds at {Math.round(settings.frequency)} Hz
+            </button>
+          )}
+        </>
+      )}
       {sound.kind !== "tone" && (
         <>
           <FilterControl value={settings.filter} onChange={onFilterChange} />

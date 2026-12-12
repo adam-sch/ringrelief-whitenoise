@@ -52,7 +52,9 @@ Owner tags: **[You]** = Adam · **[Claude]** = Claude Code · **[Both]** = needs
 ## Later
 
 - [ ] **[Both]** Choose a visual theme (Phase 5)
-- [ ] **[Both]** Frequency-matching flow, presets, sleep timer, volume cap (Phase 6)
+- [x] **[Claude]** Claude's corner: sleep timer with fade-out, saved mixes, notch other sounds at the tone's pitch (PLAN §7, decision 21)
+- [ ] **[You]** Try Claude's corner; keep, change, or drop each feature
+- [ ] **[Both]** Frequency-matching flow, volume cap (Phase 6)
 - [x] **[Claude]** Always-on hosting on plexbox with HTTPS via Tailscale Serve (PLAN §7, decision 18)
 - [ ] **[Claude]** PWA manifest, CI, Playwright smoke tests (Phase 7)
 - [ ] **[Claude]** Add `.claude/skills/` / `.claude/agents/` / `.mcp.json` once a workflow repeats (e.g. Playwright MCP for UI checks)

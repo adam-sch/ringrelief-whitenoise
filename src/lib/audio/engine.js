@@ -29,8 +29,8 @@ const defaultCreateContext = () => new AudioContext({ latencyHint: "playback" })
  * Creates the audio engine: one AudioContext, a master gain, and any number of
  * independently controlled channels.
  *
- * Graph: channel source → channel gain → channel balance → master gain → master
- * balance → destination.
+ * Graph: channel source → channel gain → channel balance → master gain → sleep fade →
+ * master balance → destination.
  *
  * Framework-free on purpose — React reaches it only through the mixer hook.
  *
@@ -60,6 +60,9 @@ export function createAudioEngine({
   let context = null;
   /** @type {GainNode | null} */
   let master = null;
+  /** Separate from the master gain so a sleep fade-out never touches the volume setting. */
+  /** @type {GainNode | null} */
+  let sleepFade = null;
   /** @type {ReturnType<typeof createBalance> | null} */
   let masterBalance = null;
   /** @type {ReturnType<typeof createBufferLoader> | null} */
@@ -127,8 +130,9 @@ export function createAudioEngine({
       });
       const gain = ctx.createGain();
       gain.gain.value = 0;
+      const fade = ctx.createGain();
       const balance = createBalance(ctx, masterBalanceValue);
-      gain.connect(balance.input);
+      gain.connect(fade).connect(balance.input);
       mediaOutput = useMediaElement
         ? createMediaOutput(ctx, {
             createElement: createMediaElement,
@@ -141,6 +145,7 @@ export function createAudioEngine({
       context = ctx;
       loadBuffer = createBufferLoader(ctx, fetchArrayBuffer);
       master = gain;
+      sleepFade = fade;
       masterBalance = balance;
     })();
     return initPromise;
@@ -184,6 +189,9 @@ export function createAudioEngine({
         switchToDirectOutput(ctx);
       }
     }
+    // The master gain is silent here, so restoring a finished sleep fade can't click.
+    sleepFade.gain.cancelScheduledValues(0);
+    sleepFade.gain.setValueAtTime(1, ctx.currentTime);
     rampParam(ctx, master.gain, volumeToGain(masterVolume), FADE_TIME_CONSTANT);
     playing = true;
   }
@@ -206,6 +214,21 @@ export function createAudioEngine({
       mediaOutput?.pause();
       ctx.suspend();
     }, FADE_DURATION_MS);
+  }
+
+  /**
+   * Slowly fades everything out, for a sleep timer. It doesn't pause: call `pause()` when
+   * the fade is done. `play()` and `cancelSleepFade()` undo it.
+   *
+   * @param {number} seconds until the output is inaudible (about −43 dB)
+   */
+  function startSleepFade(seconds) {
+    rampParam(requireContext(), sleepFade.gain, 0, seconds / 5);
+  }
+
+  /** Brings the output back to full level after `startSleepFade()`. */
+  function cancelSleepFade() {
+    rampParam(requireContext(), sleepFade.gain, 1);
   }
 
   /** @param {number} volume 0–1 */
@@ -344,6 +367,7 @@ export function createAudioEngine({
     context = null;
     loadBuffer = null;
     master = null;
+    sleepFade = null;
     masterBalance = null;
     initPromise = null;
     playing = false;
@@ -356,6 +380,8 @@ export function createAudioEngine({
     pause,
     setMasterVolume,
     setMasterBalance,
+    startSleepFade,
+    cancelSleepFade,
     addChannel,
     removeChannel,
     setChannelVolume,

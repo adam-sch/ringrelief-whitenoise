@@ -108,3 +108,28 @@ describe("mixerReducer", () => {
     expect(() => mixerReducer(initial, { type: "shuffle" })).toThrow(/Unknown action/);
   });
 });
+
+describe("Claude's corner actions", () => {
+  it("notches every sound that is on and has a filter, leaving the tone alone", () => {
+    let state = createInitialState();
+    state = mixerReducer(state, { type: "toggleSound", id: "pink-noise" });
+    state = mixerReducer(state, { type: "toggleSound", id: "tone" });
+
+    state = mixerReducer(state, { type: "notchOthersAt", frequency: 6000 });
+
+    expect(state.sounds["pink-noise"]).toMatchObject({ filter: "notch", frequency: 6000 });
+    expect(state.sounds.tone.frequency).toBe(1000);
+    expect(state.sounds["white-noise"].filter).toBe("none");
+  });
+
+  it("loads a mix without changing playback", () => {
+    const playing = mixerReducer(createInitialState(), { type: "play" });
+    const { playing: _playing, ...mix } = createInitialState();
+    mix.masterVolume = 0.2;
+
+    const state = mixerReducer(playing, { type: "loadMix", mix });
+
+    expect(state.playing).toBe(true);
+    expect(state.masterVolume).toBe(0.2);
+  });
+});

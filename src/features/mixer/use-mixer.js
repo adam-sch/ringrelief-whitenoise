@@ -3,8 +3,12 @@ import { SOUNDS } from "@/data/sounds";
 import { createAudioEngine } from "@/lib/audio/engine";
 import { mixerReducer } from "./mixer-state";
 import { syncMediaSession } from "./media-session";
-import { loadMixerState, saveMixerState } from "./mixer-storage";
+import { loadMixerState, saveMixerState, toMix } from "./mixer-storage";
+import { loadSavedMixes, storeSavedMixes, withMix, withoutMix } from "./saved-mixes";
 import { syncEngine } from "./sync-engine";
+
+/** The sleep timer fades out over its last minute. */
+export const SLEEP_FADE_SECONDS = 60;
 
 /**
  * Mixer state plus the bridge to the audio engine.
@@ -22,6 +26,9 @@ export function useMixer() {
   const [error, setError] = useState(/** @type {string | null} */ (null));
   /** @type {import("react").RefObject<ReturnType<typeof createAudioEngine> | null>} */
   const engineRef = useRef(null);
+  /** When the sleep timer stops playback (a Date.now() timestamp), or null if it's off. */
+  const [sleepEndsAt, setSleepEndsAt] = useState(/** @type {number | null} */ (null));
+  const [savedMixes, setSavedMixes] = useState(() => loadSavedMixes());
 
   useEffect(() => {
     saveMixerState(state);
@@ -43,6 +50,31 @@ export function useMixer() {
     };
   }, []);
 
+  // Sleep timer: fade out over the last SLEEP_FADE_SECONDS, then pause. Timers are an
+  // external system too, so they live in an effect that is cleaned up when the timer
+  // is changed or cancelled.
+  const onSleepTimerEnd = useEffectEvent(() => pause());
+  useEffect(() => {
+    if (sleepEndsAt === null) {
+      return;
+    }
+    const remaining = Math.max(0, sleepEndsAt - Date.now());
+    const fadeTimer = setTimeout(
+      () => {
+        const engine = engineRef.current;
+        if (engine?.isPlaying) {
+          engine.startSleepFade(Math.min(SLEEP_FADE_SECONDS, remaining / 1000));
+        }
+      },
+      Math.max(0, remaining - SLEEP_FADE_SECONDS * 1000),
+    );
+    const endTimer = setTimeout(() => onSleepTimerEnd(), remaining);
+    return () => {
+      clearTimeout(fadeTimer);
+      clearTimeout(endTimer);
+    };
+  }, [sleepEndsAt]);
+
   // Lock-screen / notification controls. The handlers are Effect Events: they always see
   // the latest play(), but changing it doesn't re-run the effect. The effect re-runs only
   // when what the OS should display changes.
@@ -62,7 +94,26 @@ export function useMixer() {
   }, [state.playing, labelsKey]);
 
   function pause() {
+    setSleepEndsAt(null);
     dispatch({ type: "pause" });
+  }
+
+  /** @param {number} minutes */
+  function startSleepTimer(minutes) {
+    if (engineRef.current?.isPlaying) engineRef.current.cancelSleepFade();
+    setSleepEndsAt(Date.now() + minutes * 60_000);
+  }
+
+  function cancelSleepTimer() {
+    if (engineRef.current?.isPlaying) engineRef.current.cancelSleepFade();
+    setSleepEndsAt(null);
+  }
+
+  /** @param {(mixes: import("./saved-mixes").SavedMix[]) => import("./saved-mixes").SavedMix[]} update */
+  function updateSavedMixes(update) {
+    const next = update(savedMixes);
+    storeSavedMixes(next);
+    setSavedMixes(next);
   }
 
   async function play() {
@@ -70,7 +121,7 @@ export function useMixer() {
       engineRef.current ??= createAudioEngine({
         // The browser stopped the audio (a call, another app): show it as paused, so the
         // button offers Play rather than a Pause that does nothing.
-        onInterruption: () => dispatch({ type: "pause" }),
+        onInterruption: () => pause(),
         onChannelError: (id, cause) => {
           const label = SOUNDS.find((sound) => sound.id === id)?.label ?? id;
           setError(`${label} could not be loaded: ${cause.message}`);
@@ -99,5 +150,13 @@ export function useMixer() {
     setSoundBalance: (id, balance) => dispatch({ type: "setSoundBalance", id, balance }),
     setSoundFrequency: (id, frequency) => dispatch({ type: "setSoundFrequency", id, frequency }),
     setSoundFilter: (id, filter) => dispatch({ type: "setSoundFilter", id, filter }),
+    notchOthersAt: (frequency) => dispatch({ type: "notchOthersAt", frequency }),
+    sleepEndsAt,
+    startSleepTimer,
+    cancelSleepTimer,
+    savedMixes,
+    saveMix: (name) => updateSavedMixes((mixes) => withMix(mixes, name, toMix(state))),
+    deleteMix: (name) => updateSavedMixes((mixes) => withoutMix(mixes, name)),
+    loadMix: (mix) => dispatch({ type: "loadMix", mix }),
   };
 }

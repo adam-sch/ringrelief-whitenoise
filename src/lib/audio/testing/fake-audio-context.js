@@ -14,6 +14,9 @@ class FakeAudioParam {
       this.value = target;
     });
     this.cancelScheduledValues = vi.fn();
+    this.setValueAtTime = vi.fn((target) => {
+      this.value = target;
+    });
   }
 }
 

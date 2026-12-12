@@ -19,8 +19,9 @@ describe("createAudioEngine", () => {
     [...gain.connections].some((node) =>
       context.splitters.some((splitter) => node.isConnectedTo(splitter)),
     );
-  // init creates the master gain before any channel exists.
-  const masterGain = () => context.gains.find(feedsBalance);
+  // init creates the master gain first, then the sleep fade that feeds the master balance.
+  const masterGain = () => context.gains[0];
+  const sleepFadeGain = () => context.gains[1];
   const lastChannelGain = () => context.gains.filter(feedsBalance).at(-1);
 
   beforeEach(() => {
@@ -109,6 +110,32 @@ describe("createAudioEngine", () => {
       engine.setMasterVolume(0.5);
 
       expect(masterGain().gain.value).toBe(0);
+    });
+  });
+
+  describe("sleep fade", () => {
+    beforeEach(() => engine.init());
+
+    it("fades the output without changing the master volume", async () => {
+      engine.setMasterVolume(0.5);
+      await engine.play();
+
+      engine.startSleepFade(60);
+
+      expect(sleepFadeGain().gain.setTargetAtTime).toHaveBeenLastCalledWith(0, 0, 12);
+      expect(masterGain().gain.value).toBeCloseTo(0.125);
+    });
+
+    it("restores full level when cancelled or when playing again", async () => {
+      await engine.play();
+      engine.startSleepFade(60);
+      engine.cancelSleepFade();
+      expect(sleepFadeGain().gain.value).toBe(1);
+
+      engine.startSleepFade(60);
+      engine.pause();
+      await engine.play();
+      expect(sleepFadeGain().gain.setValueAtTime).toHaveBeenLastCalledWith(1, 0);
     });
   });
 
