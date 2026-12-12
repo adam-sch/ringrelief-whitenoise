@@ -1,6 +1,7 @@
 import { useId } from "react";
 import { clamp } from "@/lib/audio/params";
 import { frequencyToPosition, positionToFrequency, shiftByCents } from "@/lib/audio/pitch";
+import { ControlRow, nudgeButtonClass } from "./ControlRow";
 
 /** Slider resolution: over seven octaves, one step is about 8 cents. */
 const SLIDER_STEPS = 10_000;
@@ -34,10 +35,7 @@ export function PitchControl({ label = "Pitch", frequency, min, max, onChange })
 
   return (
     <div className="flex flex-col gap-2">
-      <div className="flex items-center gap-3">
-        <label htmlFor={sliderId} className="w-32 shrink-0">
-          {label}
-        </label>
+      <ControlRow htmlFor={sliderId} label={label} value={`${rounded} Hz`}>
         <input
           id={sliderId}
           type="range"
@@ -49,16 +47,15 @@ export function PitchControl({ label = "Pitch", frequency, min, max, onChange })
           onChange={(event) =>
             onChange(positionToFrequency(event.target.valueAsNumber / SLIDER_STEPS, min, max))
           }
-          className="min-w-0 flex-1"
         />
-      </div>
+      </ControlRow>
 
-      <div className="flex items-center gap-2 pl-35">
+      <div className="flex items-center gap-2">
         <button
           type="button"
           aria-label={`Lower pitch by ${FINE_TUNE_CENTS} cents`}
           onClick={() => onChange(shiftByCents(frequency, -FINE_TUNE_CENTS))}
-          className="rounded border px-3 py-1"
+          className={nudgeButtonClass}
         >
           −
         </button>
@@ -83,14 +80,14 @@ export function PitchControl({ label = "Pitch", frequency, min, max, onChange })
           onKeyDown={(event) => {
             if (event.key === "Enter") commitTypedFrequency(event.currentTarget);
           }}
-          className="w-24 rounded border px-2 py-1 tabular-nums"
+          className="h-9 w-24 rounded-md border px-2 tabular-nums"
         />
         <span>Hz</span>
         <button
           type="button"
           aria-label={`Raise pitch by ${FINE_TUNE_CENTS} cents`}
           onClick={() => onChange(shiftByCents(frequency, FINE_TUNE_CENTS))}
-          className="rounded border px-3 py-1"
+          className={nudgeButtonClass}
         >
           +
         </button>

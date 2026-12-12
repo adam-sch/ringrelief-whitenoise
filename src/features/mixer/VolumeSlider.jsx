@@ -1,4 +1,5 @@
 import { useId } from "react";
+import { ControlRow } from "./ControlRow";
 
 /**
  * @param {{ label: string, value: number, onChange: (volume: number) => void }} props
@@ -9,10 +10,7 @@ export function VolumeSlider({ label, value, onChange }) {
   const percent = Math.round(value * 100);
 
   return (
-    <div className="flex items-center gap-3">
-      <label htmlFor={id} className="w-32 shrink-0">
-        {label}
-      </label>
+    <ControlRow htmlFor={id} label={label} value={`${percent}%`}>
       <input
         id={id}
         type="range"
@@ -22,11 +20,7 @@ export function VolumeSlider({ label, value, onChange }) {
         value={percent}
         aria-valuetext={`${percent}%`}
         onChange={(event) => onChange(event.target.valueAsNumber / 100)}
-        className="min-w-0 flex-1"
       />
-      <output htmlFor={id} className="w-12 text-right tabular-nums">
-        {percent}%
-      </output>
-    </div>
+    </ControlRow>
   );
 }
