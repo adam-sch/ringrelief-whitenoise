@@ -131,6 +131,7 @@ export default function Mixer() {
             onWidthChange={(width) => setSoundWidth(sound.id, width)}
             onToneChange={(tone) => setSoundTone(sound.id, tone)}
             onShiftChange={(shift) => setSoundShift(sound.id, shift)}
+            playing={state.playing}
             onNotchOthers={
               sound.kind === "tone" && activeSounds.length > 1
                 ? () => notchOthersAt(state.sounds[sound.id].frequency)

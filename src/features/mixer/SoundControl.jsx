@@ -2,6 +2,7 @@ import { BalanceSlider } from "./BalanceSlider";
 import { FilterControl } from "./FilterControl";
 import { FREQUENCY_RANGE } from "./mixer-state";
 import { PitchControl } from "./PitchControl";
+import { PitchFinder } from "./PitchFinder";
 import { ShapeControls } from "./ShapeControls";
 import { VolumeSlider } from "./VolumeSlider";
 
@@ -20,7 +21,8 @@ import { VolumeSlider } from "./VolumeSlider";
  * @param {(width: import("@/lib/audio/sources/types").FilterWidth) => void} [props.onWidthChange]
  * @param {(tone: number) => void} [props.onToneChange]
  * @param {(shift: number) => void} [props.onShiftChange]
- * @param {() => void} [props.onNotchOthers] tone only: notch the other sounds at its pitch
+ * @param {() => void} [props.onNotchOthers]
+ * @param {boolean} [props.playing] whether the mixer is playing (for the pitch finder) tone only: notch the other sounds at its pitch
  */
 export function SoundControl({
   sound,
@@ -34,6 +36,7 @@ export function SoundControl({
   onToneChange,
   onShiftChange,
   onNotchOthers,
+  playing = false,
 }) {
   const pitchControl = (label) => (
     <PitchControl
@@ -63,6 +66,11 @@ export function SoundControl({
       {sound.kind === "tone" && (
         <>
           {pitchControl("Pitch")}
+          <PitchFinder
+            frequency={settings.frequency}
+            onFrequencyChange={onFrequencyChange}
+            playing={playing}
+          />
           {onNotchOthers && (
             <button
               type="button"
