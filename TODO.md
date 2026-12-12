@@ -44,6 +44,7 @@ Owner tags: **[You]** = Adam · **[Claude]** = Claude Code · **[Both]** = needs
 - [x] **[Claude]** Loops prepared from the original files and added to the catalog (`docs/sounds.md`)
 - [ ] **[You]** Remove recordings you don't like (delete the catalog entry, its file in `public/sounds/`, and its row in `docs/sounds.md`)
 - [x] **[Claude]** Band-pass / notch filter and pitch control on every recording
+- [x] **[Claude]** Simple UI pass: on/off chips per category, controls only for sounds that are on, pinned Play bar, easier balance (‹ / › 10% steps, center snap)
 - [ ] **[Both]** Tune relative loudness of the colors by ear (currently matched by RMS)
 - [ ] **[Both]** Consider a filter width control (currently fixed at Q = 1, the Web Audio default). Band-pass also makes the noise noticeably quieter
 

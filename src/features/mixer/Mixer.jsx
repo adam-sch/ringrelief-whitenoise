@@ -6,6 +6,10 @@ import { SoundControl } from "./SoundControl";
 import { useMixer } from "./use-mixer";
 import { VolumeSlider } from "./VolumeSlider";
 
+/**
+ * Layout, top to bottom: a pinned bar with Play and the master volume; the controls of
+ * the sounds that are on; then every sound as a compact on/off button, by category.
+ */
 export default function Mixer() {
   const {
     state,
@@ -19,53 +23,93 @@ export default function Mixer() {
     setSoundFrequency,
     setSoundFilter,
   } = useMixer();
+  const activeSounds = SOUNDS.filter((sound) => state.sounds[sound.id].enabled);
 
   return (
     <div className="flex flex-col gap-6">
-      <section aria-label="Playback" className="flex flex-col gap-3">
+      <section
+        aria-label="Playback"
+        className="sticky top-0 z-10 -mx-4 flex items-end gap-4 border-b bg-background/95 px-4 py-3 backdrop-blur"
+      >
         <button
           type="button"
           onClick={togglePlayback}
-          className="self-start rounded border px-4 py-2 font-semibold"
+          className="h-11 w-24 shrink-0 rounded-full bg-accent font-semibold text-white"
         >
           {state.playing ? "Pause" : "Play"}
         </button>
-        <VolumeSlider label="Master volume" value={state.masterVolume} onChange={setMasterVolume} />
-        <BalanceSlider
-          label="Master balance"
-          value={state.masterBalance}
-          onChange={setMasterBalance}
-        />
-        {error && (
-          <p role="alert" className="text-red-600">
-            {error}
-          </p>
-        )}
+        <div className="min-w-0 flex-1">
+          <VolumeSlider
+            label="Master volume"
+            value={state.masterVolume}
+            onChange={setMasterVolume}
+          />
+        </div>
       </section>
 
-      {CATEGORIES.map((category) => (
-        <section
-          key={category.id}
-          aria-labelledby={`category-${category.id}`}
-          className="flex flex-col gap-4"
-        >
-          <h2 id={`category-${category.id}`} className="text-lg font-semibold">
-            {category.label}
-          </h2>
-          {SOUNDS.filter((sound) => sound.category === category.id).map((sound) => (
-            <SoundControl
-              key={sound.id}
-              sound={sound}
-              settings={state.sounds[sound.id]}
-              onToggle={() => toggleSound(sound.id)}
-              onVolumeChange={(volume) => setSoundVolume(sound.id, volume)}
-              onBalanceChange={(balance) => setSoundBalance(sound.id, balance)}
-              onFrequencyChange={(hz) => setSoundFrequency(sound.id, hz)}
-              onFilterChange={(filter) => setSoundFilter(sound.id, filter)}
-            />
-          ))}
-        </section>
-      ))}
+      {error && (
+        <p role="alert" className="text-red-600">
+          {error}
+        </p>
+      )}
+
+      <BalanceSlider
+        label="Master balance"
+        value={state.masterBalance}
+        onChange={setMasterBalance}
+      />
+
+      <section aria-labelledby="on-now-heading" className="flex flex-col gap-3">
+        <h2 id="on-now-heading" className="text-lg font-semibold">
+          On now ({activeSounds.length})
+        </h2>
+        {activeSounds.length === 0 && (
+          <p className="opacity-75">No sounds are on. Pick some below.</p>
+        )}
+        {activeSounds.map((sound) => (
+          <SoundControl
+            key={sound.id}
+            sound={sound}
+            settings={state.sounds[sound.id]}
+            onToggle={() => toggleSound(sound.id)}
+            onVolumeChange={(volume) => setSoundVolume(sound.id, volume)}
+            onBalanceChange={(balance) => setSoundBalance(sound.id, balance)}
+            onFrequencyChange={(hz) => setSoundFrequency(sound.id, hz)}
+            onFilterChange={(filter) => setSoundFilter(sound.id, filter)}
+          />
+        ))}
+      </section>
+
+      <section aria-labelledby="sounds-heading" className="flex flex-col gap-4">
+        <h2 id="sounds-heading" className="text-lg font-semibold">
+          Sounds
+        </h2>
+        {CATEGORIES.map((category) => (
+          <div
+            key={category.id}
+            role="group"
+            aria-labelledby={`category-${category.id}`}
+            className="flex flex-col gap-2"
+          >
+            <h3 id={`category-${category.id}`} className="font-medium">
+              {category.label}
+            </h3>
+            <div className="flex flex-wrap gap-2">
+              {SOUNDS.filter((sound) => sound.category === category.id).map((sound) => (
+                <button
+                  key={sound.id}
+                  type="button"
+                  aria-pressed={state.sounds[sound.id].enabled}
+                  onClick={() => toggleSound(sound.id)}
+                  className="rounded-full border px-3 py-1.5 text-left text-sm aria-pressed:border-accent aria-pressed:bg-accent aria-pressed:text-white"
+                >
+                  {sound.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        ))}
+      </section>
     </div>
   );
 }

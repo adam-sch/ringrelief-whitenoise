@@ -53,7 +53,7 @@ describe("Mixer", () => {
     const toggle = screen.getByRole("button", { name: "Pink noise" });
 
     expect(toggle).toHaveAttribute("aria-pressed", "false");
-    expect(within(soundSection("Pink noise")).queryByRole("slider")).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Pink noise" })).not.toBeInTheDocument();
 
     await user.click(toggle);
 
@@ -61,6 +61,28 @@ describe("Mixer", () => {
     expect(
       within(soundSection("Pink noise")).getByRole("slider", { name: "Volume" }),
     ).toHaveAttribute("aria-valuetext", "50%");
+
+    await user.click(screen.getByRole("button", { name: "Turn off Pink noise" }));
+
+    expect(toggle).toHaveAttribute("aria-pressed", "false");
+    expect(screen.queryByRole("region", { name: "Pink noise" })).not.toBeInTheDocument();
+  });
+
+  it("nudges balance in steps and snaps it to center", async () => {
+    const user = userEvent.setup();
+    render(<Mixer />);
+    await user.click(screen.getByRole("button", { name: "Pink noise" }));
+    const pink = within(soundSection("Pink noise"));
+    const balance = pink.getByRole("slider", { name: "Balance" });
+
+    await user.click(pink.getByRole("button", { name: "Move balance left" }));
+    await user.click(pink.getByRole("button", { name: "Move balance left" }));
+    expect(balance).toHaveAttribute("aria-valuetext", "20% left");
+
+    act(() => {
+      fireEvent.change(balance, { target: { value: "3" } });
+    });
+    expect(balance).toHaveAttribute("aria-valuetext", "Center");
   });
 
   it("fine-tunes and types the tone frequency", async () => {

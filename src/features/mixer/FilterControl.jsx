@@ -23,24 +23,29 @@ export function FilterControl({ value, onChange }) {
   const hint = OPTIONS.find((option) => option.value === value)?.hint;
 
   return (
-    <fieldset aria-describedby={hint ? hintId : undefined}>
-      <legend className="float-left w-32">Filter</legend>
-      <div className="flex flex-wrap gap-x-4 gap-y-1 pl-3">
+    <fieldset aria-describedby={hint ? hintId : undefined} className="flex flex-col gap-1">
+      <legend className="mb-1 text-sm font-medium">Filter</legend>
+      {/* Radios styled as a segmented control; the native inputs stay for keyboard use. */}
+      <div className="flex w-fit overflow-hidden rounded-md border">
         {OPTIONS.map((option) => (
-          <label key={option.value} className="flex items-center gap-1.5">
+          <label
+            key={option.value}
+            className="flex cursor-pointer items-center px-3 py-1.5 text-sm not-first:border-l has-checked:bg-accent has-checked:text-white has-focus-visible:outline-2"
+          >
             <input
               type="radio"
               name={name}
               value={option.value}
               checked={value === option.value}
               onChange={() => onChange(option.value)}
+              className="sr-only"
             />
             {option.label}
           </label>
         ))}
       </div>
       {hint && (
-        <p id={hintId} className="clear-left pt-1 pl-35 text-sm opacity-75">
+        <p id={hintId} className="text-sm opacity-75">
           {hint}
         </p>
       )}

@@ -5,7 +5,8 @@ import { PitchControl } from "./PitchControl";
 import { VolumeSlider } from "./VolumeSlider";
 
 /**
- * One sound: an on/off toggle, plus its controls while it's on.
+ * The controls of one sound that is on. Turning sounds on happens in the sound picker;
+ * this card can turn its sound off again.
  *
  * @param {object} props
  * @param {import("@/data/sounds").Sound} props.sound
@@ -36,27 +37,25 @@ export function SoundControl({
   );
 
   return (
-    <section aria-label={sound.label} className="flex flex-col gap-3 rounded border p-3">
-      <button
-        type="button"
-        aria-pressed={settings.enabled}
-        onClick={onToggle}
-        className="self-start rounded border px-3 py-1 aria-pressed:font-semibold"
-      >
-        {sound.label}
-      </button>
-
-      {settings.enabled && (
+    <section aria-label={sound.label} className="flex flex-col gap-3 rounded-lg border p-3">
+      <div className="flex items-start justify-between gap-3">
+        <h3 className="font-semibold">{sound.label}</h3>
+        <button
+          type="button"
+          onClick={onToggle}
+          aria-label={`Turn off ${sound.label}`}
+          className="shrink-0 rounded-md border px-2 py-1 text-sm"
+        >
+          Turn off
+        </button>
+      </div>
+      <VolumeSlider label="Volume" value={settings.volume} onChange={onVolumeChange} />
+      <BalanceSlider label="Balance" value={settings.balance} onChange={onBalanceChange} />
+      {sound.kind === "tone" && pitchControl("Pitch")}
+      {sound.kind !== "tone" && (
         <>
-          <VolumeSlider label="Volume" value={settings.volume} onChange={onVolumeChange} />
-          <BalanceSlider label="Balance" value={settings.balance} onChange={onBalanceChange} />
-          {sound.kind === "tone" && pitchControl("Pitch")}
-          {sound.kind !== "tone" && (
-            <>
-              <FilterControl value={settings.filter} onChange={onFilterChange} />
-              {settings.filter !== "none" && pitchControl("Filter frequency")}
-            </>
-          )}
+          <FilterControl value={settings.filter} onChange={onFilterChange} />
+          {settings.filter !== "none" && pitchControl("Filter frequency")}
         </>
       )}
     </section>
