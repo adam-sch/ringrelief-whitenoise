@@ -48,3 +48,6 @@ CLAUDE.local.md
 
 # Playwright MCP scratch output
 .playwright-mcp/
+
+# Python caches from tools/
+__pycache__/
