@@ -1,46 +1,139 @@
 @import "tailwindcss";
 
 /*
- * Design tokens live here (Tailwind v4 CSS-first config).
- * Kept neutral until a theme is chosen — see docs/PLAN.md, Phase 5.
+ * Theme: "Pine night" (docs/PLAN.md §7, decision 27). A deep forest green rather than
+ * the midnight blue of most sleep apps, linen text, soft sage accents, a faint linen
+ * weave, and borders that shade from pine to moss. Everything changes slowly, since
+ * the app is used while falling asleep. Tailwind v4 reads the tokens below (@theme).
  */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
-  --accent: #2563eb;
-  --muted: #e5e7eb;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-    --accent: #60a5fa;
-    --muted: #27272a;
-  }
+  color-scheme: dark;
+  --background: #161c18;
+  --foreground: #e4e0d2;
+  /* Secondary text; 7:1 on the background. */
+  --muted: #a9ae9f;
+  --card: #1d2520;
+  --line: #34423a;
+  --accent: #9dbb98;
+  /* Text on the accent. */
+  --accent-ink: #161c18;
+  --chip-on: #2f4236;
+  --chip-on-ink: #eaf0e2;
+  --danger: #e9a58f;
+  /* Card borders shade along this ramp. */
+  --ramp-start: #2c3a31;
+  --ramp-mid: #46604f;
+  --ramp-end: #7e8f6a;
+  --thread: rgb(228 224 210 / 0.022);
+  /* Slow, calm transitions for color changes. */
+  --ease-calm: cubic-bezier(0.4, 0, 0.2, 1);
+  --duration-calm: 900ms;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --color-accent: var(--accent);
   --color-muted: var(--muted);
+  --color-card: var(--card);
+  --color-line: var(--line);
+  --color-accent: var(--accent);
+  --color-accent-ink: var(--accent-ink);
+  --color-chip-on: var(--chip-on);
+  --color-chip-on-ink: var(--chip-on-ink);
+  --color-danger: var(--danger);
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-fraunces), Georgia, serif;
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-}
-
-/*
- * Native sliders, made easier to grab by touch: a tall hit area and the accent color.
- * Full styling comes with the theme.
- */
 @layer base {
+  /* Tailwind's default border color is currentColor, which is too bright here. */
+  *,
+  ::before,
+  ::after {
+    border-color: var(--line);
+  }
+
+  body {
+    background-color: var(--background);
+    /* A faint linen weave. */
+    background-image:
+      repeating-linear-gradient(0deg, var(--thread) 0 1px, transparent 1px 4px),
+      repeating-linear-gradient(90deg, var(--thread) 0 1px, transparent 1px 5px);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    font-weight: 500;
+  }
+
+  button,
+  label,
+  summary,
+  input,
+  select {
+    transition-property: background-color, color, border-color, box-shadow, opacity;
+    transition-timing-function: var(--ease-calm);
+    transition-duration: var(--duration-calm);
+  }
+
+  button:not(:disabled):hover,
+  summary:hover {
+    box-shadow: 0 0 0 4px rgb(157 187 152 / 0.12);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  /* Native sliders: a tall hit area for fingers, in the accent color. */
   input[type="range"] {
     width: 100%;
     height: 2.25rem;
     accent-color: var(--accent);
     cursor: pointer;
+  }
+
+  input[type="checkbox"] {
+    accent-color: var(--accent);
+  }
+}
+
+@layer components {
+  /* A card whose 1px border shades along the ramp (a gradient border keeps the radius). */
+  .card {
+    border: 1px solid transparent;
+    border-radius: 1rem;
+    background:
+      linear-gradient(var(--card), var(--card)) padding-box,
+      linear-gradient(160deg, var(--ramp-start), var(--ramp-mid) 55%, var(--ramp-end)) border-box;
+  }
+}
+
+/* The logo's moon rises a few pixels and settles again, slowly. */
+@keyframes moon-rise {
+  0%,
+  100% {
+    transform: translateY(4px);
+  }
+  50% {
+    transform: translateY(-5px);
+  }
+}
+
+.moon-rise {
+  animation: moon-rise 14s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation: none !important;
+    transition-duration: 0s !important;
   }
 }

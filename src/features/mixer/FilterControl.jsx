@@ -31,7 +31,7 @@ function Segmented({ legend, options, value, onChange, describedBy }) {
         {options.map((option) => (
           <label
             key={option.value}
-            className="flex cursor-pointer items-center px-3 py-1.5 text-sm not-first:border-l has-checked:bg-accent has-checked:text-white has-focus-visible:outline-2"
+            className="flex cursor-pointer items-center px-3 py-1.5 text-sm not-first:border-l has-checked:bg-chip-on has-checked:text-chip-on-ink has-focus-visible:outline-2"
           >
             <input
               type="radio"

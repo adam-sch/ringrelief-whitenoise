@@ -53,7 +53,7 @@ Owner tags: **[You]** = Adam · **[Claude]** = Claude Code · **[Both]** = needs
 
 ## Later
 
-- [ ] **[Both]** Choose a visual theme (Phase 5)
+- [x] **[Both]** Choose a visual theme (Phase 5): Pine night + moonrise logo (decision 27)
 - [x] **[Claude]** Claude's corner: sleep timer with fade-out, saved mixes, notch other sounds at the tone's pitch (PLAN §7, decision 21)
 - [x] **[Claude]** Claude's corner 2: lock-screen previous/next through saved mixes, gentle drift, Space to play/pause (PLAN §7, decision 24)
 - [x] **[Claude]** Share a mix between devices with a link (decision 26)
@@ -63,7 +63,8 @@ Owner tags: **[You]** = Adam · **[Claude]** = Claude Code · **[Both]** = needs
 - [ ] **[Both]** Volume cap (Phase 6)
 - [x] **[Claude]** Always-on hosting on plexbox with HTTPS via Tailscale Serve (PLAN §7, decision 18)
 - [x] **[Claude]** CI: GitHub Actions runs `pnpm check` and `pnpm build` on every PR
-- [ ] **[Claude]** PWA manifest (after the visual theme and icon are chosen), Playwright smoke tests (Phase 7)
+- [x] **[Claude]** PWA manifest and home-screen icons (decision 27)
+- [ ] **[Claude]** Playwright smoke tests (Phase 7)
 - [ ] **[Claude]** Add `.claude/skills/` / `.claude/agents/` / `.mcp.json` once a workflow repeats (e.g. Playwright MCP for UI checks)
 
 ## End — Android testing
