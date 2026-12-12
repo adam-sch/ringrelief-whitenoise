@@ -7,10 +7,11 @@ import { MAX_MIX_NAME_LENGTH, normalizeMixName } from "./saved-mixes";
  * @param {object} props
  * @param {import("./saved-mixes").SavedMix[]} props.mixes
  * @param {(name: string) => void} props.onSave
- * @param {(mix: import("./mixer-state").Mix) => void} props.onLoad
+ * @param {(name: string) => void} props.onLoad
+ * @param {string | null} [props.current] the mix last loaded
  * @param {(name: string) => void} props.onDelete
  */
-export function SavedMixes({ mixes, onSave, onLoad, onDelete }) {
+export function SavedMixes({ mixes, onSave, onLoad, onDelete, current = null }) {
   const inputId = useId();
   const [name, setName] = useState("");
   const willReplace = mixes.some(
@@ -51,17 +52,24 @@ export function SavedMixes({ mixes, onSave, onLoad, onDelete }) {
           {willReplace ? "Replace" : "Save current mix"}
         </button>
       </form>
+      {mixes.length > 1 && (
+        <p className="text-sm opacity-75">
+          The lock screen&apos;s previous / next buttons step through these mixes.
+        </p>
+      )}
       {mixes.length > 0 && (
         <ul className="flex flex-col gap-2">
-          {mixes.map(({ name: mixName, mix }) => (
+          {mixes.map(({ name: mixName }) => (
             <li key={mixName} className="flex items-center gap-2">
               <button
                 type="button"
-                onClick={() => onLoad(mix)}
+                onClick={() => onLoad(mixName)}
                 aria-label={`Load ${mixName}`}
-                className="min-w-0 flex-1 truncate rounded-md border px-3 py-1.5 text-left"
+                aria-current={mixName === current ? "true" : undefined}
+                className="min-w-0 flex-1 truncate rounded-md border px-3 py-1.5 text-left aria-current:border-accent"
               >
                 {mixName}
+                {mixName === current && <span className="text-sm opacity-75"> · loaded</span>}
               </button>
               <button
                 type="button"

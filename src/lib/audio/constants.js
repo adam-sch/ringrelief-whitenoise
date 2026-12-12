@@ -28,6 +28,13 @@ export const MAX_SHIFT_SEMITONES = 12;
 /** Time constant (seconds) for pitch shifts: slow enough to glide rather than jump. */
 export const SHIFT_TIME_CONSTANT = 0.15;
 
+/** Gentle drift: how often each sound picks a new level, and how slowly it moves there. */
+export const DRIFT_STEP_MS = 8000;
+export const DRIFT_TIME_CONSTANT = 4;
+
+/** Gentle drift range, in dB relative to the sound's set volume. */
+export const DRIFT_RANGE_DB = Object.freeze({ min: -4, max: 1 });
+
 /** Time constant (seconds) for parameter changes: fast, but long enough to avoid clicks. */
 export const RAMP_TIME_CONSTANT = 0.02;
 

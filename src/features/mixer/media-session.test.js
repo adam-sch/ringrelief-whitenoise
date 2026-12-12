@@ -27,6 +27,30 @@ describe("syncMediaSession", () => {
     expect(onPause).toHaveBeenCalledTimes(1);
   });
 
+  it("offers next / previous only when given, and names the mix", () => {
+    globalThis.MediaMetadata = class {
+      constructor(data) {
+        Object.assign(this, data);
+      }
+    };
+    try {
+      const session = fakeSession();
+      const onNext = vi.fn();
+      syncMediaSession(
+        { playing: true, labels: [], onPlay() {}, onPause() {}, mixName: "Night", onNext },
+        session,
+      );
+
+      const handlers = Object.fromEntries(session.setActionHandler.mock.calls);
+      handlers.nexttrack();
+      expect(onNext).toHaveBeenCalled();
+      expect(handlers.previoustrack).toBeNull();
+      expect(session.metadata.album).toBe("Night");
+    } finally {
+      delete globalThis.MediaMetadata;
+    }
+  });
+
   it("removes its handlers on cleanup", () => {
     const session = fakeSession();
     const cleanup = syncMediaSession(

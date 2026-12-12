@@ -1,5 +1,12 @@
 import { balanceToGains, createBalance } from "./balance";
-import { FADE_DURATION_MS, FADE_TIME_CONSTANT, NOISE_WORKLET_URL } from "./constants";
+import {
+  DRIFT_RANGE_DB,
+  DRIFT_STEP_MS,
+  DRIFT_TIME_CONSTANT,
+  FADE_DURATION_MS,
+  FADE_TIME_CONSTANT,
+  NOISE_WORKLET_URL,
+} from "./constants";
 import { createMediaOutput } from "./media-output";
 import { rampParam, volumeToGain } from "./params";
 import { createNoiseSource } from "./sources/noise";
@@ -22,6 +29,7 @@ import { createToneSource } from "./sources/tone";
  * @property {GainNode} gain
  * @property {ReturnType<typeof createBalance>} balance
  * @property {ReturnType<typeof createTiltStage> | null} tilt the tone control; null for tone channels
+ * @property {GainNode} drift slow level changes for gentle drift; unity when drift is off
  */
 
 /** `latencyHint: "playback"` favours stable, power-efficient output over low latency. */
@@ -31,7 +39,7 @@ const defaultCreateContext = () => new AudioContext({ latencyHint: "playback" })
  * Creates the audio engine: one AudioContext, a master gain, and any number of
  * independently controlled channels.
  *
- * Graph: channel source → tone (tilt, except pure tones) → channel gain → channel balance → master gain → sleep fade →
+ * Graph: channel source → tone (tilt, except pure tones) → drift → channel gain → channel balance → master gain → sleep fade →
  * master balance → destination.
  *
  * Framework-free on purpose — React reaches it only through the mixer hook.
@@ -48,6 +56,7 @@ const defaultCreateContext = () => new AudioContext({ latencyHint: "playback" })
  * @param {() => AudioContext} [options.createContext] injectable for tests
  * @param {string} [options.workletUrl] injectable for tests
  * @param {(url: string) => Promise<ArrayBuffer>} [options.fetchArrayBuffer] injectable for tests
+ * @param {() => number} [options.random] for gentle drift (injectable for tests)
  */
 export function createAudioEngine({
   onChannelError,
@@ -57,6 +66,7 @@ export function createAudioEngine({
   createContext = defaultCreateContext,
   workletUrl = NOISE_WORKLET_URL,
   fetchArrayBuffer,
+  random = Math.random,
 } = {}) {
   /** @type {AudioContext | null} */
   let context = null;
@@ -80,6 +90,8 @@ export function createAudioEngine({
   let suspendTimer = null;
   /** @type {Map<string, Channel>} */
   const channels = new Map();
+  /** @type {ReturnType<typeof setInterval> | null} */
+  let driftTimer = null;
   /** Pending cleanups for channels that are fading out. */
   const removalTimers = new Set();
 
@@ -228,6 +240,35 @@ export function createAudioEngine({
     rampParam(requireContext(), sleepFade.gain, 0, seconds / 5);
   }
 
+  /**
+   * Gentle drift: every few seconds each sound glides to a slightly different level,
+   * so a long session doesn't sound frozen. Levels only ever move a little, mostly
+   * down, and slowly enough not to draw attention. Off returns every sound to its set
+   * volume.
+   *
+   * @param {boolean} enabled
+   */
+  function setDrift(enabled) {
+    if (enabled === (driftTimer !== null)) {
+      return;
+    }
+    const ctx = requireContext();
+    if (enabled) {
+      driftTimer = setInterval(() => {
+        for (const { drift } of channels.values()) {
+          const db = DRIFT_RANGE_DB.min + random() * (DRIFT_RANGE_DB.max - DRIFT_RANGE_DB.min);
+          rampParam(ctx, drift.gain, 10 ** (db / 20), DRIFT_TIME_CONSTANT);
+        }
+      }, DRIFT_STEP_MS);
+    } else {
+      clearInterval(driftTimer);
+      driftTimer = null;
+      for (const { drift } of channels.values()) {
+        rampParam(ctx, drift.gain, 1, DRIFT_TIME_CONSTANT / 4);
+      }
+    }
+  }
+
   /** Brings the output back to full level after `startSleepFade()`. */
   function cancelSleepFade() {
     rampParam(requireContext(), sleepFade.gain, 1);
@@ -271,17 +312,18 @@ export function createAudioEngine({
     const balance = createBalance(ctx, spec.balance);
     // A pure tone has no spectrum to tilt.
     const tilt = spec.kind === "tone" ? null : createTiltStage(ctx, spec.tone);
+    const drift = ctx.createGain();
     if (tilt) {
       source.output.connect(tilt.input);
-      tilt.output.connect(gain);
+      tilt.output.connect(drift);
     } else {
-      source.output.connect(gain);
+      source.output.connect(drift);
     }
-    gain.connect(balance.input);
+    drift.connect(gain).connect(balance.input);
     balance.output.connect(master);
     rampParam(ctx, gain.gain, volumeToGain(spec.volume), FADE_TIME_CONSTANT);
 
-    channels.set(id, { kind: spec.kind, source, gain, balance, tilt });
+    channels.set(id, { kind: spec.kind, source, gain, balance, tilt, drift });
   }
 
   /**
@@ -312,7 +354,7 @@ export function createAudioEngine({
    * @param {string} id
    */
   function removeChannel(id) {
-    const { source, gain, balance, tilt } = requireChannel(id);
+    const { source, gain, balance, tilt, drift } = requireChannel(id);
     channels.delete(id);
     rampParam(context, gain.gain, 0, FADE_TIME_CONSTANT);
 
@@ -320,6 +362,7 @@ export function createAudioEngine({
       removalTimers.delete(timer);
       source.stop();
       tilt?.disconnect();
+      drift.disconnect();
       gain.disconnect();
       balance.disconnect();
     }, FADE_DURATION_MS);
@@ -394,6 +437,8 @@ export function createAudioEngine({
   /** Stops everything and closes the context. The engine can be initialized again afterwards. */
   async function dispose() {
     cancelPendingSuspend();
+    clearInterval(driftTimer);
+    driftTimer = null;
     removalTimers.forEach(clearTimeout);
     removalTimers.clear();
     channels.forEach(({ source }) => source.stop());
@@ -420,6 +465,7 @@ export function createAudioEngine({
     setMasterBalance,
     startSleepFade,
     cancelSleepFade,
+    setDrift,
     addChannel,
     removeChannel,
     setChannelVolume,
