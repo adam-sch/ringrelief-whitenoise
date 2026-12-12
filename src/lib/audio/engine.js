@@ -1,5 +1,6 @@
 import { balanceToGains, createBalance } from "./balance";
 import { FADE_DURATION_MS, FADE_TIME_CONSTANT, NOISE_WORKLET_URL } from "./constants";
+import { createMediaOutput } from "./media-output";
 import { rampParam, volumeToGain } from "./params";
 import { createNoiseSource } from "./sources/noise";
 import { createBufferLoader, createRecordingSource } from "./sources/recording";
@@ -39,6 +40,9 @@ const defaultCreateContext = () => new AudioContext({ latencyHint: "playback" })
  * @param {() => void} [options.onInterruption] called when the browser stops the audio
  *   while it is playing (a phone call, another app taking audio focus); the engine is
  *   then paused and `play()` resumes it
+ * @param {boolean} [options.useMediaElement] play through an `<audio>` element so the
+ *   OS shows media controls and keeps playing with the screen off (default true)
+ * @param {() => HTMLAudioElement} [options.createMediaElement] injectable for tests
  * @param {() => AudioContext} [options.createContext] injectable for tests
  * @param {string} [options.workletUrl] injectable for tests
  * @param {(url: string) => Promise<ArrayBuffer>} [options.fetchArrayBuffer] injectable for tests
@@ -46,6 +50,8 @@ const defaultCreateContext = () => new AudioContext({ latencyHint: "playback" })
 export function createAudioEngine({
   onChannelError,
   onInterruption,
+  useMediaElement = true,
+  createMediaElement,
   createContext = defaultCreateContext,
   workletUrl = NOISE_WORKLET_URL,
   fetchArrayBuffer,
@@ -58,6 +64,8 @@ export function createAudioEngine({
   let masterBalance = null;
   /** @type {ReturnType<typeof createBufferLoader> | null} */
   let loadBuffer = null;
+  /** @type {ReturnType<typeof createMediaOutput>} */
+  let mediaOutput = null;
   /** @type {Promise<void> | null} */
   let initPromise = null;
   let masterVolume = 1;
@@ -114,18 +122,22 @@ export function createAudioEngine({
         // pause() suspends only after setting playing = false, so a context that stops
         // running while we think we're playing was stopped by the browser.
         if (playing && ctx.state !== "running") {
-          playing = false;
-          cancelPendingSuspend();
-          master.gain.cancelScheduledValues(0);
-          master.gain.value = 0; // not playing, so no click; play() fades in from here
-          onInterruption?.();
+          handleInterruption();
         }
       });
       const gain = ctx.createGain();
       gain.gain.value = 0;
       const balance = createBalance(ctx, masterBalanceValue);
       gain.connect(balance.input);
-      balance.output.connect(ctx.destination);
+      mediaOutput = useMediaElement
+        ? createMediaOutput(ctx, {
+            createElement: createMediaElement,
+            onExternalPause: () => {
+              if (playing) handleInterruption();
+            },
+          })
+        : null;
+      balance.output.connect(mediaOutput?.input ?? ctx.destination);
       context = ctx;
       loadBuffer = createBufferLoader(ctx, fetchArrayBuffer);
       master = gain;
@@ -134,11 +146,44 @@ export function createAudioEngine({
     return initPromise;
   }
 
+  /**
+   * The browser or OS stopped the audio (a phone call, another app): mark the engine
+   * paused so `play()` can start it again, and tell the caller.
+   */
+  function handleInterruption() {
+    playing = false;
+    cancelPendingSuspend();
+    master.gain.cancelScheduledValues(0);
+    master.gain.value = 0; // nothing is audible now, so no click; play() fades in from here
+    onInterruption?.();
+  }
+
+  /**
+   * Stops using the media element and plays straight to the speakers instead.
+   *
+   * @param {AudioContext} ctx
+   */
+  function switchToDirectOutput(ctx) {
+    masterBalance.output.disconnect();
+    masterBalance.output.connect(ctx.destination);
+    mediaOutput.dispose();
+    mediaOutput = null;
+  }
+
   /** Resumes output and fades the master volume in. */
   async function play() {
     const ctx = requireContext();
     cancelPendingSuspend();
     await ctx.resume();
+    if (mediaOutput) {
+      try {
+        await mediaOutput.play();
+      } catch (error) {
+        // Still play, just without OS media controls.
+        console.warn("Media element playback failed; using direct output", error);
+        switchToDirectOutput(ctx);
+      }
+    }
     rampParam(ctx, master.gain, volumeToGain(masterVolume), FADE_TIME_CONSTANT);
     playing = true;
   }
@@ -157,6 +202,8 @@ export function createAudioEngine({
     cancelPendingSuspend();
     suspendTimer = setTimeout(() => {
       suspendTimer = null;
+      // Pausing the element any earlier would cut the fade off.
+      mediaOutput?.pause();
       ctx.suspend();
     }, FADE_DURATION_MS);
   }
@@ -291,6 +338,8 @@ export function createAudioEngine({
     channels.forEach(({ source }) => source.stop());
     channels.clear();
 
+    mediaOutput?.dispose();
+    mediaOutput = null;
     const ctx = context;
     context = null;
     loadBuffer = null;
@@ -321,6 +370,10 @@ export function createAudioEngine({
     },
     get isPlaying() {
       return playing;
+    },
+    /** Whether output goes through a media element, so the OS can show media controls. */
+    get hasMediaOutput() {
+      return mediaOutput !== null;
     },
   };
 }
