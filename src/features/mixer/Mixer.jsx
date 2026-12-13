@@ -1,6 +1,6 @@
 "use client";
 
-import { CATEGORIES, SOUNDS } from "@/data/sounds";
+import { SOUNDS } from "@/data/sounds";
 import { useEffect, useEffectEvent } from "react";
 import { BalanceSlider } from "./BalanceSlider";
 import { toMix } from "./mixer-storage";
@@ -8,12 +8,14 @@ import { SavedMixes } from "./SavedMixes";
 import { encodeMixFragment } from "./share-link";
 import { SleepTimer } from "./SleepTimer";
 import { SoundControl } from "./SoundControl";
+import { SoundsSection } from "./SoundsSection";
 import { useMixer } from "./use-mixer";
 import { VolumeSlider } from "./VolumeSlider";
 
 /**
  * Layout, top to bottom: a pinned bar with Play and the master volume; the controls of
- * the sounds that are on; then every sound as a compact on/off button, by category.
+ * the sounds that are on; saved mixes; then the Sounds section (top picks per category,
+ * and the sound browser with every sound).
  */
 export default function Mixer() {
   const {
@@ -176,36 +178,7 @@ export default function Mixer() {
         shareUrl={shareUrl}
       />
 
-      <section aria-labelledby="sounds-heading" className="flex flex-col gap-4">
-        <h2 id="sounds-heading" className="text-lg font-semibold">
-          Sounds
-        </h2>
-        {CATEGORIES.map((category) => (
-          <div
-            key={category.id}
-            role="group"
-            aria-labelledby={`category-${category.id}`}
-            className="flex flex-col gap-2"
-          >
-            <h3 id={`category-${category.id}`} className="font-medium">
-              {category.label}
-            </h3>
-            <div className="flex flex-wrap gap-2">
-              {SOUNDS.filter((sound) => sound.category === category.id).map((sound) => (
-                <button
-                  key={sound.id}
-                  type="button"
-                  aria-pressed={state.sounds[sound.id].enabled}
-                  onClick={() => toggleSound(sound.id)}
-                  className="min-h-10 rounded-full border px-3.5 py-1.5 text-left text-sm aria-pressed:border-accent aria-pressed:bg-chip-on aria-pressed:text-chip-on-ink"
-                >
-                  {sound.label}
-                </button>
-              ))}
-            </div>
-          </div>
-        ))}
-      </section>
+      <SoundsSection isOn={(id) => state.sounds[id].enabled} onToggle={toggleSound} />
     </div>
   );
 }

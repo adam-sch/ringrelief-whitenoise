@@ -251,12 +251,16 @@ describe("Mixer", () => {
   it("shifts a recording's pitch and tilts its tone", async () => {
     const user = userEvent.setup();
     render(<Mixer />);
-    await user.click(screen.getByRole("button", { name: "Rain on a skylight" }));
-    const rain = within(soundSection("Rain on a skylight"));
+    await user.click(screen.getByRole("button", { name: "Steady spring rain in a city" }));
+    const rain = within(soundSection("Steady spring rain in a city"));
 
     await user.click(rain.getByText("Shape the sound"));
-    await user.click(rain.getByRole("button", { name: "Raise Rain on a skylight by a semitone" }));
-    await user.click(rain.getByRole("button", { name: "Raise Rain on a skylight by a semitone" }));
+    await user.click(
+      rain.getByRole("button", { name: "Raise Steady spring rain in a city by a semitone" }),
+    );
+    await user.click(
+      rain.getByRole("button", { name: "Raise Steady spring rain in a city by a semitone" }),
+    );
     expect(rain.getByRole("slider", { name: "Pitch shift" })).toHaveAttribute(
       "aria-valuetext",
       "+2 semitones",
