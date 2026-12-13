@@ -20,6 +20,8 @@
   --chip-on: #2f4236;
   --chip-on-ink: #eaf0e2;
   --danger: #e9a58f;
+  /* Starred sounds: the moon's amber. */
+  --star: #e0a458;
   /* Card borders shade along this ramp. */
   --ramp-start: #2c3a31;
   --ramp-mid: #46604f;
@@ -28,6 +30,8 @@
   /* Slow, calm transitions for color changes. */
   --ease-calm: cubic-bezier(0.4, 0, 0.2, 1);
   --duration-calm: 900ms;
+  /* The sound browser sheet slides a little quicker than colors fade. */
+  --duration-sheet: 600ms;
 }
 
 @theme inline {
@@ -41,6 +45,8 @@
   --color-chip-on: var(--chip-on);
   --color-chip-on-ink: var(--chip-on-ink);
   --color-danger: var(--danger);
+  --color-star: var(--star);
+  --color-ramp-mid: var(--ramp-mid);
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   --font-display: var(--font-fraunces), Georgia, serif;
 }
@@ -112,6 +118,105 @@
       linear-gradient(var(--card), var(--card)) padding-box,
       linear-gradient(160deg, var(--ramp-start), var(--ramp-mid) 55%, var(--ramp-end)) border-box;
   }
+
+  /*
+   * The sound browser: a modal <dialog> that slides up from the bottom. Opening and
+   * closing both animate: `display` and `overlay` transition discretely so the dialog
+   * stays visible until the slide ends, and @starting-style gives the opening frame.
+   */
+  .sheet {
+    margin: auto auto 0;
+    padding: 0;
+    width: 100%;
+    max-width: 48rem;
+    height: 88dvh;
+    max-height: 88dvh;
+    border-bottom-width: 0;
+    border-radius: 1.25rem 1.25rem 0 0;
+    color: var(--foreground);
+    box-shadow: 0 -12px 40px rgb(0 0 0 / 0.35);
+    translate: 0 100%;
+    transition-property: translate, overlay, display;
+    transition-duration: var(--duration-sheet);
+    transition-timing-function: var(--ease-calm);
+    transition-behavior: allow-discrete;
+  }
+
+  .sheet[open] {
+    translate: 0 0;
+  }
+
+  .sheet::backdrop {
+    background-color: rgb(10 14 12 / 0);
+    transition-property: background-color, overlay, display;
+    transition-duration: var(--duration-sheet);
+    transition-timing-function: var(--ease-calm);
+    transition-behavior: allow-discrete;
+  }
+
+  .sheet[open]::backdrop {
+    background-color: rgb(10 14 12 / 0.6);
+  }
+
+  @starting-style {
+    .sheet[open] {
+      translate: 0 100%;
+    }
+
+    .sheet[open]::backdrop {
+      background-color: rgb(10 14 12 / 0);
+    }
+  }
+
+  /* Keep the page behind still while the sheet is open. */
+  html:has(.sheet[open]) {
+    overflow: hidden;
+  }
+
+  /* An on/off switch: a 44px tap target around a small track and knob. */
+  .switch {
+    position: relative;
+    flex-shrink: 0;
+    width: 3.5rem;
+    height: 2.75rem;
+  }
+
+  .switch::before,
+  .switch::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    border-radius: 9999px;
+    transition-property: background-color, border-color, left;
+    transition-duration: var(--duration-calm);
+    transition-timing-function: var(--ease-calm);
+  }
+
+  .switch::before {
+    left: 0.25rem;
+    width: 3rem;
+    height: 1.75rem;
+    translate: 0 -50%;
+    border: 1px solid var(--line);
+  }
+
+  .switch::after {
+    left: 0.5rem;
+    width: 1.125rem;
+    height: 1.125rem;
+    translate: 0 -50%;
+    background-color: var(--muted);
+  }
+
+  .switch[aria-checked="true"]::before {
+    background-color: var(--accent);
+    border-color: var(--accent);
+  }
+
+  .switch[aria-checked="true"]::after {
+    left: 2.125rem;
+    background-color: var(--accent-ink);
+  }
 }
 
 /* The logo's moon rises a few pixels and settles again, slowly. */
@@ -132,7 +237,8 @@
 @media (prefers-reduced-motion: reduce) {
   *,
   ::before,
-  ::after {
+  ::after,
+  ::backdrop {
     animation: none !important;
     transition-duration: 0s !important;
   }

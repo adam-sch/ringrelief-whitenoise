@@ -1,6 +1,7 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { MAIN_SCREEN_LIMIT } from "@/features/mixer/sound-browser";
 import { CATEGORIES, SOUNDS } from "./sounds";
 
 describe("sound catalog", () => {
@@ -9,13 +10,19 @@ describe("sound catalog", () => {
     expect(new Set(ids).size).toBe(ids.length);
   });
 
-  it("puts every sound in a known category, and every category has sounds", () => {
+  it("puts every sound in a known category", () => {
+    // Categories may be empty: they follow the sound library and fill in as loops land.
     const categoryIds = CATEGORIES.map((category) => category.id);
+    expect(new Set(categoryIds).size).toBe(categoryIds.length);
     for (const sound of SOUNDS) {
       expect(categoryIds).toContain(sound.category);
     }
-    for (const id of categoryIds) {
-      expect(SOUNDS.some((sound) => sound.category === id)).toBe(true);
+  });
+
+  it("marks curated picks only in categories too big to show whole", () => {
+    for (const sound of SOUNDS.filter((s) => s.top)) {
+      const size = SOUNDS.filter((s) => s.category === sound.category).length;
+      expect(size, sound.id).toBeGreaterThan(MAIN_SCREEN_LIMIT);
     }
   });
 

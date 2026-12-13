@@ -53,6 +53,32 @@ test("plays generated noise and a recording", async ({ page }) => {
   await expect.poll(() => playbackState(page)).toBe("paused");
 });
 
+test("browses every sound in the sheet", async ({ page }) => {
+  await page.goto("/");
+  const night = page.getByRole("group", { name: /Crickets and night insects/ });
+  await night.getByRole("button", { name: /more Crickets and night insects sounds/ }).click();
+  const sheet = page.getByRole("dialog", { name: "All sounds" });
+  await expect(sheet).toBeVisible();
+
+  await sheet.getByRole("searchbox", { name: "Search sounds" }).fill("lebanon");
+  await sheet.getByRole("switch", { name: "Night insects (Lebanon)" }).click();
+  await sheet
+    .getByRole("button", { name: "Show Night insects (Lebanon) on the main screen" })
+    .click();
+  await sheet.getByRole("button", { name: "Done" }).click();
+  await expect(sheet).toBeHidden();
+
+  await expect(night.getByRole("button", { name: "Night insects (Lebanon)" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expect(page.getByRole("heading", { name: "On now (1)" })).toBeVisible();
+  // Starred, so it stays on the main screen after a reload even though it's off by then.
+  await page.getByRole("button", { name: "Turn off Night insects (Lebanon)" }).click();
+  await page.reload();
+  await expect(night.getByRole("button", { name: "Night insects (Lebanon)" })).toBeVisible();
+});
+
 test("keeps settings and saved mixes across a reload", async ({ page }) => {
   await page.goto("/");
   await turnOn(page, "Brown noise");

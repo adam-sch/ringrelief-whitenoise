@@ -9,21 +9,46 @@
  *
  * A recording's `credit` names its source and license; the app lists every credit.
  * @typedef {{ title: string, author: string, url: string, license: "CC0-1.0" | "CC-BY-3.0" | "CC-BY-4.0" }} Credit
- * @typedef {{ id: string, label: string, category: SoundCategory, kind: "recording", url: string, credit: Credit }} RecordingSound
+ * @typedef {{ id: string, label: string, category: SoundCategory, kind: "recording", url: string, credit: Credit, top?: boolean }} RecordingSound
+ *
+ * `top` marks the curated picks shown on the main screen in a category with more sounds
+ * than fit there (see `src/features/mixer/sound-browser.js`). Picks are the steadiest
+ * loops by tools/sounds/analyze.py: no sudden events, then the least loudness swing.
  *
  * @typedef {NoiseSound | ToneSound | RecordingSound} Sound
- * @typedef {"noise" | "tone" | "rain" | "crickets" | "water" | "fan" | "claude"} SoundCategory
+ * @typedef {"noise" | "tone" | "rain" | "thunder" | "ocean" | "stream" | "waterfall" | "shower" |
+ *   "underwater" | "wind" | "night" | "forest" | "fire" | "fan" | "appliance" | "vehicle" | "hum" |
+ *   "purr" | "heartbeat" | "claude"} SoundCategory
  */
 
-/** Display order and headings of the categories. */
+/**
+ * Display order and headings of the categories. `short` labels the category's tab in
+ * the sound browser. The recording categories follow the sound library's own
+ * (tools/sounds/grab.py); a category with no sounds yet is not shown.
+ *
+ * @type {readonly { id: SoundCategory, label: string, short: string }[]}
+ */
 export const CATEGORIES = Object.freeze([
-  { id: "noise", label: "Noise" },
-  { id: "tone", label: "Tone" },
-  { id: "rain", label: "Rain" },
-  { id: "crickets", label: "Crickets and night insects" },
-  { id: "water", label: "Water" },
-  { id: "fan", label: "Fans and hum" },
-  { id: "claude", label: "What Claude would listen to" },
+  { id: "noise", label: "Noise", short: "Noise" },
+  { id: "tone", label: "Tone", short: "Tone" },
+  { id: "rain", label: "Rain", short: "Rain" },
+  { id: "thunder", label: "Thunder", short: "Thunder" },
+  { id: "ocean", label: "Ocean", short: "Ocean" },
+  { id: "stream", label: "Streams and rivers", short: "Streams" },
+  { id: "waterfall", label: "Waterfalls", short: "Waterfalls" },
+  { id: "shower", label: "Shower and running water", short: "Shower" },
+  { id: "underwater", label: "Underwater", short: "Underwater" },
+  { id: "wind", label: "Wind", short: "Wind" },
+  { id: "night", label: "Crickets and night insects", short: "Night" },
+  { id: "forest", label: "Forest", short: "Forest" },
+  { id: "fire", label: "Fire", short: "Fire" },
+  { id: "fan", label: "Fans and air conditioning", short: "Fans" },
+  { id: "appliance", label: "Appliances", short: "Appliances" },
+  { id: "vehicle", label: "Vehicles", short: "Vehicles" },
+  { id: "hum", label: "Room tone and hum", short: "Hum" },
+  { id: "purr", label: "Purring", short: "Purring" },
+  { id: "heartbeat", label: "Heartbeat", short: "Heartbeat" },
+  { id: "claude", label: "What Claude would listen to", short: "Claude" },
 ]);
 
 /** @type {readonly Sound[]} */
@@ -38,6 +63,7 @@ export const SOUNDS = Object.freeze([
     label: "Light rain in a forest (Brazil)",
     category: "rain",
     kind: "recording",
+    top: true,
     url: "/sounds/rain-forest-brazil.ogg",
     credit: {
       title: "Light rain in the forest (Brazil)",
@@ -51,6 +77,7 @@ export const SOUNDS = Object.freeze([
     label: "Light rain on banana trees",
     category: "rain",
     kind: "recording",
+    top: true,
     url: "/sounds/rain-banana-trees.ogg",
     credit: {
       title: "Light rain in a field of bananas trees",
@@ -64,6 +91,7 @@ export const SOUNDS = Object.freeze([
     label: "Rain drops in a forest at night",
     category: "rain",
     kind: "recording",
+    top: true,
     url: "/sounds/rain-forest-drops.ogg",
     credit: {
       title: "forest drop rain",
@@ -103,6 +131,7 @@ export const SOUNDS = Object.freeze([
     label: "Steady spring rain in a city",
     category: "rain",
     kind: "recording",
+    top: true,
     url: "/sounds/rain-spring-city.ogg",
     credit: {
       title: "gentle steady spring rain city",
@@ -114,8 +143,9 @@ export const SOUNDS = Object.freeze([
   {
     id: "crickets-night-woods",
     label: "Crickets and katydids in night woods",
-    category: "crickets",
+    category: "night",
     kind: "recording",
+    top: true,
     url: "/sounds/crickets-night-woods.ogg",
     credit: {
       title: "Night Woods",
@@ -127,7 +157,7 @@ export const SOUNDS = Object.freeze([
   {
     id: "crickets-night-forest",
     label: "Night forest from a back yard",
-    category: "crickets",
+    category: "night",
     kind: "recording",
     url: "/sounds/crickets-night-forest.ogg",
     credit: {
@@ -140,7 +170,7 @@ export const SOUNDS = Object.freeze([
   {
     id: "crickets-cuetzalan",
     label: "Night in nature (Cuetzalan, Mexico)",
-    category: "crickets",
+    category: "night",
     kind: "recording",
     url: "/sounds/crickets-cuetzalan.ogg",
     credit: {
@@ -153,8 +183,9 @@ export const SOUNDS = Object.freeze([
   {
     id: "crickets-georgia",
     label: "Summer night in Georgia",
-    category: "crickets",
+    category: "night",
     kind: "recording",
+    top: true,
     url: "/sounds/crickets-georgia.ogg",
     credit: {
       title: "Summer night in Georgia",
@@ -166,7 +197,7 @@ export const SOUNDS = Object.freeze([
   {
     id: "crickets-thailand",
     label: "Heavy crickets, jungle night (Thailand)",
-    category: "crickets",
+    category: "night",
     kind: "recording",
     url: "/sounds/crickets-thailand.ogg",
     credit: {
@@ -179,8 +210,9 @@ export const SOUNDS = Object.freeze([
   {
     id: "crickets-rural-summer",
     label: "Rural summer night",
-    category: "crickets",
+    category: "night",
     kind: "recording",
+    top: true,
     url: "/sounds/crickets-rural-summer.ogg",
     credit: {
       title: "AMB_Rural_Summer_Night",
@@ -192,7 +224,7 @@ export const SOUNDS = Object.freeze([
   {
     id: "crickets-salem-oregon",
     label: "Crickets at night near Salem, Oregon",
-    category: "crickets",
+    category: "night",
     kind: "recording",
     url: "/sounds/crickets-salem-oregon.ogg",
     credit: {
@@ -205,8 +237,9 @@ export const SOUNDS = Object.freeze([
   {
     id: "crickets-backyard-evening",
     label: "Summer evening crickets and cicadas, back yard",
-    category: "crickets",
+    category: "night",
     kind: "recording",
+    top: true,
     url: "/sounds/crickets-backyard-evening.ogg",
     credit: {
       title: "Night Ambience 01 - Aug 2 2013 - Back Yard",
@@ -218,7 +251,7 @@ export const SOUNDS = Object.freeze([
   {
     id: "crickets-france-garden",
     label: "Crickets in a country garden at night (France)",
-    category: "crickets",
+    category: "night",
     kind: "recording",
     url: "/sounds/crickets-france-garden.ogg",
     credit: {
@@ -231,7 +264,7 @@ export const SOUNDS = Object.freeze([
   {
     id: "crickets-michigan-forest",
     label: "Crickets in a Michigan forest at night",
-    category: "crickets",
+    category: "night",
     kind: "recording",
     url: "/sounds/crickets-michigan-forest.ogg",
     credit: {
@@ -244,7 +277,7 @@ export const SOUNDS = Object.freeze([
   {
     id: "crickets-korea-chorus",
     label: "Summer night insect chorus (Korea)",
-    category: "crickets",
+    category: "night",
     kind: "recording",
     url: "/sounds/crickets-korea-chorus.ogg",
     credit: {
@@ -257,7 +290,7 @@ export const SOUNDS = Object.freeze([
   {
     id: "crickets-calm-evening",
     label: "Crickets on a calm evening",
-    category: "crickets",
+    category: "night",
     kind: "recording",
     url: "/sounds/crickets-calm-evening.ogg",
     credit: {
@@ -270,7 +303,7 @@ export const SOUNDS = Object.freeze([
   {
     id: "crickets-cicadas-afternoon",
     label: "Cicadas on a summer afternoon",
-    category: "crickets",
+    category: "night",
     kind: "recording",
     url: "/sounds/crickets-cicadas-afternoon.ogg",
     credit: {
@@ -283,7 +316,7 @@ export const SOUNDS = Object.freeze([
   {
     id: "crickets-amazon-night",
     label: "Amazon rainforest at night (Peru)",
-    category: "crickets",
+    category: "night",
     kind: "recording",
     url: "/sounds/crickets-amazon-night.ogg",
     credit: {
@@ -296,7 +329,7 @@ export const SOUNDS = Object.freeze([
   {
     id: "crickets-forest-night",
     label: "Crickets in a forest at night",
-    category: "crickets",
+    category: "night",
     kind: "recording",
     url: "/sounds/crickets-forest-night.ogg",
     credit: {
@@ -309,7 +342,7 @@ export const SOUNDS = Object.freeze([
   {
     id: "crickets-night-field",
     label: "Night in a field",
-    category: "crickets",
+    category: "night",
     kind: "recording",
     url: "/sounds/crickets-night-field.ogg",
     credit: {
@@ -322,7 +355,7 @@ export const SOUNDS = Object.freeze([
   {
     id: "crickets-lebanon-night",
     label: "Night insects (Lebanon)",
-    category: "crickets",
+    category: "night",
     kind: "recording",
     url: "/sounds/crickets-lebanon-night.ogg",
     credit: {
@@ -335,7 +368,7 @@ export const SOUNDS = Object.freeze([
   {
     id: "crickets-summer-morning",
     label: "Cicadas on a hot summer morning",
-    category: "crickets",
+    category: "night",
     kind: "recording",
     url: "/sounds/crickets-summer-morning.ogg",
     credit: {
@@ -348,7 +381,7 @@ export const SOUNDS = Object.freeze([
   {
     id: "crickets-montenegro-beach",
     label: "Night cicadas above a small beach (Montenegro)",
-    category: "crickets",
+    category: "night",
     kind: "recording",
     url: "/sounds/crickets-montenegro-beach.ogg",
     credit: {
@@ -361,7 +394,7 @@ export const SOUNDS = Object.freeze([
   {
     id: "water-waterfall-river",
     label: "Small waterfall river (Brazil)",
-    category: "water",
+    category: "waterfall",
     kind: "recording",
     url: "/sounds/water-waterfall-river.ogg",
     credit: {
@@ -374,7 +407,7 @@ export const SOUNDS = Object.freeze([
   {
     id: "water-winter-river",
     label: "River on a winter night",
-    category: "water",
+    category: "stream",
     kind: "recording",
     url: "/sounds/water-winter-river.ogg",
     credit: {
@@ -387,7 +420,7 @@ export const SOUNDS = Object.freeze([
   {
     id: "water-small-river",
     label: "Small river in summer",
-    category: "water",
+    category: "stream",
     kind: "recording",
     url: "/sounds/water-small-river.ogg",
     credit: {
@@ -400,7 +433,7 @@ export const SOUNDS = Object.freeze([
   {
     id: "water-praia-grande",
     label: "Beach waves, Praia Grande",
-    category: "water",
+    category: "ocean",
     kind: "recording",
     url: "/sounds/water-praia-grande.ogg",
     credit: {
@@ -413,7 +446,7 @@ export const SOUNDS = Object.freeze([
   {
     id: "water-big-waves",
     label: "Big waves hitting land",
-    category: "water",
+    category: "ocean",
     kind: "recording",
     url: "/sounds/water-big-waves.ogg",
     credit: {
@@ -426,7 +459,7 @@ export const SOUNDS = Object.freeze([
   {
     id: "water-calm-seawash",
     label: "Calm seawash",
-    category: "water",
+    category: "ocean",
     kind: "recording",
     url: "/sounds/water-calm-seawash.ogg",
     credit: {
@@ -452,7 +485,7 @@ export const SOUNDS = Object.freeze([
   {
     id: "fan-airplane-beijing-moscow",
     label: "Airplane cabin, Beijing to Moscow",
-    category: "fan",
+    category: "vehicle",
     kind: "recording",
     url: "/sounds/fan-airplane-beijing-moscow.ogg",
     credit: {
@@ -465,7 +498,7 @@ export const SOUNDS = Object.freeze([
   {
     id: "fan-airplane-a330",
     label: "Airplane cabin, Airbus A330-300",
-    category: "fan",
+    category: "vehicle",
     kind: "recording",
     url: "/sounds/fan-airplane-a330.ogg",
     credit: {
@@ -519,6 +552,7 @@ export const SOUNDS = Object.freeze([
     label: "Mountain stream",
     category: "claude",
     kind: "recording",
+    top: true,
     url: "/sounds/claude-mountain-stream.ogg",
     credit: {
       title: "small-forest-stream-in-mountains-surround-sound-front",
@@ -532,6 +566,7 @@ export const SOUNDS = Object.freeze([
     label: "Ocean waves",
     category: "claude",
     kind: "recording",
+    top: true,
     url: "/sounds/claude-waves.ogg",
     credit: {
       title: "Ambience, Seaside Waves, Close, A.wav",
@@ -545,6 +580,7 @@ export const SOUNDS = Object.freeze([
     label: "Fireplace",
     category: "claude",
     kind: "recording",
+    top: true,
     url: "/sounds/claude-fireplace.ogg",
     credit: {
       title: "Fireplace crackling wood little flame.wav",
@@ -558,6 +594,7 @@ export const SOUNDS = Object.freeze([
     label: "Old steam train carriage",
     category: "claude",
     kind: "recording",
+    top: true,
     url: "/sounds/claude-steam-train.ogg",
     credit: {
       title: "Interior Carriage Slow Moving Steam Train",
@@ -571,6 +608,7 @@ export const SOUNDS = Object.freeze([
     label: "Underwater in a lake",
     category: "claude",
     kind: "recording",
+    top: true,
     url: "/sounds/claude-underwater-lake.ogg",
     credit: {
       title: "underwater_ambience_lake_lbj_08232013_1.flac",
@@ -584,6 +622,7 @@ export const SOUNDS = Object.freeze([
     label: "A cat purring",
     category: "claude",
     kind: "recording",
+    top: true,
     url: "/sounds/claude-purr.ogg",
     credit: {
       title: "Misha purrs",
