@@ -20,6 +20,9 @@ Plan and decisions: `docs/PLAN.md`. Task list: `TODO.md` — keep it updated as 
 
 - `pnpm dev` — dev server
 - `pnpm check` — lint + format check + tests; run before calling work done
+- `pnpm e2e` — production build + Playwright smoke tests in `e2e/` (Pixel 7 emulation).
+  First time: `pnpm exec playwright install --only-shell chromium`. `E2E_SKIP_BUILD=1`
+  reuses the last build; add `--trace on` to debug a failure
 - `pnpm build` — production build
 - `pnpm format` — apply Prettier
 
