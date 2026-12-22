@@ -40,7 +40,7 @@ test("plays generated noise and a recording", async ({ page }) => {
   await page.goto("/");
   const loop = page.waitForResponse((response) => response.url().includes("/sounds/"));
   await turnOn(page, "Pink noise");
-  await turnOn(page, "Light rain in a forest (Brazil)");
+  await turnOn(page, "Steady spring rain in a city");
   await expect(page.getByRole("heading", { name: "On now (2)" })).toBeVisible();
 
   await page.getByRole("button", { name: "Play" }).click();

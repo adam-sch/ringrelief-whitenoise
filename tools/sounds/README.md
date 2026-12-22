@@ -18,6 +18,7 @@ Python 3 with `numpy` and `scipy`, plus an `ffmpeg` build with `libopus`. Run Py
 3. **Prepare**: download the original (Freesound OAuth2 with PKCE; the token endpoint
    needs the client id, the API key as client secret, the code, and the PKCE verifier),
    then `python3 -I prepare_loop.py ffmpeg <original> <best_start> 60 public/sounds/<slug>.ogg`.
+   Add `--align` for rhythmic sounds (heartbeats, purring).
 4. Add the sound to `src/data/sounds.js` with its credit, and a row to `docs/sounds.md`.
 
 **Library**: `python3 -I grab.py <library-dir> --per-category 9 --tranches 3` searches

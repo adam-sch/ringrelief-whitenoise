@@ -30,7 +30,8 @@ network is unavailable. The sounds are 43 loops, about 39 MB in all.
 ## Consequences
 
 - After one visit online, the app opens and plays every sound with no connection.
-- The first visit downloads all 39 MB, which matters on a metered connection.
+- The first visit downloads every loop (39 MB when this was written, about 80 MB with the
+  93 loops of decision 30), which matters on a metered connection.
 - A sound replaced under the same file name stays stale on devices that saved it. Give
   the new file a new name, or bump `CACHE_NAME` in `sw.js` to drop every saved file.
 - Build output from earlier deploys stays in the cache. It is small, and bumping

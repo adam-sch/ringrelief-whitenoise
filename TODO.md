@@ -66,7 +66,7 @@ Owner tags: **[You]** = Adam · **[Claude]** = Claude Code · **[Both]** = needs
 - [x] **[Claude]** PWA manifest and home-screen icons (decision 27)
 - [x] **[Claude]** Offline: service worker saves the app and every sound (decision 28, ADR 0006)
 - [x] **[Claude]** Browse sounds: top picks per category on the main screen, "All sounds" sheet with search, stars (decision 29)
-- [ ] **[Claude]** Turn the downloaded library (112 originals) into loops: screen with `analyze.py`, prepare with `prepare_loop.py`, add to the catalog by category
+- [x] **[Claude]** Turn the downloaded library (112 originals) into loops: 50 added, 93 in total (decision 30)
 - [ ] **[You]** Listen to the new loops and prune; adjust curated picks with stars
 - [ ] **[You]** On the phone: open the app once online, wait for "Works offline", then try it with Tailscale off
 - [x] **[Claude]** Playwright smoke tests (Phase 7): load, play noise + a loop, reload keeps settings, share link, offline; run in CI
