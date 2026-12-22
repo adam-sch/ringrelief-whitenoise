@@ -10,6 +10,9 @@ crossfade of the following audio over its start, 25 Hz high-pass, scaled toward
 limiting), Ogg Opus 128 kb/s, 48 kHz stereo. The offset is the calmest 90 s window of the
 file's first ~2.5 minutes, measured by sudden loudness events and loudness spread.
 
+Heartbeats and purring were made with `--align`: the loop's length moves by up to 1.5 s so
+the rhythm lines up across the seam (heartbeats with a 2 s crossfade).
+
 | File                              | Freesound                                 | Original | Offset (s) |
 | --------------------------------- | ----------------------------------------- | -------- | ---------- |
 | `rain-forest-brazil.ogg`          | [585845](https://freesound.org/s/585845/) | wav      | 10         |
@@ -55,3 +58,53 @@ file's first ~2.5 minutes, measured by sudden loudness events and loudness sprea
 | `claude-steam-train.ogg`          | [442209](https://freesound.org/s/442209/) | wav      | 15         |
 | `claude-underwater-lake.ogg`      | [197751](https://freesound.org/s/197751/) | flac     | 10         |
 | `claude-purr.ogg`                 | [376378](https://freesound.org/s/376378/) | wav      | 70         |
+| `appliance-washing-machine.ogg`   | [151269](https://freesound.org/s/151269/) | aiff     | 45         |
+| `appliance-dryer.ogg`             | [169625](https://freesound.org/s/169625/) | wav      | 90         |
+| `appliance-film-projector.ogg`    | [613836](https://freesound.org/s/613836/) | wav      | 0          |
+| `fan-desktop-computer.ogg`        | [160465](https://freesound.org/s/160465/) | wav      | 30         |
+| `fan-service-room.ogg`            | [187277](https://freesound.org/s/187277/) | wav      | 30         |
+| `fire-forest-campfire.ogg`        | [248303](https://freesound.org/s/248303/) | wav      | 10         |
+| `forest-she-oaks.ogg`             | [266656](https://freesound.org/s/266656/) | wav      | 85         |
+| `forest-borneo-day.ogg`           | [253291](https://freesound.org/s/253291/) | wav      | 120        |
+| `heartbeat-61.ogg`                | [369017](https://freesound.org/s/369017/) | wav      | 5          |
+| `heartbeat-stethoscope.ogg`       | [632092](https://freesound.org/s/632092/) | wav      | 0          |
+| `heartbeat-steady.ogg`            | [185067](https://freesound.org/s/185067/) | wav      | 0          |
+| `hum-deep-ventilation.ogg`        | [503255](https://freesound.org/s/503255/) | wav      | 5          |
+| `crickets-back-porch.ogg`         | [333221](https://freesound.org/s/333221/) | aiff     | 110        |
+| `night-river-frogs.ogg`           | [466955](https://freesound.org/s/466955/) | wav      | 10         |
+| `night-forest-ambience.ogg`       | [587907](https://freesound.org/s/587907/) | wav      | 0          |
+| `crickets-night-call.ogg`         | [523439](https://freesound.org/s/523439/) | wav      | 0          |
+| `night-spring-frogs.ogg`          | [95490](https://freesound.org/s/95490/)   | aiff     | 25         |
+| `ocean-pacific.ogg`               | [174763](https://freesound.org/s/174763/) | flac     | 265        |
+| `ocean-almeria.ogg`               | [253287](https://freesound.org/s/253287/) | wav      | 80         |
+| `ocean-greece-rocks.ogg`          | [550915](https://freesound.org/s/550915/) | wav      | 5          |
+| `purr-loud.ogg`                   | [106806](https://freesound.org/s/106806/) | wav      | 30         |
+| `rain-light-street.ogg`           | [380651](https://freesound.org/s/380651/) | wav      | 0          |
+| `rain-half-open-window.ogg`       | [158690](https://freesound.org/s/158690/) | aiff     | 110        |
+| `rain-jungle.ogg`                 | [422052](https://freesound.org/s/422052/) | wav      | 50         |
+| `rain-heavy.ogg`                  | [243629](https://freesound.org/s/243629/) | wav      | 5          |
+| `rain-rooflight.ogg`              | [242724](https://freesound.org/s/242724/) | wav      | 25         |
+| `shower.ogg`                      | [235574](https://freesound.org/s/235574/) | wav      | 0          |
+| `stream-creek-rocks.ogg`          | [191360](https://freesound.org/s/191360/) | flac     | 5          |
+| `stream-murmuring.ogg`            | [337614](https://freesound.org/s/337614/) | wav      | 0          |
+| `stream-iceland-slow.ogg`         | [410605](https://freesound.org/s/410605/) | wav      | 0          |
+| `stream-iceland-nature.ogg`       | [376202](https://freesound.org/s/376202/) | wav      | 20         |
+| `thunder-rain-distant.ogg`        | [577846](https://freesound.org/s/577846/) | wav      | 65         |
+| `thunder-rolling.ogg`             | [121148](https://freesound.org/s/121148/) | wav      | 115        |
+| `thunder-distant-storm.ogg`       | [319566](https://freesound.org/s/319566/) | wav      | 85         |
+| `thunder-storm.ogg`               | [278865](https://freesound.org/s/278865/) | wav      | 180        |
+| `thunder-rainy-night.ogg`         | [614129](https://freesound.org/s/614129/) | wav      | 390        |
+| `thunder-country.ogg`             | [107518](https://freesound.org/s/107518/) | wav      | 25         |
+| `underwater-deep-sea.ogg`         | [193822](https://freesound.org/s/193822/) | aiff     | 15         |
+| `underwater-ambience.ogg`         | [482167](https://freesound.org/s/482167/) | wav      | 20         |
+| `vehicle-highway.ogg`             | [94305](https://freesound.org/s/94305/)   | wav      | 0          |
+| `vehicle-highway-rain.ogg`        | [251646](https://freesound.org/s/251646/) | wav      | 0          |
+| `vehicle-distant-traffic.ogg`     | [330427](https://freesound.org/s/330427/) | wav      | 50         |
+| `vehicle-underground.ogg`         | [213891](https://freesound.org/s/213891/) | wav      | 25         |
+| `waterfall-hidden.ogg`            | [632107](https://freesound.org/s/632107/) | wav      | 10         |
+| `waterfall-thingvellir.ogg`       | [130232](https://freesound.org/s/130232/) | wav      | 0          |
+| `waterfall-merano.ogg`            | [650699](https://freesound.org/s/650699/) | wav      | 25         |
+| `waterfall-heather-river.ogg`     | [139264](https://freesound.org/s/139264/) | flac     | 30         |
+| `wind-door.ogg`                   | [217186](https://freesound.org/s/217186/) | wav      | 10         |
+| `wind-cactus.ogg`                 | [156414](https://freesound.org/s/156414/) | wav      | 20         |
+| `wind-basement.ogg`               | [330406](https://freesound.org/s/330406/) | flac     | 105        |
