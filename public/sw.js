@@ -3,167 +3,226 @@
  * opens and plays with no connection to the server. See
  * docs/decisions/0006-offline-service-worker.md.
  *
- * Self-contained like the noise worklet: it can't import from src/.
+ * Self-contained like the noise worklet: it can't import from src/. The page
+ * (src/features/offline/offline.js) decides what to save and asks for it in small steps,
+ * each answered on the message's own port:
  *
- * - Page loads and other small files: network first, so a new deploy shows up as soon
- *   as the server is reachable; the saved copy answers when it isn't.
- * - Build output under /_next/static/ (names carry a content hash) and sounds under
- *   /sounds/: saved copy first, network only on a miss.
- * - The page posts the list of files to keep ({ type: "cache", group, urls }); missing
- *   ones are downloaded and progress is posted back ({ type: "cache-progress", ... }).
+ * - { type: "missing", urls } → { missing }: which of them aren't saved yet
+ * - { type: "save", urls } → { failed }: downloads the ones that aren't saved
+ * - { type: "adopt", scripts, app, sounds } → { current }: makes the newest page the one
+ *   that opens offline, if it is the build this page runs, and drops files no longer used
  *
- * Bump CACHE_NAME to drop every saved file, e.g. after replacing a sound file in place.
+ * How requests are answered:
+ *
+ * - The page: network first, so a deploy shows up as soon as the server is reachable. The
+ *   saved page answers when the server is down, slow or returns an error.
+ * - Build output, sounds and the worklet: saved copy first. Their addresses change with
+ *   their content (a hash in the name, or ?v=), so a saved copy is never out of date.
+ * - Icons and the manifest: network first, saved copy as the fallback.
  */
 
 const CACHE_NAME = "ringrelief-v1";
-const NETWORK_TIMEOUT_MS = 4000;
+/** The page that opens offline. Only replaced once everything it needs is saved. */
+const PAGE = "/";
+/** The newest page from the server, waiting to be adopted. Not a real address. */
+const NEXT_PAGE = "/__next-page";
+const PAGE_TIMEOUT_MS = 4000;
+const DOWNLOAD_TIMEOUT_MS = 120_000;
 // Next.js sends Vary on router headers; a saved copy should answer regardless.
 const MATCH = { ignoreVary: true };
+const VERSIONED = ["/_next/static/", "/sounds/", "/worklets/"];
 
 self.addEventListener("install", (event) => {
   self.skipWaiting();
-  // The page itself; everything else arrives through the page's "cache" message.
   event.waitUntil(
-    caches
-      .open(CACHE_NAME)
-      .then((cache) => cache.add("/"))
-      .catch(() => {}),
+    (async () => {
+      const response = await fetch(PAGE, { cache: "no-cache" });
+      if (response.status === 200) {
+        await (await caches.open(CACHE_NAME)).put(NEXT_PAGE, response);
+      }
+    })().catch(() => {}),
   );
 });
 
 self.addEventListener("activate", (event) => {
-  event.waitUntil(
-    (async () => {
-      const names = await caches.keys();
-      await Promise.all(names.filter((n) => n !== CACHE_NAME).map((n) => caches.delete(n)));
-      await self.clients.claim();
-    })(),
-  );
+  event.waitUntil(self.clients.claim());
 });
 
 self.addEventListener("fetch", (event) => {
-  const request = event.request;
+  const { request } = event;
   const url = new URL(request.url);
-  if (request.method !== "GET" || url.origin !== self.location.origin) {
+  if (
+    request.method !== "GET" ||
+    url.origin !== self.location.origin ||
+    request.headers.has("range") // partial responses can't be saved; nothing asks for them
+  ) {
     return;
   }
-  if (request.headers.has("range")) {
-    return; // partial responses can't be cached; nothing in the app asks for them
-  }
-  if (url.pathname.startsWith("/_next/static/") || url.pathname.startsWith("/sounds/")) {
-    event.respondWith(cacheFirst(request));
-  } else if (request.mode === "navigate") {
-    event.respondWith(networkFirst(request, "/"));
-  } else {
-    event.respondWith(networkFirst(request));
+  if (VERSIONED.some((prefix) => url.pathname.startsWith(prefix))) {
+    event.respondWith(savedFirst(event));
+  } else if (request.mode !== "navigate") {
+    event.respondWith(networkFirst(event));
+  } else if (url.pathname === PAGE) {
+    event.respondWith(openPage(event));
   }
 });
 
 self.addEventListener("message", (event) => {
-  const data = event.data;
-  if (data && data.type === "cache" && Array.isArray(data.urls)) {
-    event.waitUntil(saveAll(data.urls, data.group, event.source));
+  const port = event.ports[0];
+  const answer = { missing, save, adopt }[event.data?.type];
+  if (port && answer) {
+    event.waitUntil(
+      answer(event.data).then(
+        (result) => port.postMessage(result),
+        (error) => port.postMessage({ error: String(error) }),
+      ),
+    );
   }
 });
 
-/** @param {Request} request */
-async function cacheFirst(request) {
+/**
+ * Saves a copy without holding up the response. Failing to save (a full disk) must never
+ * break a page or a sound that did arrive.
+ */
+function keep(event, cache, key, response) {
+  if (response.status === 200) {
+    event.waitUntil(cache.put(key, response.clone()).catch(() => {}));
+  }
+}
+
+async function savedFirst(event) {
+  const { request } = event;
   const cache = await caches.open(CACHE_NAME);
   const saved = await cache.match(request, MATCH);
   if (saved) {
     return saved;
   }
-  const response = await fetch(request);
-  if (response.status === 200) {
-    await cache.put(request, response.clone());
+  try {
+    const response = await fetch(request);
+    keep(event, cache, request, response);
+    return response;
+  } catch (error) {
+    // Offline with only another version of the file: better than nothing.
+    const other = await cache.match(request, { ...MATCH, ignoreSearch: true });
+    if (other) {
+      return other;
+    }
+    throw error;
   }
-  return response;
 }
 
-/**
- * Asks the network, but answers from the saved copy if the network fails or takes
- * longer than NETWORK_TIMEOUT_MS. A late network answer still refreshes the copy.
- *
- * @param {Request} request
- * @param {string} [cacheKey] where to save it; navigations all share "/"
- */
-async function networkFirst(request, cacheKey) {
+async function networkFirst(event) {
+  const { request } = event;
   const cache = await caches.open(CACHE_NAME);
-  const key = cacheKey ?? request;
-  const fromNetwork = fetch(request).then(async (response) => {
-    if (response.status === 200) {
-      await cache.put(key, response.clone());
+  // Icons are linked with a ?hash query, so match the path alone.
+  const fallback = () => cache.match(request, { ...MATCH, ignoreSearch: true });
+  try {
+    const response = await fetch(request);
+    keep(event, cache, request, response);
+    return response.status >= 500 ? ((await fallback()) ?? response) : response;
+  } catch (error) {
+    const saved = await fallback();
+    if (saved) {
+      return saved;
     }
+    throw error;
+  }
+}
+
+/** The page from the server, or the saved one if the server is down, failing or slow. */
+async function openPage(event) {
+  const cache = await caches.open(CACHE_NAME);
+  const fromServer = fetch(event.request).then((response) => {
+    // Not saved as PAGE yet: until its scripts are saved too, it couldn't open offline.
+    keep(event, cache, NEXT_PAGE, response);
     return response;
   });
-  const timeout = new Promise((resolve) => setTimeout(resolve, NETWORK_TIMEOUT_MS));
-  const first = await Promise.race([fromNetwork.catch(() => null), timeout]);
-  if (first) {
-    return first;
+  event.waitUntil(fromServer.catch(() => {})); // a late answer still counts as the next page
+  const timeout = new Promise((resolve) => setTimeout(resolve, PAGE_TIMEOUT_MS));
+  const response = await Promise.race([fromServer.catch(() => null), timeout]);
+  if (response?.status === 200) {
+    return response;
   }
-  // Icons are linked with a ?hash query, so match the path alone as a fallback.
-  const saved =
-    (await cache.match(key, MATCH)) ?? (await cache.match(key, { ...MATCH, ignoreSearch: true }));
-  return saved ?? fromNetwork;
+  return (await cache.match(PAGE, MATCH)) ?? response ?? fromServer;
 }
 
-/** URLs being downloaded right now, so two page loads don't fetch the same file twice. */
+/** @param {{ urls: string[] }} message */
+async function missing({ urls }) {
+  const cache = await caches.open(CACHE_NAME);
+  const saved = await Promise.all(urls.map((url) => cache.match(url, MATCH)));
+  return { missing: urls.filter((_, index) => !saved[index]) };
+}
+
+/** @param {{ urls: string[] }} message */
+async function save({ urls }) {
+  const cache = await caches.open(CACHE_NAME);
+  const saved = await Promise.all(urls.map((url) => saveOne(cache, url)));
+  return { failed: urls.filter((_, index) => !saved[index]) };
+}
+
+/** URLs being downloaded right now, so two tabs don't fetch the same file twice. */
 const inFlight = new Map();
 
-/**
- * Downloads every URL that isn't saved yet, reporting progress to the page.
- *
- * @param {string[]} urls
- * @param {string} group echoed back so the page can tell its lists apart
- * @param {Client | null} client
- */
-async function saveAll(urls, group, client) {
-  const cache = await caches.open(CACHE_NAME);
-  const total = urls.length;
-  let saved = 0;
-  let failed = 0;
-  const report = () => client?.postMessage({ type: "cache-progress", group, saved, failed, total });
-  report();
-
-  const queue = [...urls];
-  const worker = async () => {
-    for (let url = queue.shift(); url !== undefined; url = queue.shift()) {
-      const ok = await saveOne(cache, url);
-      if (ok) {
-        saved++;
-      } else {
-        failed++;
-      }
-      report();
-    }
-  };
-  // A few at a time: fast enough, and leaves room for whatever the page is loading.
-  await Promise.all([worker(), worker(), worker()]);
-}
-
-/**
- * @param {Cache} cache
- * @param {string} url
- * @returns {Promise<boolean>} whether the file is saved
- */
+/** @returns {Promise<boolean>} whether the file is saved */
 async function saveOne(cache, url) {
   if (await cache.match(url, MATCH)) {
     return true;
   }
   if (!inFlight.has(url)) {
-    const pending = (async () => {
-      try {
-        const response = await fetch(url, { cache: "no-cache" });
+    const download = fetch(url, {
+      cache: "no-cache",
+      signal: AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS),
+    })
+      .then(async (response) => {
         if (response.status !== 200) {
           return false;
         }
         await cache.put(url, response);
         return true;
-      } catch {
-        return false;
-      }
-    })().finally(() => inFlight.delete(url));
-    inFlight.set(url, pending);
+      })
+      .catch(() => false)
+      .finally(() => inFlight.delete(url));
+    inFlight.set(url, download);
   }
   return inFlight.get(url);
+}
+
+/**
+ * The page calls this when every file it runs on is saved. `scripts` identifies its build:
+ * script names carry a content hash, so a page whose scripts are all among them is the
+ * same build. An older tab therefore can't adopt a newer page, or drop its files.
+ *
+ * @param {{ scripts: string[], app: string[], sounds: string[] }} message
+ */
+async function adopt({ scripts, app, sounds }) {
+  const cache = await caches.open(CACHE_NAME);
+  const next = await cache.match(NEXT_PAGE, MATCH);
+  if (next && (await isBuild(next.clone(), scripts))) {
+    await cache.put(PAGE, next);
+    await cache.delete(NEXT_PAGE);
+  }
+  const page = await cache.match(PAGE, MATCH);
+  const waiting = await cache.match(NEXT_PAGE, MATCH);
+  if (!page || !(await isBuild(page, scripts))) {
+    return { current: false };
+  }
+  if (!waiting) {
+    // Nothing newer around: whatever this build doesn't use belongs to an older one.
+    const used = new Set([...scripts, ...app, ...sounds]);
+    for (const request of await cache.keys()) {
+      const { pathname, search } = new URL(request.url);
+      const versioned = VERSIONED.some((prefix) => pathname.startsWith(prefix));
+      if (versioned && !used.has(pathname + search)) {
+        await cache.delete(request, MATCH);
+      }
+    }
+  }
+  return { current: true };
+}
+
+/** Whether every script the page asks for is one of `scripts`. */
+async function isBuild(page, scripts) {
+  const html = await page.text();
+  const wanted = [...html.matchAll(/<script[^>]*\ssrc="([^"]+)"/g)].map((match) => match[1]);
+  return wanted.length > 0 && wanted.every((script) => scripts.includes(script));
 }
