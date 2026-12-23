@@ -222,7 +222,8 @@ export default function Mixer() {
           <p className="text-muted">No sounds are on. Pick some below.</p>
         ) : (
           <p className="text-sm text-muted">
-            Drag from anywhere on a slider. Move your finger away from it for finer steps.
+            Drag from anywhere on a slider. For finer steps, hold still for a moment or move your
+            finger away from it.
           </p>
         )}
         {activeSounds.map((sound) => (

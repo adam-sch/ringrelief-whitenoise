@@ -43,8 +43,9 @@ Owner tags: **[You]** = Adam · **[Claude]** = Claude Code · **[Both]** = needs
 - [x] **[Claude]** Errors, double taps, pitch finder and search in the dark (decision 36)
 - [ ] **[Claude]** Build the chosen design
 - [ ] **[Claude]** Less scrolling: saved mixes nearer the top, balance and filter folded (wait for the chosen design)
-- [ ] **[Claude]** Update dependencies: pnpm first, then Vitest, jsdom and Vite, then Next on its own
-- [ ] **[Claude]** CI: pin actions to commit SHAs, cancel superseded runs
+- [x] **[Claude]** Sliders: hold still for finer steps, ignore the roll of a lifting finger (decision 32)
+- [x] **[Claude]** Update dependencies; CI cancels superseded runs
+- [ ] **[Claude]** CI: pin actions to commit SHAs
 - [ ] **[Both]** Ideas, not decided: quieter playback instead of a stop after the sleep timer; slow swelling of a sound's level; releasing the app to others
 
 ## Earlier
