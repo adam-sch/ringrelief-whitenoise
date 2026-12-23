@@ -565,6 +565,7 @@ describe("createAudioEngine", () => {
       );
       expect(driftGains).toHaveLength(2);
 
+      await engine.play();
       engine.setDrift(true);
       vi.advanceTimersByTime(8000);
 
@@ -573,6 +574,29 @@ describe("createAudioEngine", () => {
 
       engine.setDrift(false);
       expect(driftGains.map((gain) => gain.gain.value)).toEqual([1, 1]);
+    });
+
+    it("runs only while playing", async () => {
+      const random = vi.fn(() => 0.5);
+      engine = createAudioEngine({ createContext: () => context, random });
+      await engine.init();
+      engine.addChannel("white", { kind: "noise", color: "white", volume: 1 });
+      engine.setDrift(true);
+      vi.advanceTimersByTime(8000);
+      expect(random).not.toHaveBeenCalled();
+
+      await engine.play();
+      vi.advanceTimersByTime(8000);
+      expect(random).toHaveBeenCalledTimes(1);
+
+      engine.pause();
+      vi.advanceTimersByTime(80_000);
+      expect(random).toHaveBeenCalledTimes(1);
+
+      await engine.play();
+      context.simulateStateChange("interrupted");
+      vi.advanceTimersByTime(80_000);
+      expect(random).toHaveBeenCalledTimes(1);
     });
   });
 
