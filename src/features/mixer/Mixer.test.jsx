@@ -452,6 +452,8 @@ describe("Mixer", () => {
     await user.click(screen.getByRole("button", { name: "Play" }));
 
     expect(screen.getByRole("alert")).toHaveTextContent("Audio could not start: blocked");
+    // Pressing Play is how to try that again.
+    expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Play" })).toBeInTheDocument();
   });
 
@@ -466,6 +468,7 @@ describe("Mixer", () => {
 
     await user.click(screen.getByRole("button", { name: "Dismiss" }));
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Playback" })).toHaveFocus();
 
     await user.click(screen.getByRole("button", { name: "Pause" }));
     await user.click(screen.getByRole("button", { name: "Play" }));

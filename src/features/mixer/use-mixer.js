@@ -73,6 +73,8 @@ export function useMixer() {
     loadMixerState(storage),
   );
   const [error, setError] = useState(/** @type {string | null} */ (null));
+  /** Whether the error is about a recording, which can be loaded again. */
+  const [canReload, setCanReload] = useState(false);
   /** @type {import("react").RefObject<ReturnType<typeof createAudioEngine> | null>} */
   const engineRef = useRef(null);
   /** When the sleep timer stops playback (a Date.now() timestamp), or null if it's off. */
@@ -102,15 +104,18 @@ export function useMixer() {
     applyState(engine, state, setError);
   }, [state, volumeCap]);
 
-  /** @returns {boolean} whether there were recordings that could not be loaded */
+  function clearError() {
+    setError(null);
+    setCanReload(false);
+  }
+
   function reloadFailedSounds() {
     const engine = engineRef.current;
     if (!engine?.isInitialized || !engine.removeFailedChannels()) {
-      return false;
+      return;
     }
-    setError(null); // it comes back if they fail again
+    clearError(); // it comes back if they fail again
     applyState(engine, state, setError);
-    return true;
   }
 
   // Back online: try the recordings that could not be loaded again.
@@ -341,13 +346,15 @@ export function useMixer() {
         onChannelError: (id, cause) => {
           const label = SOUNDS.find((sound) => sound.id === id)?.label ?? id;
           setError(`${label} could not be loaded: ${cause.message}`);
+          setCanReload(true);
         },
       });
       await engineRef.current.init();
-      setError(null);
+      clearError();
       dispatch({ type: "play" });
     } catch (cause) {
       setError(`Audio could not start: ${cause.message}`);
+      setCanReload(false);
     }
   }
 
@@ -358,11 +365,15 @@ export function useMixer() {
   return {
     state,
     error,
-    dismissError: () => setError(null),
-    /** Loads the failed recordings again, or if that wasn't it, starts playback again. */
-    retry: () => {
-      if (!reloadFailedSounds()) play();
-    },
+    dismissError: clearError,
+    /** Loads the recordings that failed again; undefined when the error is about something
+     * else, which pressing Play tries again. */
+    reloadFailedSounds: canReload
+      ? () => {
+          clearError(); // also when the failed sound has been turned off since
+          reloadFailedSounds();
+        }
+      : undefined,
     stars,
     changeStars: (change) => {
       changeStars(change);
