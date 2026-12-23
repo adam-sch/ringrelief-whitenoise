@@ -19,6 +19,31 @@ export const PRECISIONS = Object.freeze([
 ]);
 
 /**
+ * Keeping the finger still for a moment during a plain drag makes the rest of that drag
+ * finer too: get close, wait, then adjust. `within` is how far a still finger may wander.
+ */
+export const HOLD = Object.freeze({ ms: 600, within: 4, precision: 10 });
+
+/**
+ * Lifting a finger rolls it a few px, which would undo a careful setting. So what a drag
+ * did in its last `ms` doesn't count, if the finger moved no more than `within` px in it.
+ */
+export const LIFT = Object.freeze({ ms: 90, within: 6 });
+
+/**
+ * @typedef {{ time: number, x: number, value: number }} TrailPoint
+ *
+ * @param {readonly TrailPoint[]} trail where the finger was and the value it gave, in order
+ * @param {number} time when the finger was lifted, ms
+ * @returns {number | undefined} the value to keep, or undefined to leave it as it is
+ */
+export function valueBeforeLift(trail, time) {
+  const settled = trail.findLast((point) => point.time <= time - LIFT.ms);
+  if (!settled || Math.abs(trail.at(-1).x - settled.x) > LIFT.within) return undefined;
+  return settled.value;
+}
+
+/**
  * @param {number} dy vertical distance from where the touch started, px
  * @returns {number} how many times finer than a plain drag
  */

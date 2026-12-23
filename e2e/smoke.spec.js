@@ -69,7 +69,7 @@ test("sliders move by the distance dragged, and scrolling over one leaves it alo
 
   // Real touches, so the browser decides between scrolling and dragging as on a phone.
   const touchscreen = await context.newCDPSession(page);
-  async function swipe(dx, dy) {
+  async function swipe(dx, dy, beforeLifting = async () => {}) {
     const box = await track.boundingBox();
     const start = { x: width / 4, y: box.y + box.height / 2 };
     const send = (type, touchPoints) =>
@@ -79,6 +79,7 @@ test("sliders move by the distance dragged, and scrolling over one leaves it alo
       const at = { x: start.x + (dx * step) / 10, y: start.y + (dy * step) / 10 };
       await send("touchMove", [at]);
     }
+    await beforeLifting();
     await send("touchEnd", []);
   }
   const level = async () => Number(await volume.inputValue());
@@ -86,6 +87,9 @@ test("sliders move by the distance dragged, and scrolling over one leaves it alo
   await swipe(width / 4, 0);
   await expect.poll(level).toBeGreaterThan(65);
   expect(await level()).toBeLessThan(80);
+
+  await swipe(-width / 8, 0, () => expect(page.getByText("10× finer")).toBeVisible());
+  await expect(page.getByText("10× finer")).toBeHidden();
 
   const before = await level();
   const scrollY = () => page.evaluate(() => window.scrollY);
