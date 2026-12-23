@@ -263,6 +263,15 @@ describe("service worker", () => {
     expect(serverFetch).toHaveBeenCalledTimes(1);
   });
 
+  it("recognizes its build when script addresses have several parameters", async () => {
+    server["/"] = '<html><script src="/_next/static/one.js?a=1&amp;b=2"></script></html>';
+    await openPage();
+    const scripts = ["/_next/static/one.js?a=1&b=2"];
+    expect(await ask({ type: "adopt", scripts, app: scripts, sounds: [] })).toEqual({
+      current: true,
+    });
+  });
+
   it("falls back to the saved icon when the server fails", async () => {
     server["/icon.svg"] = "moon";
     await request("/icon.svg?abc");
@@ -275,6 +284,7 @@ describe("service worker", () => {
     expect(request(SOUND, { method: "POST" })).toBeNull();
     expect(request(SOUND, { headers: { range: "bytes=0-" } })).toBeNull();
     expect(request("/other", { mode: "navigate" })).toBeNull();
+    expect(request("/?_rsc=abc")).toBeNull();
   });
 
   it("ignores messages it doesn't know, or that can't be answered", async () => {

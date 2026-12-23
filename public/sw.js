@@ -31,6 +31,8 @@ const DOWNLOAD_TIMEOUT_MS = 120_000;
 // Next.js sends Vary on router headers; a saved copy should answer regardless.
 const MATCH = { ignoreVary: true };
 const VERSIONED = ["/_next/static/", "/sounds/", "/worklets/"];
+/** Icons (/icon.svg, /icons/...) and the manifest. Anything else isn't ours to keep. */
+const UNVERSIONED = ["/icon", "/apple-icon", "/manifest.webmanifest"];
 
 self.addEventListener("install", (event) => {
   self.skipWaiting();
@@ -60,10 +62,12 @@ self.addEventListener("fetch", (event) => {
   }
   if (VERSIONED.some((prefix) => url.pathname.startsWith(prefix))) {
     event.respondWith(savedFirst(event));
-  } else if (request.mode !== "navigate") {
-    event.respondWith(networkFirst(event));
-  } else if (url.pathname === PAGE) {
-    event.respondWith(openPage(event));
+  } else if (request.mode === "navigate") {
+    if (url.pathname === PAGE) {
+      event.respondWith(openPage(event));
+    }
+  } else if (UNVERSIONED.some((prefix) => url.pathname.startsWith(prefix))) {
+    event.respondWith(networkFirst(event, url.pathname));
   }
 });
 
@@ -111,14 +115,13 @@ async function savedFirst(event) {
   }
 }
 
-async function networkFirst(event) {
-  const { request } = event;
+/** @param {string} path icons are linked with a ?hash query; one copy per path is enough */
+async function networkFirst(event, path) {
   const cache = await caches.open(CACHE_NAME);
-  // Icons are linked with a ?hash query, so match the path alone.
-  const fallback = () => cache.match(request, { ...MATCH, ignoreSearch: true });
+  const fallback = () => cache.match(path, MATCH);
   try {
-    const response = await fetch(request);
-    keep(event, cache, request, response);
+    const response = await fetch(event.request);
+    keep(event, cache, path, response);
     return response.status >= 500 ? ((await fallback()) ?? response) : response;
   } catch (error) {
     const saved = await fallback();
@@ -258,6 +261,8 @@ async function adopt({ scripts, app, sounds }) {
 /** Whether every script the page asks for is one of `scripts`. */
 async function isBuild(page, scripts) {
   const html = await page.text();
-  const wanted = [...html.matchAll(/<script[^>]*\ssrc="([^"]+)"/g)].map((match) => match[1]);
+  const wanted = [...html.matchAll(/<script[^>]*\ssrc="([^"]+)"/g)].map((match) =>
+    match[1].replaceAll("&amp;", "&"),
+  );
   return wanted.length > 0 && wanted.every((script) => scripts.includes(script));
 }
