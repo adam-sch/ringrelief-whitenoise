@@ -39,12 +39,9 @@ export function SoundBrowser({
   useEffect(() => {
     const dialog = dialogRef.current;
     if (open && !dialog.open) {
-      // jsdom (tests) has no showModal; the attribute alone shows the dialog there.
-      if (dialog.showModal) dialog.showModal();
-      else dialog.setAttribute("open", "");
+      dialog.showModal();
     } else if (!open && dialog.open) {
-      if (dialog.close) dialog.close();
-      else dialog.removeAttribute("open");
+      dialog.close();
     }
   }, [open]);
 
@@ -54,8 +51,8 @@ export function SoundBrowser({
   useEffect(() => {
     if (open) {
       filtersRef.current
-        ?.querySelector('[aria-pressed="true"]')
-        ?.scrollIntoView?.({ block: "nearest", inline: "center" });
+        .querySelector('[aria-pressed="true"]')
+        ?.scrollIntoView({ block: "nearest", inline: "center" });
     }
   }, [open, category]);
 
@@ -76,7 +73,7 @@ export function SoundBrowser({
       aria-labelledby={headingId}
       onClose={handleClose}
       // A click on the dialog element itself, not its content, is a click on the backdrop.
-      onClick={(event) => event.target === event.currentTarget && dialogRef.current.close?.()}
+      onClick={(event) => event.target === event.currentTarget && dialogRef.current.close()}
       className="sheet card"
     >
       <div className="flex h-full flex-col gap-3 px-4 pt-3">
@@ -87,8 +84,8 @@ export function SoundBrowser({
           </h2>
           <button
             type="button"
-            onClick={() => (dialogRef.current.close ? dialogRef.current.close() : handleClose())}
-            className="min-h-10 rounded-full bg-accent px-5 text-sm font-semibold text-accent-ink"
+            onClick={() => dialogRef.current.close()}
+            className="min-h-11 rounded-full bg-chip-on px-5 text-sm font-semibold text-chip-on-ink"
           >
             Done
           </button>

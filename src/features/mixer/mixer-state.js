@@ -152,7 +152,7 @@ export function mixerReducer(state, action) {
         return { ...sound, filter: action.filter };
       });
     case "setSoundWidth":
-      if (!(action.width in FILTER_WIDTHS)) {
+      if (!Object.hasOwn(FILTER_WIDTHS, action.width)) {
         throw new Error(`Unknown filter width "${action.width}"`);
       }
       return updateSound(state, action.id, (sound) => {

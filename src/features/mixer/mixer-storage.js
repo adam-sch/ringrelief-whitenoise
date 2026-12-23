@@ -1,6 +1,7 @@
 import { SOUNDS } from "@/data/sounds";
 import { FILTER_TYPES, FILTER_WIDTHS, MAX_SHIFT_SEMITONES } from "@/lib/audio/constants";
 import { createInitialState, FREQUENCY_RANGE } from "./mixer-state";
+import { createSafeStorage, readJson, writeJson } from "./safe-storage";
 
 /** Bump the version if the saved shape changes incompatibly. */
 export const STORAGE_KEY = "ringrelief:mixer:v1";
@@ -8,6 +9,8 @@ export const STORAGE_KEY = "ringrelief:mixer:v1";
 const isVolume = (value) => Number.isFinite(value) && value >= 0 && value <= 1;
 const isBalance = (value) => Number.isFinite(value) && value >= -1 && value <= 1;
 const isShift = (value) => Number.isInteger(value) && Math.abs(value) <= MAX_SHIFT_SEMITONES;
+/** Own keys only: `in` would also accept inherited names such as "toString". */
+const isWidth = (value) => typeof value === "string" && Object.hasOwn(FILTER_WIDTHS, value);
 const isFrequency = (value) =>
   Number.isFinite(value) && value >= FREQUENCY_RANGE.min && value <= FREQUENCY_RANGE.max;
 
@@ -16,17 +19,23 @@ const isFrequency = (value) =>
  * so a stale or hand-edited entry can never break the app. Playback always starts
  * paused: browsers only allow audio to start from a user gesture.
  *
- * @param {Storage} [storage]
+ * @param {import("./safe-storage").TextStorage} [storage]
  * @returns {import("./mixer-state").MixerState}
  */
-export function loadMixerState(storage = globalThis.localStorage) {
-  let saved;
-  try {
-    saved = JSON.parse(storage.getItem(STORAGE_KEY));
-  } catch {
-    saved = null;
-  }
-  return { ...parseMix(saved), playing: false };
+export function loadMixerState(storage = createSafeStorage()) {
+  return { ...parseMix(readJson(storage, STORAGE_KEY)), playing: false };
+}
+
+const isObject = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
+
+/**
+ * Whether data from outside the app (a link, a file) looks like a mix at all. `parseMix`
+ * accepts anything, so without this check a damaged one would load as silence.
+ *
+ * @param {unknown} data
+ */
+export function isMixData(data) {
+  return isObject(data) && isObject(data.sounds);
 }
 
 /**
@@ -61,12 +70,23 @@ export function parseMix(saved) {
       ...(isBalance(sound.balance) && { balance: sound.balance }),
       ...(isFrequency(sound.frequency) && { frequency: sound.frequency }),
       ...("filter" in defaults && FILTER_TYPES.includes(sound.filter) && { filter: sound.filter }),
-      ...("width" in defaults && sound.width in FILTER_WIDTHS && { width: sound.width }),
+      ...("width" in defaults && isWidth(sound.width) && { width: sound.width }),
       ...("tone" in defaults && isBalance(sound.tone) && { tone: sound.tone }),
       ...("shift" in defaults && isShift(sound.shift) && { shift: sound.shift }),
     };
   }
   return state;
+}
+
+/**
+ * @param {unknown} saved a mix as stored
+ * @returns {number} how many sounds it had on that this version doesn't have
+ */
+export function countMissingSounds(saved) {
+  const ids = new Set(SOUNDS.map((sound) => sound.id));
+  return Object.entries(saved?.sounds ?? {}).filter(
+    ([id, sound]) => sound?.enabled === true && !ids.has(id),
+  ).length;
 }
 
 /**
@@ -79,13 +99,10 @@ export function toMix({ masterVolume, masterBalance, drift, sounds }) {
 
 /**
  * @param {import("./mixer-state").MixerState} state
- * @param {Storage} [storage]
+ * @param {import("./safe-storage").TextStorage} [storage]
+ * @returns {boolean} false when it could not be saved: storage can be full or blocked
+ *   (e.g. some private modes)
  */
-export function saveMixerState(state, storage = globalThis.localStorage) {
-  try {
-    storage.setItem(STORAGE_KEY, JSON.stringify(toMix(state)));
-  } catch {
-    // Storage can be full or blocked (e.g. some private modes). Saving is a
-    // convenience, so the mixer keeps working without it.
-  }
+export function saveMixerState(state, storage = createSafeStorage()) {
+  return writeJson(storage, STORAGE_KEY, toMix(state));
 }

@@ -13,12 +13,14 @@ from someone else's link).
 ## Decision
 
 - **Limiter.** The last stage before the output is a `DynamicsCompressorNode` set up as a
-  limiter: threshold −6 dB, knee 0, ratio 20, attack 3 ms, release 250 ms
+  limiter: threshold −3 dB, knee 0, ratio 20, attack 3 ms, release 250 ms
   (`src/lib/audio/limiter.js`). It is always on and has no control.
+  A lower threshold would protect a little more, but would also start to change loud mixes
+  that did not clip before.
 - The node adds make-up gain by itself and offers no way to turn that off. The Web Audio
-  spec defines it as 0.6 of the reduction a full-scale signal gets, which is 0.6 × 5.7 dB
-  = 3.42 dB for these settings. A fixed gain of −3.42 dB after the compressor takes it back
-  out, so a mix whose peaks stay below −6 dB sounds exactly as it did without the limiter.
+  spec defines it as 0.6 of the reduction a full-scale signal gets, which is 0.6 × 2.85 dB
+  = 1.71 dB for these settings. A fixed gain of −1.71 dB after the compressor takes it back
+  out, so a mix whose peaks stay below −3 dB sounds exactly as it did without the limiter.
 - **Volume cap.** The current master volume can be set as the maximum. The master slider
   then stops there, and the engine applies the lower of the master volume and the cap.
   It is off by default and stored per device under its own key, because it depends on the
@@ -34,7 +36,7 @@ from someone else's link).
 
 ## Consequences
 
-- Loud combinations are held back near −6 dB instead of clipping. A peak shorter than the
+- Loud combinations are held back near −3 dB instead of clipping. A peak shorter than the
   attack time can still get through above it.
 - With several loud sounds on, the limiter can work continuously, and then turning one
   sound up lowers the others slightly.

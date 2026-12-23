@@ -12,7 +12,10 @@ describe("volume cap storage", () => {
 
     storeVolumeCap(null);
     expect(loadVolumeCap()).toBeNull();
-    expect(localStorage.getItem(VOLUME_CAP_KEY)).toBeNull();
+
+    storeVolumeCap(0.6);
+    expect(loadVolumeCap()).toBe(0.6);
+    expect(Object.keys(localStorage)).toEqual([VOLUME_CAP_KEY]); // nothing set aside
   });
 
   it("ignores anything that isn't a volume above zero", () => {

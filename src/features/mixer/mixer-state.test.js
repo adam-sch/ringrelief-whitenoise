@@ -96,6 +96,12 @@ describe("mixerReducer", () => {
     ).toThrow(/has no filter/);
   });
 
+  it("rejects unknown filter widths, inherited names included", () => {
+    expect(() =>
+      mixerReducer(initial, { type: "setSoundWidth", id: "white-noise", width: "toString" }),
+    ).toThrow(/Unknown filter width/);
+  });
+
   it("does not mutate the previous state", () => {
     const before = structuredClone(initial);
     mixerReducer(initial, { type: "toggleSound", id: "tone" });

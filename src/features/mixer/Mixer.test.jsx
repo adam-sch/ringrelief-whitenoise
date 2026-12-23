@@ -336,6 +336,7 @@ describe("Mixer", () => {
       fireEvent.change(master, { target: { value: "45" } });
     });
     expect(master).toHaveAttribute("aria-valuetext", "45% right");
+    fireEvent(window, new Event("pagehide")); // saves at once
     expect(JSON.parse(localStorage.getItem(STORAGE_KEY)).masterBalance).toBe(0.45);
   });
 
@@ -394,6 +395,8 @@ describe("Mixer", () => {
       const { unmount } = render(<Mixer />);
       await user.click(screen.getByRole("button", { name: "Set 50% as maximum volume" }));
       expect(localStorage.getItem("ringrelief:volume-cap:v1")).toBe("0.5");
+      fireEvent.change(masterSlider(), { target: { value: "40" } });
+      fireEvent(window, new Event("pagehide")); // saves at once
       expect(Object.keys(JSON.parse(localStorage.getItem(STORAGE_KEY))).sort()).toEqual([
         "drift",
         "masterBalance",
@@ -650,6 +653,7 @@ describe("Mixer", () => {
 
       await user.click(screen.getByRole("checkbox", { name: "Gentle drift" }));
 
+      fireEvent(window, new Event("pagehide")); // saves at once
       expect(JSON.parse(localStorage.getItem(STORAGE_KEY)).drift).toBe(true);
     });
 

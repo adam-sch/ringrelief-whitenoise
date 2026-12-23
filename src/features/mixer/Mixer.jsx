@@ -4,6 +4,7 @@ import { SOUNDS } from "@/data/sounds";
 import { useEffect, useEffectEvent } from "react";
 import { BalanceSlider } from "./BalanceSlider";
 import { toMix } from "./mixer-storage";
+import { RecentChange } from "./RecentChange";
 import { SavedMixes } from "./SavedMixes";
 import { encodeMixFragment } from "./share-link";
 import { SleepTimer } from "./SleepTimer";
@@ -22,6 +23,9 @@ export default function Mixer() {
   const {
     state,
     error,
+    stars,
+    changeStars,
+    savingFailed,
     togglePlayback,
     setMasterVolume,
     setMasterBalance,
@@ -41,8 +45,12 @@ export default function Mixer() {
     saveMix,
     loadMix,
     deleteMix,
+    recent,
+    undoRecent,
+    backUp,
+    restore,
     mixName,
-    sharedMix,
+    sharedLink,
     acceptSharedMix,
     dismissSharedMix,
     setDrift,
@@ -75,43 +83,56 @@ export default function Mixer() {
     <div className="flex flex-col gap-6">
       <section
         aria-label="Playback"
-        className="sticky top-0 z-10 -mx-4 flex items-center gap-4 border-b bg-background/90 px-4 py-3 backdrop-blur"
+        className="pinned -mx-4 flex flex-col gap-2 border-b bg-background px-4 pt-3"
       >
         <button
           type="button"
           onClick={togglePlayback}
-          className="h-14 w-24 shrink-0 rounded-full bg-accent font-semibold text-accent-ink"
+          className="min-h-14 w-full rounded-full bg-chip-on font-semibold text-chip-on-ink"
         >
           {state.playing ? "Pause" : "Play"}
         </button>
-        <div className="min-w-0 flex-1">
-          <VolumeSlider
-            label="Master volume"
-            value={Math.min(state.masterVolume, volumeCap ?? 1)}
-            max={volumeCap ?? 1}
-            onChange={setMasterVolume}
-          />
-        </div>
+        <VolumeSlider
+          label="Master volume"
+          value={Math.min(state.masterVolume, volumeCap ?? 1)}
+          max={volumeCap ?? 1}
+          onChange={setMasterVolume}
+        />
       </section>
 
-      {sharedMix && (
+      {sharedLink && (
         <section aria-label="Shared mix" className="card flex flex-wrap items-center gap-3 p-3">
-          <p className="min-w-0 flex-1">This link has a shared mix.</p>
-          <button
-            type="button"
-            onClick={acceptSharedMix}
-            className="rounded-md bg-accent px-3 py-1.5 text-sm text-accent-ink"
-          >
-            Load it
-          </button>
+          <p className="min-w-0 flex-1">
+            {sharedLink.mix
+              ? "This link has a shared mix."
+              : "The mix in this link could not be read. The link may be incomplete."}
+          </p>
+          {sharedLink.mix && (
+            <button
+              type="button"
+              onClick={acceptSharedMix}
+              className="min-h-11 rounded-md bg-chip-on px-3 text-sm text-chip-on-ink"
+            >
+              Load it
+            </button>
+          )}
           <button
             type="button"
             onClick={dismissSharedMix}
-            className="rounded-md border px-3 py-1.5 text-sm"
+            className="min-h-11 rounded-md border px-3 text-sm"
           >
-            Not now
+            {sharedLink.mix ? "Not now" : "Dismiss"}
           </button>
         </section>
+      )}
+
+      {recent?.source === "link" && <RecentChange recent={recent} onUndo={undoRecent} />}
+
+      {savingFailed && (
+        <p role="alert" className="text-danger">
+          Not saved: this browser&apos;s storage is full or blocked. Changes last until you close
+          this page.
+        </p>
       )}
 
       {error && (
@@ -142,7 +163,7 @@ export default function Mixer() {
             checked={state.drift}
             onChange={(event) => setDrift(event.target.checked)}
             aria-describedby="drift-hint"
-            className="size-5 accent-accent"
+            className="size-5 accent-fill"
           />
           Gentle drift
         </label>
@@ -155,8 +176,12 @@ export default function Mixer() {
         <h2 id="on-now-heading" className="text-lg font-semibold">
           On now ({activeSounds.length})
         </h2>
-        {activeSounds.length === 0 && (
-          <p className="opacity-75">No sounds are on. Pick some below.</p>
+        {activeSounds.length === 0 ? (
+          <p className="text-muted">No sounds are on. Pick some below.</p>
+        ) : (
+          <p className="text-sm text-muted">
+            Drag from anywhere on a slider. Move your finger away from it for finer steps.
+          </p>
         )}
         {activeSounds.map((sound) => (
           <SoundControl
@@ -186,11 +211,20 @@ export default function Mixer() {
         onSave={saveMix}
         onLoad={loadMix}
         onDelete={deleteMix}
+        recent={recent}
+        onUndo={undoRecent}
+        onBackup={backUp}
+        onRestore={restore}
         current={mixName}
         shareUrl={shareUrl}
       />
 
-      <SoundsSection isOn={(id) => state.sounds[id].enabled} onToggle={toggleSound} />
+      <SoundsSection
+        isOn={(id) => state.sounds[id].enabled}
+        onToggle={toggleSound}
+        stars={stars}
+        onStarsChange={changeStars}
+      />
     </div>
   );
 }

@@ -51,7 +51,7 @@ export const DRIFT_RANGE_DB = Object.freeze({ min: -4, max: 1 });
 
 /** Output limiter settings, as `DynamicsCompressorNode` parameters (dB and seconds). */
 export const LIMITER = Object.freeze({
-  threshold: -6,
+  threshold: -3,
   knee: 0,
   ratio: 20,
   attack: 0.003,
@@ -60,10 +60,10 @@ export const LIMITER = Object.freeze({
 
 /**
  * Make-up gain the browser adds to those settings, in dB. The Web Audio spec defines it
- * as 0.6 of the reduction a full-scale signal gets: here 6 dB over the threshold at 20:1,
- * so 0.6 × 5.7 dB = 3.42 dB.
+ * as 0.6 of the reduction a full-scale signal gets: here 3 dB over the threshold at 20:1,
+ * so 0.6 × 2.85 dB = 1.71 dB.
  */
-export const LIMITER_MAKE_UP_DB = 0.6 * 5.7;
+export const LIMITER_MAKE_UP_DB = 0.6 * 2.85;
 
 /** Time constant (seconds) for parameter changes: fast, but long enough to avoid clicks. */
 export const RAMP_TIME_CONSTANT = 0.02;

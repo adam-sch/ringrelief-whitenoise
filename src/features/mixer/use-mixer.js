@@ -1,12 +1,17 @@
 import { useEffect, useEffectEvent, useReducer, useRef, useState } from "react";
 import { SOUNDS } from "@/data/sounds";
 import { createAudioEngine } from "@/lib/audio/engine";
+import { createBackup, mergeMixes, parseBackup } from "./backup";
 import { mixerReducer } from "./mixer-state";
 import { syncMediaSession } from "./media-session";
-import { loadMixerState, saveMixerState, toMix } from "./mixer-storage";
-import { loadSavedMixes, storeSavedMixes, withMix, withoutMix } from "./saved-mixes";
-import { decodeMixFragment } from "./share-link";
+import { countMissingSounds, loadMixerState, parseMix, toMix } from "./mixer-storage";
+import { missingSoundsText } from "./RecentChange";
+import { loadSavedMixes, withMix, withMixAt, withoutMix } from "./saved-mixes";
+import { decodeMixFragment, isMixFragment } from "./share-link";
+import { loadStars } from "./sound-browser";
 import { syncEngine } from "./sync-engine";
+import { usePersistedMix } from "./use-persisted-mix";
+import { useSavedData } from "./use-saved-data";
 import { loadVolumeCap, storeVolumeCap } from "./volume-cap";
 
 /** The sleep timer fades out over its last minute. */
@@ -29,6 +34,15 @@ async function applyState(engine, state, onError) {
 }
 
 /**
+ * @returns {{ mix: unknown } | null} null when the address holds no mix link; `mix` is
+ *   null when it does but the mix can't be read
+ */
+function readSharedLink() {
+  const { hash } = window.location;
+  return isMixFragment(hash) ? { mix: decodeMixFragment(hash) } : null;
+}
+
+/**
  * Mixer state plus the bridge to the audio engine.
  *
  * State lives in a reducer; an effect keeps the engine in sync with it (the engine
@@ -40,23 +54,44 @@ async function applyState(engine, state, onError) {
  * (see ClientMixer).
  */
 export function useMixer() {
-  const [state, dispatch] = useReducer(mixerReducer, undefined, () => loadMixerState());
+  /** The last load, delete or restore, until something else changes. */
+  const [recent, setRecent] = useState(
+    /** @type {import("./RecentChange").Recent | null} */ (null),
+  );
+
+  /**
+   * Undoing a restore puts whole lists back, which would also undo anything done to them
+   * since. So a new star, or a change in another tab, ends that offer.
+   */
+  function forgetRestore() {
+    setRecent((current) => (current?.kind === "restored" ? null : current));
+  }
+
+  const { storage, savedMixes, changeSavedMixes, stars, changeStars, reportSaved, savingFailed } =
+    useSavedData(forgetRestore);
+  const [state, dispatchAction] = useReducer(mixerReducer, undefined, () =>
+    loadMixerState(storage),
+  );
   const [error, setError] = useState(/** @type {string | null} */ (null));
   /** @type {import("react").RefObject<ReturnType<typeof createAudioEngine> | null>} */
   const engineRef = useRef(null);
   /** When the sleep timer stops playback (a Date.now() timestamp), or null if it's off. */
   const [sleepEndsAt, setSleepEndsAt] = useState(/** @type {number | null} */ (null));
-  const [savedMixes, setSavedMixes] = useState(() => loadSavedMixes());
-  /** A mix shared in this page's link (`#mix=…`), offered until loaded or dismissed. */
-  const [sharedMix, setSharedMix] = useState(() => decodeMixFragment(window.location.hash));
+  /** The mix in this page's link (`#mix=…`), offered until loaded or dismissed. */
+  const [sharedLink, setSharedLink] = useState(readSharedLink);
   /** Name of the saved mix last loaded, shown on the lock screen. */
   const [mixName, setMixName] = useState(/** @type {string | null} */ (null));
   /** The most the master volume can be set to on this device, or null for no limit. */
-  const [volumeCap, setVolumeCap] = useState(() => loadVolumeCap());
+  const [volumeCap, setVolumeCap] = useState(() => loadVolumeCap(storage));
 
-  useEffect(() => {
-    saveMixerState(state);
-  }, [state]);
+  /** @param {import("./mixer-state").MixerAction} action */
+  function dispatch(action) {
+    // Any change to the mix makes an open offer to undo stale.
+    if (action.type !== "play" && action.type !== "pause") setRecent(null);
+    dispatchAction(action);
+  }
+
+  usePersistedMix(state, storage, (saved) => reportSaved("mixer", saved));
 
   useEffect(() => {
     const engine = engineRef.current;
@@ -89,11 +124,23 @@ export function useMixer() {
   }, []);
 
   // Take the shared mix out of the address bar once read, so a reload or a bookmark
-  // doesn't offer it again.
+  // doesn't offer it again. Opening a link in a tab that already has the app only changes
+  // the fragment: the page doesn't load again, but `hashchange` fires.
   useEffect(() => {
-    if (decodeMixFragment(window.location.hash)) {
-      history.replaceState(null, "", window.location.pathname + window.location.search);
+    function clearSharedLink() {
+      if (isMixFragment(window.location.hash)) {
+        history.replaceState(null, "", window.location.pathname + window.location.search);
+      }
     }
+    function handleHashChange() {
+      const link = readSharedLink();
+      if (!link) return;
+      setSharedLink(link);
+      clearSharedLink();
+    }
+    clearSharedLink();
+    window.addEventListener("hashchange", handleHashChange);
+    return () => window.removeEventListener("hashchange", handleHashChange);
   }, []);
 
   // Sleep timer: fade out over the last SLEEP_FADE_SECONDS, then pause. The fade is
@@ -152,8 +199,82 @@ export function useMixer() {
   function loadMix(name) {
     const saved = savedMixes.find((entry) => entry.name === name);
     if (!saved) return;
-    dispatch({ type: "loadMix", mix: saved.mix });
-    setMixName(saved.name);
+    applyMix(saved.mix, "saved", saved.name);
+  }
+
+  /**
+   * Replaces the current sounds with a mix, offering the old ones back if any was on.
+   *
+   * @param {unknown} mix as stored or shared
+   * @param {import("./RecentChange").Recent["source"]} source
+   * @param {string | null} name
+   */
+  function applyMix(mix, source, name) {
+    const undo = activeLabels.length > 0 ? { mix: toMix(state), mixName } : null;
+    const missing = countMissingSounds(mix);
+    dispatch({ type: "loadMix", mix: parseMix(mix) });
+    setMixName(name);
+    if (undo || missing > 0) setRecent({ kind: "loaded", source, name, missing, undo });
+  }
+
+  /** @param {string} name */
+  function deleteMix(name) {
+    changeSavedMixes((mixes) => {
+      const index = mixes.findIndex((entry) => entry.name === name);
+      if (index !== -1) {
+        const undo = { entry: mixes[index], index, mixName };
+        setRecent({ kind: "deleted", source: "saved", name, missing: 0, undo });
+      }
+      return withoutMix(mixes, name);
+    });
+    if (name === mixName) setMixName(null);
+  }
+
+  /** Reads storage rather than this tab's copy, so the file has every tab's changes. */
+  function backUp() {
+    return createBackup({
+      mixer: toMix(state),
+      mixes: loadSavedMixes(storage),
+      stars: loadStars(storage),
+    });
+  }
+
+  /**
+   * @param {string} text a backup file
+   * @throws {Error} if the file is no good; nothing has changed then
+   */
+  function restore(text) {
+    const backup = parseBackup(text);
+    const mixesBefore = loadSavedMixes(storage);
+    const starsBefore = loadStars(storage);
+    /** @type {import("./RecentChange").RecentUndo} */
+    const undo = { mixes: mixesBefore, stars: starsBefore, mix: toMix(state), mixName };
+    const { added, replaced } = mergeMixes(mixesBefore, backup.mixes);
+    changeSavedMixes((mixes) => mergeMixes(mixes, backup.mixes).mixes);
+    changeStars((current) => ({ ...current, ...backup.stars }));
+
+    const parts = [`Restored. Mixes: ${added} added, ${replaced} replaced.`];
+    if (backup.skipped > 0) parts.push(`${backup.skipped} damaged and left out.`);
+    // The sounds playing now are only replaced when there are none.
+    if (activeLabels.length === 0) {
+      dispatch({ type: "loadMix", mix: parseMix(backup.mixer) });
+      setMixName(null);
+      const missing = countMissingSounds(backup.mixer);
+      if (missing > 0) parts.push(`Current mix: ${missingSoundsText(missing)}`);
+    }
+    const summary = parts.join(" ");
+    setRecent({ kind: "restored", source: "backup", name: null, missing: 0, summary, undo });
+  }
+
+  function undoRecent() {
+    if (!recent?.undo) return;
+    const { mix, entry, index, mixes, stars: oldStars, mixName: previousName } = recent.undo;
+    if (entry) changeSavedMixes((mixes) => withMixAt(mixes, index, entry));
+    if (mixes) changeSavedMixes(() => mixes);
+    if (oldStars) changeStars(() => oldStars);
+    if (mix) dispatch({ type: "loadMix", mix });
+    setMixName(previousName);
+    setRecent(null);
   }
 
   /** @param {1 | -1} step */
@@ -193,16 +314,9 @@ export function useMixer() {
     setSleepEndsAt(null);
   }
 
-  /** @param {(mixes: import("./saved-mixes").SavedMix[]) => import("./saved-mixes").SavedMix[]} update */
-  function updateSavedMixes(update) {
-    const next = update(savedMixes);
-    storeSavedMixes(next);
-    setSavedMixes(next);
-  }
-
   /** @param {number | null} cap */
   function changeVolumeCap(cap) {
-    storeVolumeCap(cap);
+    storeVolumeCap(cap, storage);
     setVolumeCap(cap);
   }
 
@@ -240,6 +354,12 @@ export function useMixer() {
   return {
     state,
     error,
+    stars,
+    changeStars: (change) => {
+      changeStars(change);
+      forgetRestore();
+    },
+    savingFailed,
     togglePlayback,
     setMasterVolume,
     volumeCap,
@@ -262,21 +382,24 @@ export function useMixer() {
     startSleepTimer,
     cancelSleepTimer,
     savedMixes,
-    saveMix: (name) => updateSavedMixes((mixes) => withMix(mixes, name, toMix(state))),
-    deleteMix: (name) => {
-      updateSavedMixes((mixes) => withoutMix(mixes, name));
-      if (name === mixName) setMixName(null);
+    saveMix: (name) => {
+      changeSavedMixes((mixes) => withMix(mixes, name, toMix(state)));
+      setRecent(null);
     },
+    deleteMix,
+    recent,
+    undoRecent,
+    backUp,
+    restore,
     loadMix,
     mixName,
-    sharedMix,
+    sharedLink,
     acceptSharedMix: () => {
-      if (!sharedMix) return;
-      dispatch({ type: "loadMix", mix: sharedMix });
-      setMixName(null);
-      setSharedMix(null);
+      if (!sharedLink?.mix) return;
+      applyMix(sharedLink.mix, "link", null);
+      setSharedLink(null);
     },
-    dismissSharedMix: () => setSharedMix(null),
+    dismissSharedMix: () => setSharedLink(null),
     setDrift: (drift) => dispatch({ type: "setDrift", drift }),
   };
 }

@@ -1,6 +1,7 @@
 import { useId } from "react";
 import { MAX_SHIFT_SEMITONES } from "@/lib/audio/constants";
 import { ControlRow, nudgeButtonClass } from "./ControlRow";
+import { Slider } from "./Slider";
 
 /**
  * @param {number} semitones
@@ -46,69 +47,69 @@ export function ShapeControls({ soundLabel, tone, onToneChange, shift, onShiftCh
   const changed = tonePercent !== 0 || (shift ?? 0) !== 0;
 
   return (
-    <details className="group rounded-md border px-3 py-2">
-      <summary className="cursor-pointer text-sm font-medium">
+    <details className="border-t pt-1">
+      <summary className="flex min-h-11 cursor-pointer items-center gap-1 text-sm font-medium">
         Shape the sound{changed && <span className="font-normal opacity-75"> (changed)</span>}
       </summary>
       <div className="mt-3 flex flex-col gap-3">
         {shift !== undefined && (
-          <ControlRow htmlFor={shiftId} label="Pitch shift" value={describeShift(shift)}>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                aria-label={`Lower ${soundLabel} by a semitone`}
-                disabled={shift <= -MAX_SHIFT_SEMITONES}
-                onClick={() => onShiftChange(shift - 1)}
-                className={nudgeButtonClass}
-              >
-                −
-              </button>
-              <input
-                id={shiftId}
-                type="range"
-                min={-MAX_SHIFT_SEMITONES}
-                max={MAX_SHIFT_SEMITONES}
-                step={1}
-                value={shift}
-                aria-valuetext={describeShift(shift)}
-                onChange={(event) => onShiftChange(event.target.valueAsNumber)}
-                className="min-w-0 flex-1"
-              />
-              <button
-                type="button"
-                aria-label={`Raise ${soundLabel} by a semitone`}
-                disabled={shift >= MAX_SHIFT_SEMITONES}
-                onClick={() => onShiftChange(shift + 1)}
-                className={nudgeButtonClass}
-              >
-                +
-              </button>
-            </div>
-            <p className="text-xs opacity-75">Higher also plays faster; lower plays slower.</p>
+          <ControlRow
+            htmlFor={shiftId}
+            label="Pitch shift"
+            value={describeShift(shift)}
+            actions={
+              <>
+                <button
+                  type="button"
+                  aria-label={`Lower ${soundLabel} by a semitone`}
+                  disabled={shift <= -MAX_SHIFT_SEMITONES}
+                  onClick={() => onShiftChange(shift - 1)}
+                  className={nudgeButtonClass}
+                >
+                  −
+                </button>
+                <button
+                  type="button"
+                  aria-label={`Raise ${soundLabel} by a semitone`}
+                  disabled={shift >= MAX_SHIFT_SEMITONES}
+                  onClick={() => onShiftChange(shift + 1)}
+                  className={nudgeButtonClass}
+                >
+                  +
+                </button>
+              </>
+            }
+          >
+            <Slider
+              id={shiftId}
+              min={-MAX_SHIFT_SEMITONES}
+              max={MAX_SHIFT_SEMITONES}
+              step={1}
+              tick={1}
+              origin={0}
+              value={shift}
+              valueText={describeShift(shift)}
+              onChange={onShiftChange}
+            />
+            <p className="text-xs text-muted">Higher also plays faster; lower plays slower.</p>
           </ControlRow>
         )}
         <ControlRow htmlFor={toneId} label="Tone" value={describeTone(tonePercent)}>
-          <div className="flex items-center gap-2">
-            <span aria-hidden="true" className="text-xs opacity-75">
-              Darker
-            </span>
-            <input
-              id={toneId}
-              type="range"
-              min={-100}
-              max={100}
-              step={1}
-              value={tonePercent}
-              aria-valuetext={describeTone(tonePercent)}
-              onChange={(event) => {
-                const percent = event.target.valueAsNumber;
-                onToneChange(Math.abs(percent) <= TONE_SNAP_PERCENT ? 0 : percent / 100);
-              }}
-              className="min-w-0 flex-1"
-            />
-            <span aria-hidden="true" className="text-xs opacity-75">
-              Brighter
-            </span>
+          <Slider
+            id={toneId}
+            min={-100}
+            max={100}
+            step={1}
+            tick={1}
+            origin={0}
+            snap={(percent) => (Math.abs(percent) <= TONE_SNAP_PERCENT ? 0 : percent)}
+            value={tonePercent}
+            valueText={describeTone(tonePercent)}
+            onChange={(percent) => onToneChange(percent / 100)}
+          />
+          <div aria-hidden="true" className="flex justify-between text-xs text-muted">
+            <span>Darker</span>
+            <span>Brighter</span>
           </div>
         </ControlRow>
         {changed && (
@@ -118,7 +119,7 @@ export function ShapeControls({ soundLabel, tone, onToneChange, shift, onShiftCh
               onToneChange(0);
               if (shift !== undefined) onShiftChange(0);
             }}
-            className="self-start rounded-md border px-3 py-1.5 text-sm"
+            className="min-h-11 self-start rounded-md border px-3 text-sm"
           >
             Reset shape
           </button>

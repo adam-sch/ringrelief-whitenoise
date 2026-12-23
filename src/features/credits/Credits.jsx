@@ -16,11 +16,11 @@ export default function Credits({ sounds = SOUNDS }) {
   }
 
   return (
-    <section aria-labelledby="credits-heading" className="flex flex-col gap-2 text-sm">
-      <h2 id="credits-heading" className="font-semibold">
-        Sound credits
-      </h2>
-      <ul className="flex flex-col gap-1">
+    <details className="border-t text-sm text-muted">
+      <summary className="flex min-h-11 cursor-pointer items-center">
+        <h2 className="font-semibold">Sound credits</h2>
+      </summary>
+      <ul className="flex flex-col gap-1 [&_a]:underline [&_a]:decoration-line [&_a]:underline-offset-2">
         {recordings.map(({ id, label, credit }) => {
           const license = LICENSES[credit.license];
           return (
@@ -31,9 +31,9 @@ export default function Credits({ sounds = SOUNDS }) {
           );
         })}
       </ul>
-      <p>
+      <p className="py-2">
         Recordings were trimmed, crossfaded into loops, level-matched, and re-encoded for this app.
       </p>
-    </section>
+    </details>
   );
 }

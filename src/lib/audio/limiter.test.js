@@ -18,10 +18,10 @@ function outputLevel({ input: { threshold, knee, ratio }, output }, db) {
 }
 
 describe("createLimiter", () => {
-  it("leaves anything that peaks up to −6 dB exactly as loud as it was", () => {
+  it("leaves anything that peaks up to −3 dB exactly as loud as it was", () => {
     const limiter = createLimiter(new FakeAudioContext());
 
-    for (const level of [-60, -18, -12, -6.01, -6]) {
+    for (const level of [-60, -18, -12, -3.01, -3]) {
       expect(outputLevel(limiter, level)).toBeCloseTo(level, 6);
     }
   });
@@ -29,7 +29,7 @@ describe("createLimiter", () => {
   it("holds louder signals just above that", () => {
     const limiter = createLimiter(new FakeAudioContext());
 
-    expect(outputLevel(limiter, 0)).toBeCloseTo(-5.7);
-    expect(outputLevel(limiter, 14)).toBeCloseTo(-5);
+    expect(outputLevel(limiter, 0)).toBeCloseTo(-2.85);
+    expect(outputLevel(limiter, 17)).toBeCloseTo(-2);
   });
 });

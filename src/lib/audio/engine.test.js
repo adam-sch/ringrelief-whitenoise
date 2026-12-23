@@ -614,12 +614,12 @@ describe("createAudioEngine", () => {
       await engine.init();
 
       const [limiter] = context.compressors;
-      expect(limiter.threshold.value).toBe(-6);
+      expect(limiter.threshold.value).toBe(-3);
       expect(limiter.knee.value).toBe(0);
       expect(limiter.ratio.value).toBe(20);
       expect(limiter.attack.value).toBe(0.003);
       expect(limiter.release.value).toBe(0.25);
-      expect(limiterTrim().gain.value).toBeCloseTo(10 ** ((-0.6 * 5.7) / 20));
+      expect(limiterTrim().gain.value).toBeCloseTo(10 ** ((-0.6 * 2.85) / 20));
       expect(limiterTrim().isConnectedTo(context.destination)).toBe(true);
     });
   });
