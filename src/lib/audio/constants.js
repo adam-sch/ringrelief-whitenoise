@@ -61,7 +61,7 @@ export const LIMITER = Object.freeze({
 /**
  * Make-up gain the browser adds to those settings, in dB. The Web Audio spec defines it
  * as 0.6 of the reduction a full-scale signal gets: here 6 dB over the threshold at 20:1,
- * so 5.7 dB.
+ * so 0.6 × 5.7 dB = 3.42 dB.
  */
 export const LIMITER_MAKE_UP_DB = 0.6 * 5.7;
 

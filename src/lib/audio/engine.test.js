@@ -446,6 +446,7 @@ describe("createAudioEngine", () => {
       await starting;
 
       expect(onInterruptionEnd).not.toHaveBeenCalled();
+      expect(element.pause).not.toHaveBeenCalled(); // the two don't fight
       expect(engine.isPlaying).toBe(true);
     });
 
@@ -756,6 +757,16 @@ describe("createAudioEngine", () => {
       const [player] = context.bufferSources;
       expect(player.loop).toBe(true);
       expect(player.start).toHaveBeenCalled();
+    });
+
+    it("applies the recording's own level trim", async () => {
+      const rain = { kind: "recording", url: "/sounds/rain.ogg", volume: 1 };
+      engine.addChannel("rain", { ...rain, gainDb: -20 });
+      engine.addChannel("plain", rain);
+      await settle();
+
+      const levels = context.bufferSources.map((player) => [...player.connections][0].gain.value);
+      expect(levels).toEqual([expect.closeTo(0.1), 1]);
     });
 
     it("decodes a file only once when a channel is re-added", async () => {

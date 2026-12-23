@@ -17,8 +17,8 @@ from someone else's link).
   (`src/lib/audio/limiter.js`). It is always on and has no control.
 - The node adds make-up gain by itself and offers no way to turn that off. The Web Audio
   spec defines it as 0.6 of the reduction a full-scale signal gets, which is 0.6 × 5.7 dB
-  for these settings. A fixed gain after the compressor takes it back out, so anything
-  below the threshold passes at its original level.
+  = 3.42 dB for these settings. A fixed gain of −3.42 dB after the compressor takes it back
+  out, so a mix whose peaks stay below −6 dB sounds exactly as it did without the limiter.
 - **Volume cap.** The current master volume can be set as the maximum. The master slider
   then stops there, and the engine applies the lower of the master volume and the cap.
   It is off by default and stored per device under its own key, because it depends on the
@@ -28,6 +28,9 @@ from someone else's link).
 - **Slow rises.** When the master level goes up for any reason other than the slider
   (playback starting, the cap being lifted), it does so with a 0.3 s time constant.
   Slider moves keep the short one.
+- **A new pure tone starts lower**, at 33% instead of 50%. At the same setting a pure tone
+  is about 11 dB hotter than the other sounds. Turning it down in the engine was rejected:
+  tone levels in saved mixes were set by ear, and all of them would have become quieter.
 
 ## Consequences
 
