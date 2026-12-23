@@ -56,9 +56,7 @@ export function createSafeStorage(getStorage = () => globalThis.localStorage) {
       try {
         const real = getStorage();
         const stored = real.getItem(key);
-        // null is how a setting is cleared, not damage.
-        const kinds = stored ? [jsonKind(stored), jsonKind(text)] : [];
-        if (kinds[0] !== kinds[1] && !kinds.includes("null")) {
+        if (stored && jsonKind(stored) !== jsonKind(text)) {
           real.setItem(key + DAMAGED_SUFFIX, stored);
         }
         real.setItem(key, text);

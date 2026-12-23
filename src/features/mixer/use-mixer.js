@@ -316,7 +316,7 @@ export function useMixer() {
 
   /** @param {number | null} cap */
   function changeVolumeCap(cap) {
-    storeVolumeCap(cap, storage);
+    reportSaved("volumeCap", storeVolumeCap(cap, storage));
     setVolumeCap(cap);
   }
 

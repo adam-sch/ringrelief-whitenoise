@@ -410,6 +410,17 @@ describe("Mixer", () => {
       expect(screen.getByText("Maximum volume: 50%")).toBeInTheDocument();
     });
 
+    it("says so when the maximum can't be saved", async () => {
+      const user = userEvent.setup();
+      render(<Mixer />);
+      const setItem = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+        throw new Error("full");
+      });
+      await user.click(screen.getByRole("button", { name: /as maximum volume/ }));
+      setItem.mockRestore();
+      expect(screen.getByRole("alert")).toHaveTextContent("Not saved");
+    });
+
     it("holds playback to the maximum, and removing it doesn't make it louder", async () => {
       localStorage.setItem("ringrelief:volume-cap:v1", "0.2");
       localStorage.setItem(STORAGE_KEY, JSON.stringify({ masterVolume: 1 }));

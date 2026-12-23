@@ -30,7 +30,8 @@ import { createFilterStage } from "./filter";
  * @param {object} [options]
  * @param {import("./types").FilterSettings} [options.filter]
  * @param {number} [options.shift] semitones, −12 to 12
- * @param {number} [options.gainDb] fixed level trim for this recording, in dB
+ * @param {number} [options.gainDb] fixed level cut for this recording, in dB; never a boost,
+ *   so the volume the user set stays the most it can reach
  * @param {(error: unknown) => void} [options.onError]
  * @param {() => number} [options.random] picks the start position (injectable for tests)
  * @returns {import("./types").NoiseSource & { setShift: (semitones: number) => void }}
@@ -41,7 +42,7 @@ export function createRecordingSource(
   { filter, shift = 0, gainDb = 0, onError, random = Math.random } = {},
 ) {
   let rate = shiftToRate(shift);
-  const trim = dbToGain(gainDb);
+  const trim = dbToGain(Math.min(gainDb, 0));
   const fade = context.createGain();
   fade.gain.value = 0;
   const stage = createFilterStage(context, filter);
