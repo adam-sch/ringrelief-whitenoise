@@ -31,6 +31,7 @@ function toChannelSpec(sound, settings) {
         filter: toFilter(settings),
         tone: settings.tone,
         shift: settings.shift,
+        gainDb: sound.gainDb,
       };
   }
 }
@@ -46,6 +47,13 @@ function toChannelSpec(sound, settings) {
  * @returns {Promise<void> | undefined} the pending `play()`, if playback was started
  */
 export function syncEngine(engine, state, sounds = SOUNDS) {
+  // Compared with what the engine was last asked for, not with whether it is audible yet:
+  // starting takes a moment, and a pause during it must not be lost.
+  const shouldStart = state.playing && !engine.isPlayWanted;
+  if (shouldStart) {
+    engine.removeFailedChannels(); // each Play tries recordings that failed to load again
+  }
+
   for (const sound of sounds) {
     const settings = state.sounds[sound.id];
     const hasChannel = engine.hasChannel(sound.id);
@@ -73,10 +81,10 @@ export function syncEngine(engine, state, sounds = SOUNDS) {
   engine.setMasterBalance(state.masterBalance);
   engine.setDrift(state.drift);
 
-  if (state.playing && !engine.isPlaying) {
+  if (shouldStart) {
     return engine.play();
   }
-  if (!state.playing && engine.isPlaying) {
+  if (!state.playing && engine.isPlayWanted) {
     engine.pause();
   }
 }

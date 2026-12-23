@@ -35,6 +35,15 @@ export function volumeToGain(volume) {
 }
 
 /**
+ * @param {number} db level change in decibels; 0 is no change
+ * @returns {number} linear gain
+ */
+export function dbToGain(db) {
+  assertFinite(db, "level");
+  return 10 ** (db / 20);
+}
+
+/**
  * @param {number} frequency in Hz
  * @returns {number} the frequency clamped to the audible range
  */

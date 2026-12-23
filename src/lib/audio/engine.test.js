@@ -1,5 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { FADE_DURATION_MS, NOISE_PROCESSOR_NAME, NOISE_WORKLET_URL } from "./constants";
+import {
+  FADE_DURATION_MS,
+  FILTER_SWITCH_MS,
+  NOISE_PROCESSOR_NAME,
+  NOISE_WORKLET_URL,
+} from "./constants";
 import { createAudioEngine } from "./engine";
 import {
   FakeAudioContext,
@@ -22,6 +27,8 @@ describe("createAudioEngine", () => {
   // init creates the master gain first, then the sleep fade that feeds the master balance.
   const masterGain = () => context.gains[0];
   const sleepFadeGain = () => context.gains[1];
+  /** The gain after the limiter: the last node before the output. */
+  const limiterTrim = () => [...context.compressors[0].connections][0];
   const lastChannelGain = () => context.gains.filter(feedsBalance).at(-1);
   /** The last channel's band-pass / notch filter (not one of its tone shelves). */
   const stageFilter = () => context.filters.filter((node) => !node.type.endsWith("shelf")).at(-1);
@@ -112,10 +119,134 @@ describe("createAudioEngine", () => {
       expect(context.suspend).not.toHaveBeenCalled();
     });
 
+    it("honours a pause pressed while playback is still starting", async () => {
+      let resumed;
+      context.resume.mockReturnValueOnce(new Promise((resolve) => (resumed = resolve)));
+
+      const starting = engine.play();
+      expect(engine.isPlayWanted).toBe(true);
+      expect(engine.isPlaying).toBe(false);
+      engine.pause();
+      resumed();
+      await starting;
+
+      expect(engine.isPlaying).toBe(false);
+      expect(engine.isPlayWanted).toBe(false);
+      expect(masterGain().gain.value).toBe(0);
+      vi.advanceTimersByTime(FADE_DURATION_MS);
+      expect(context.suspend).toHaveBeenCalledTimes(1);
+    });
+
+    it("plays when play follows a pause during the same start", async () => {
+      const starting = engine.play();
+      engine.pause();
+      engine.play();
+      await starting;
+
+      expect(engine.isPlaying).toBe(true);
+      vi.advanceTimersByTime(FADE_DURATION_MS);
+      expect(context.suspend).not.toHaveBeenCalled();
+    });
+
+    it("shares one start between simultaneous plays", async () => {
+      const first = engine.play();
+      const second = engine.play();
+      expect(second).toBe(first);
+      await first;
+
+      await engine.play(); // already playing: nothing to do
+      expect(context.resume).toHaveBeenCalledTimes(1);
+    });
+
+    it("nudges a start the browser is holding back when play is pressed again", async () => {
+      let resumed;
+      context.state = "suspended";
+      context.resume.mockReturnValueOnce(new Promise((resolve) => (resumed = resolve)));
+      const starting = engine.play();
+
+      engine.play();
+      expect(context.resume).toHaveBeenCalledTimes(2);
+
+      resumed();
+      await starting;
+      expect(engine.isPlaying).toBe(true);
+    });
+
+    it("can be started again after a start fails", async () => {
+      context.resume.mockRejectedValueOnce(new Error("not allowed"));
+      await expect(engine.play()).rejects.toThrow("not allowed");
+      expect(engine.isPlayWanted).toBe(false);
+
+      await engine.play();
+      expect(engine.isPlaying).toBe(true);
+    });
+
+    it("gives up quietly when disposed while starting", async () => {
+      const starting = engine.play();
+      await engine.dispose();
+      await starting;
+
+      expect(engine.isPlaying).toBe(false);
+    });
+
     it("stores the master volume while paused without changing the output", async () => {
       engine.setMasterVolume(0.5);
 
       expect(masterGain().gain.value).toBe(0);
+    });
+  });
+
+  describe("master volume", () => {
+    beforeEach(() => engine.init());
+    const masterRamps = () => masterGain().gain.setTargetAtTime.mock.calls;
+
+    it("never applies more than the volume cap", async () => {
+      engine.setVolumeCap(0.5);
+      engine.setMasterVolume(1);
+      await engine.play();
+      expect(masterGain().gain.value).toBeCloseTo(0.125);
+
+      engine.setMasterVolume(0.8);
+      expect(masterGain().gain.value).toBeCloseTo(0.125);
+      engine.setMasterVolume(0.2);
+      expect(masterGain().gain.value).toBeCloseTo(0.008);
+    });
+
+    it("ramps down at once when the cap is lowered below the volume", async () => {
+      engine.setMasterVolume(1);
+      await engine.play();
+
+      engine.setVolumeCap(0.5);
+
+      expect(masterRamps().at(-1)).toEqual([0.125, 0, 0.02]);
+      expect(masterGain().gain.setValueAtTime).not.toHaveBeenCalled();
+    });
+
+    it("comes up slowly when playback starts or the cap is lifted, but follows the slider", async () => {
+      engine.setMasterVolume(1);
+      engine.setVolumeCap(0.5);
+      await engine.play();
+      expect(masterRamps().at(-1)).toEqual([0.125, 0, 0.3]);
+
+      engine.setVolumeCap(1);
+      expect(masterRamps().at(-1)).toEqual([1, 0, 0.3]);
+
+      engine.setMasterVolume(0.5);
+      expect(masterRamps().at(-1)).toEqual([0.125, 0, 0.02]);
+    });
+
+    it("doesn't cut a slow rise short when the same volume is set again", async () => {
+      engine.setMasterVolume(0.5);
+      await engine.play();
+      const ramps = masterRamps().length;
+
+      engine.setMasterVolume(0.5); // every sync after a state change does this
+
+      expect(masterRamps()).toHaveLength(ramps);
+    });
+
+    it("rejects an invalid cap", () => {
+      expect(() => engine.setVolumeCap(Number.NaN)).toThrow(RangeError);
     });
   });
 
@@ -133,6 +264,31 @@ describe("createAudioEngine", () => {
       expect(masterGain().gain.value).toBeCloseTo(0.125);
     });
 
+    it("glides back to full level when played again during a fade, without a jump", async () => {
+      await engine.play();
+      engine.scheduleSleepFade(0, 60);
+      const { gain } = sleepFadeGain();
+      gain.setValueAtTime.mockClear();
+      gain.setTargetAtTime.mockClear();
+
+      engine.pause();
+      vi.advanceTimersByTime(FADE_DURATION_MS / 4); // the master is still audible
+      await engine.play();
+
+      expect(gain.setValueAtTime).not.toHaveBeenCalled();
+      expect(gain.setTargetAtTime.mock.calls).toEqual([[1, 0, 0.075]]);
+    });
+
+    it("forgets the fade when paused while starting", async () => {
+      const starting = engine.play();
+      engine.scheduleSleepFade(300, 60);
+      engine.pause();
+      await starting;
+
+      await engine.play();
+      expect(sleepFadeGain().gain.value).toBe(1);
+    });
+
     it("restores full level when cancelled or when playing again", async () => {
       await engine.play();
       engine.scheduleSleepFade(0, 60);
@@ -142,7 +298,6 @@ describe("createAudioEngine", () => {
       engine.scheduleSleepFade(0, 60);
       engine.pause();
       await engine.play();
-      expect(sleepFadeGain().gain.setValueAtTime).toHaveBeenLastCalledWith(1, 0);
       expect(sleepFadeGain().gain.value).toBe(1);
     });
 
@@ -198,15 +353,18 @@ describe("createAudioEngine", () => {
     /** @type {FakeMediaElement} */
     let element;
     const onInterruption = vi.fn();
+    const onInterruptionEnd = vi.fn();
 
     beforeEach(async () => {
       onInterruption.mockClear();
+      onInterruptionEnd.mockClear();
       element = new FakeMediaElement();
       withMediaStream(context);
       engine = createAudioEngine({
         createContext: () => context,
         createMediaElement: () => element,
         onInterruption,
+        onInterruptionEnd,
       });
       await engine.init();
     });
@@ -215,10 +373,8 @@ describe("createAudioEngine", () => {
       await engine.play();
 
       const [stream] = context.streamDestinations;
-      expect(context.mergers.some((merger) => merger.isConnectedTo(stream))).toBe(true);
-      expect(context.mergers.some((merger) => merger.isConnectedTo(context.destination))).toBe(
-        false,
-      );
+      expect(limiterTrim().isConnectedTo(stream)).toBe(true);
+      expect(limiterTrim().isConnectedTo(context.destination)).toBe(false);
       expect(element.play).toHaveBeenCalled();
       expect(engine.hasMediaOutput).toBe(true);
     });
@@ -242,6 +398,90 @@ describe("createAudioEngine", () => {
       expect(onInterruption).toHaveBeenCalledTimes(1);
     });
 
+    it("fades to silence and suspends the context after an interruption", async () => {
+      await engine.play();
+      masterGain().gain.setTargetAtTime.mockClear();
+
+      element.simulateExternalPause();
+
+      expect(masterGain().gain.setTargetAtTime.mock.calls).toEqual([[0, 0, 0.075]]);
+      expect(context.suspend).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(FADE_DURATION_MS);
+      expect(context.suspend).toHaveBeenCalledTimes(1);
+      expect(element.pause).not.toHaveBeenCalled(); // it is the OS that will resume it
+    });
+
+    it("reports when the OS starts the element again, and plays on request", async () => {
+      await engine.play();
+      element.simulateExternalPause();
+      vi.advanceTimersByTime(FADE_DURATION_MS);
+
+      element.simulateExternalPlay();
+      expect(onInterruptionEnd).toHaveBeenCalledTimes(1);
+
+      await engine.play();
+      await Promise.resolve();
+      expect(engine.isPlaying).toBe(true);
+      expect(context.state).toBe("running");
+      expect(onInterruptionEnd).toHaveBeenCalledTimes(1); // not for its own play()
+    });
+
+    it("stays paused if pause was called during the interruption", async () => {
+      await engine.play();
+      element.simulateExternalPause();
+      engine.pause();
+
+      element.simulateExternalPlay();
+
+      expect(onInterruptionEnd).not.toHaveBeenCalled();
+      expect(element.paused).toBe(true);
+    });
+
+    it("ignores the element starting when play was already requested", async () => {
+      await engine.play();
+      element.simulateExternalPause();
+
+      const starting = engine.play(); // the lock-screen button's own handler
+      element.simulateExternalPlay();
+      await starting;
+
+      expect(onInterruptionEnd).not.toHaveBeenCalled();
+      expect(element.pause).not.toHaveBeenCalled(); // the two don't fight
+      expect(engine.isPlaying).toBe(true);
+    });
+
+    it("treats an interruption while starting like any other", async () => {
+      element.play.mockImplementationOnce(() => {
+        queueMicrotask(() => element.simulateExternalPause());
+        return new Promise((_, reject) =>
+          setTimeout(() => reject(new DOMException("interrupted", "AbortError")), 1),
+        );
+      });
+
+      const starting = engine.play();
+      await vi.advanceTimersByTimeAsync(1);
+      await starting;
+
+      expect(onInterruption).toHaveBeenCalledTimes(1);
+      expect(engine.isPlaying).toBe(false);
+      expect(engine.hasMediaOutput).toBe(true);
+    });
+
+    it("honours a pause pressed while the element is still starting", async () => {
+      const starting = engine.play();
+      element.play.mockImplementationOnce(() => {
+        element.paused = false;
+        engine.pause();
+        return Promise.reject(new DOMException("interrupted by pause()", "AbortError"));
+      });
+      await starting;
+
+      expect(engine.isPlaying).toBe(false);
+      expect(engine.hasMediaOutput).toBe(true); // not mistaken for a broken element
+      vi.advanceTimersByTime(FADE_DURATION_MS);
+      expect(element.paused).toBe(true);
+    });
+
     it("falls back to direct output when the element won't play", async () => {
       element.play.mockRejectedValueOnce(new DOMException("blocked", "NotAllowedError"));
       vi.spyOn(console, "warn").mockImplementation(() => {});
@@ -250,9 +490,9 @@ describe("createAudioEngine", () => {
 
       expect(engine.isPlaying).toBe(true);
       expect(engine.hasMediaOutput).toBe(false);
-      expect(context.mergers.some((merger) => merger.isConnectedTo(context.destination))).toBe(
-        true,
-      );
+      // Still through the limiter, and only to the speakers.
+      expect(context.mergers[0].isConnectedTo(context.compressors[0])).toBe(true);
+      expect([...limiterTrim().connections]).toEqual([context.destination]);
     });
   });
 
@@ -325,7 +565,7 @@ describe("createAudioEngine", () => {
     it("routes the master output through a centred balance stage", async () => {
       await engine.init();
 
-      expect(context.mergers[0].isConnectedTo(context.destination)).toBe(true);
+      expect(context.mergers[0].isConnectedTo(context.compressors[0])).toBe(true);
       expect(lastBalanceGains().left.value).toBe(1);
       expect(lastBalanceGains().right.value).toBe(1);
     });
@@ -366,6 +606,21 @@ describe("createAudioEngine", () => {
       vi.advanceTimersByTime(FADE_DURATION_MS);
 
       expect(merger.connections.size).toBe(0);
+    });
+  });
+
+  describe("limiter", () => {
+    it("is the last stage before the output, with the browser's make-up gain undone", async () => {
+      await engine.init();
+
+      const [limiter] = context.compressors;
+      expect(limiter.threshold.value).toBe(-3);
+      expect(limiter.knee.value).toBe(0);
+      expect(limiter.ratio.value).toBe(20);
+      expect(limiter.attack.value).toBe(0.003);
+      expect(limiter.release.value).toBe(0.25);
+      expect(limiterTrim().gain.value).toBeCloseTo(10 ** ((-0.6 * 2.85) / 20));
+      expect(limiterTrim().isConnectedTo(context.destination)).toBe(true);
     });
   });
 
@@ -433,6 +688,7 @@ describe("createAudioEngine", () => {
       expect(filter.frequency.value).toBe(4000);
 
       engine.setChannelFilter("white", { type: "notch" });
+      vi.advanceTimersByTime(FILTER_SWITCH_MS);
       expect(filter.type).toBe("notch");
       expect(generator.isConnectedTo(filter)).toBe(true);
     });
@@ -461,6 +717,7 @@ describe("createAudioEngine", () => {
       const { generator, filter, output } = noiseNodes();
 
       engine.setChannelFilter("white", { type: "none" });
+      vi.advanceTimersByTime(FILTER_SWITCH_MS);
 
       expect(generator.isConnectedTo(output)).toBe(true);
       expect(generator.isConnectedTo(filter)).toBe(false);
@@ -502,6 +759,16 @@ describe("createAudioEngine", () => {
       expect(player.start).toHaveBeenCalled();
     });
 
+    it("applies the recording's own level trim", async () => {
+      const rain = { kind: "recording", url: "/sounds/rain.ogg", volume: 1 };
+      engine.addChannel("rain", { ...rain, gainDb: -20 });
+      engine.addChannel("plain", rain);
+      await settle();
+
+      const levels = context.bufferSources.map((player) => [...player.connections][0].gain.value);
+      expect(levels).toEqual([expect.closeTo(0.1), 1]);
+    });
+
     it("decodes a file only once when a channel is re-added", async () => {
       engine.addChannel("rain", { kind: "recording", url: "/sounds/rain.ogg", volume: 1 });
       await settle();
@@ -513,6 +780,28 @@ describe("createAudioEngine", () => {
       expect(context.bufferSources).toHaveLength(2);
     });
 
+    it("lets go of recordings that have been off for a while, but not ones still on", async () => {
+      const add = async (id) => {
+        engine.addChannel(id, { kind: "recording", url: `/sounds/${id}.ogg`, volume: 1 });
+        await settle();
+      };
+      const remove = (id) => {
+        engine.removeChannel(id);
+        vi.advanceTimersByTime(FADE_DURATION_MS);
+      };
+      for (const id of ["rain", "wind", "fire", "fan"]) await add(id);
+      for (const id of ["wind", "fire", "fan"]) remove(id);
+      expect(fetchArrayBuffer).toHaveBeenCalledTimes(4);
+
+      engine.addChannel("rain-2", { kind: "recording", url: "/sounds/rain.ogg", volume: 1 });
+      await add("fan");
+      await add("fire");
+      expect(fetchArrayBuffer).toHaveBeenCalledTimes(4);
+
+      await add("wind"); // released before the last two, so it has to load again
+      expect(fetchArrayBuffer).toHaveBeenCalledTimes(5);
+    });
+
     it("reports a file that fails to load", async () => {
       const error = new Error("HTTP 404");
       fetchArrayBuffer.mockRejectedValueOnce(error);
@@ -521,6 +810,24 @@ describe("createAudioEngine", () => {
       await settle();
 
       expect(onChannelError).toHaveBeenCalledWith("rain", error);
+    });
+
+    it("removes only the channels that failed to load, so they can be added again", async () => {
+      fetchArrayBuffer.mockRejectedValueOnce(new Error("offline"));
+      const rain = { kind: "recording", url: "/sounds/rain.ogg", volume: 1 };
+      engine.addChannel("rain", rain);
+      engine.addChannel("white", { kind: "noise", color: "white", volume: 1 });
+      await settle();
+      expect(engine.hasChannel("rain")).toBe(true);
+
+      expect(engine.removeFailedChannels()).toBe(true);
+      expect(engine.hasChannel("rain")).toBe(false);
+      expect(engine.hasChannel("white")).toBe(true);
+
+      engine.addChannel("rain", rain);
+      await settle();
+      expect(context.bufferSources).toHaveLength(1);
+      expect(engine.removeFailedChannels()).toBe(false);
     });
 
     it("can be band-passed or notched like noise", () => {
@@ -536,6 +843,7 @@ describe("createAudioEngine", () => {
 
       engine.setChannelFilter("rain", { type: "bandpass" });
       engine.setChannelFrequency("rain", 6000);
+      vi.advanceTimersByTime(FILTER_SWITCH_MS);
 
       expect(filter.type).toBe("bandpass");
       expect(filter.frequency.value).toBe(6000);
@@ -557,6 +865,7 @@ describe("createAudioEngine", () => {
       );
       expect(driftGains).toHaveLength(2);
 
+      await engine.play();
       engine.setDrift(true);
       vi.advanceTimersByTime(8000);
 
@@ -565,6 +874,29 @@ describe("createAudioEngine", () => {
 
       engine.setDrift(false);
       expect(driftGains.map((gain) => gain.gain.value)).toEqual([1, 1]);
+    });
+
+    it("runs only while playing", async () => {
+      const random = vi.fn(() => 0.5);
+      engine = createAudioEngine({ createContext: () => context, random });
+      await engine.init();
+      engine.addChannel("white", { kind: "noise", color: "white", volume: 1 });
+      engine.setDrift(true);
+      vi.advanceTimersByTime(8000);
+      expect(random).not.toHaveBeenCalled();
+
+      await engine.play();
+      vi.advanceTimersByTime(8000);
+      expect(random).toHaveBeenCalledTimes(1);
+
+      engine.pause();
+      vi.advanceTimersByTime(80_000);
+      expect(random).toHaveBeenCalledTimes(1);
+
+      await engine.play();
+      context.simulateStateChange("interrupted");
+      vi.advanceTimersByTime(80_000);
+      expect(random).toHaveBeenCalledTimes(1);
     });
   });
 

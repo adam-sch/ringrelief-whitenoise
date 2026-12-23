@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { FADE_DURATION_MS } from "@/lib/audio/constants";
+import { FADE_DURATION_MS, FILTER_SWITCH_MS } from "@/lib/audio/constants";
 import { createAudioEngine } from "@/lib/audio/engine";
 import { FakeAudioContext, FakeAudioWorkletNode } from "@/lib/audio/testing/fake-audio-context";
 import { createInitialState, mixerReducer } from "./mixer-state";
@@ -71,9 +71,11 @@ describe("syncEngine", () => {
     expect(filter.frequency.value).toBe(4000);
 
     syncEngine(engine, apply(on, { type: "setSoundFilter", id: "white-noise", filter: "notch" }));
+    vi.advanceTimersByTime(FILTER_SWITCH_MS);
     expect(filter.type).toBe("notch");
 
     syncEngine(engine, apply(on, { type: "setSoundFilter", id: "white-noise", filter: "none" }));
+    vi.advanceTimersByTime(FILTER_SWITCH_MS);
     expect(stageInput.isConnectedTo(filter)).toBe(false);
   });
 
@@ -108,6 +110,18 @@ describe("syncEngine", () => {
     expect(engine.isPlaying).toBe(false);
   });
 
+  it("pauses a start that hasn't finished, and doesn't start it twice", async () => {
+    const playing = apply(createInitialState(), { type: "play" });
+    const started = syncEngine(engine, playing);
+    syncEngine(engine, apply(playing, { type: "setMasterVolume", volume: 0.4 }));
+    expect(context.resume).toHaveBeenCalledTimes(1);
+
+    syncEngine(engine, apply(playing, { type: "pause" }));
+    await started;
+
+    expect(engine.isPlaying).toBe(false);
+  });
+
   it("adds recordings by URL and applies their filter", async () => {
     const sounds = [{ id: "rain", label: "Rain", kind: "recording", url: "/sounds/rain.ogg" }];
     const fetchArrayBuffer = vi.fn(async () => new ArrayBuffer(8));
@@ -127,10 +141,53 @@ describe("syncEngine", () => {
       ),
       sounds,
     );
+    vi.advanceTimersByTime(FILTER_SWITCH_MS);
 
     const filter = context.filters.find((node) => !node.type.endsWith("shelf"));
     expect(filter.type).toBe("notch");
     expect(filter.frequency.value).toBe(6000);
+  });
+
+  it("retries a failed recording on the next Play, not on every change", async () => {
+    const sounds = [{ id: "rain", label: "Rain", kind: "recording", url: "/sounds/rain.ogg" }];
+    const fetchArrayBuffer = vi.fn(async () => Promise.reject(new Error("offline")));
+    engine = createAudioEngine({ createContext: () => context, fetchArrayBuffer });
+    await engine.init();
+    const playing = apply(
+      createInitialState(sounds),
+      { type: "toggleSound", id: "rain" },
+      { type: "play" },
+    );
+    await syncEngine(engine, playing, sounds);
+    await vi.advanceTimersByTimeAsync(0);
+
+    syncEngine(engine, apply(playing, { type: "setMasterVolume", volume: 0.4 }), sounds);
+    const paused = apply(playing, { type: "pause" });
+    syncEngine(engine, paused, sounds);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(fetchArrayBuffer).toHaveBeenCalledTimes(1);
+
+    await syncEngine(engine, apply(paused, { type: "play" }), sounds);
+    expect(fetchArrayBuffer).toHaveBeenCalledTimes(2);
+  });
+
+  it("passes a recording's own level trim from the catalog, if it has one", () => {
+    const recording = { label: "Rain", kind: "recording", url: "/sounds/rain.ogg" };
+    const sounds = [
+      { ...recording, id: "loud", gainDb: -7.5 },
+      { ...recording, id: "plain" },
+    ];
+    const addChannel = vi.spyOn(engine, "addChannel").mockImplementation(() => {});
+    const on = apply(
+      createInitialState(sounds),
+      { type: "toggleSound", id: "loud" },
+      { type: "toggleSound", id: "plain" },
+    );
+
+    syncEngine(engine, on, sounds);
+
+    expect(addChannel).toHaveBeenCalledWith("loud", expect.objectContaining({ gainDb: -7.5 }));
+    expect(addChannel.mock.calls[1][1].gainDb).toBeUndefined();
   });
 
   it("applies tone and pitch shift to a playing recording", async () => {

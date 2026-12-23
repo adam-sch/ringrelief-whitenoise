@@ -60,7 +60,7 @@ Owner tags: **[You]** = Adam · **[Claude]** = Claude Code · **[Both]** = needs
 - [ ] **[You]** Try Claude's corner; keep, change, or drop each feature
 - [x] **[Claude]** Pitch shift for recordings, darker/brighter tone for every sound except the pure tone (ADR 0005)
 - [x] **[Claude]** Frequency matching: guided "Find my pitch" on the Pure tone card (decision 25)
-- [ ] **[Both]** Volume cap (Phase 6)
+- [x] **[Claude]** Volume cap per device, output limiter, slow rise of the master volume (Phase 6, ADR 0007)
 - [x] **[Claude]** Always-on hosting on hamhub with HTTPS via Tailscale Serve (PLAN §7, decision 18)
 - [x] **[Claude]** CI: GitHub Actions runs `pnpm check` and `pnpm build` on every PR
 - [x] **[Claude]** PWA manifest and home-screen icons (decision 27)
@@ -76,6 +76,6 @@ Owner tags: **[You]** = Adam · **[Claude]** = Claude Code · **[Both]** = needs
 
 - [ ] **[You]** Try it on your Android phone at `https://hamhub.taileaf539.ts.net` (Tailscale on)
 - [ ] **[You]** Check that playback continues on Android with the screen off
-- [x] **[Claude]** Handle the OS suspending audio (phone call, other app): the mixer now shows Play again
+- [x] **[Claude]** Handle the OS suspending audio (phone call, other app): playback resumes by itself when the interruption ends
 - [x] **[Claude]** Media Session lock-screen controls via a media-element output (ADR 0004)
 - [ ] **[You]** On the phone: lock-screen controls appear, and play/pause from them works

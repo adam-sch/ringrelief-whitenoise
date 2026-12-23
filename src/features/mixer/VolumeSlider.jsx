@@ -13,16 +13,17 @@ export function describePercent(percent) {
 }
 
 /**
- * @param {{ label: string, value: number, onChange: (volume: number) => void }} props
- *   value is 0–1; shown as a percentage, to a tenth when set that finely
+ * @param {{ label: string, value: number, max?: number, onChange: (volume: number) => void }} props
+ *   value and max are 0–1; shown as percentages, to a tenth when set that finely
  */
-export function VolumeSlider({ label, value, onChange }) {
+export function VolumeSlider({ label, value, max = 1, onChange }) {
   const id = useId();
   const percent = roundToStep(value * 100, 0.1);
+  const maxPercent = roundToStep(max * 100, 0.1);
   const name = label.toLowerCase();
 
   /** @param {number} next percent */
-  const setPercent = (next) => onChange(clamp(next, 0, 100) / 100);
+  const setPercent = (next) => onChange(clamp(next, 0, maxPercent) / 100);
 
   return (
     <ControlRow
@@ -43,7 +44,7 @@ export function VolumeSlider({ label, value, onChange }) {
           <button
             type="button"
             aria-label={`Raise ${name} by 1%`}
-            disabled={percent >= 100}
+            disabled={percent >= maxPercent}
             onClick={() => setPercent(roundToStep(percent + 1, 0.1))}
             className={nudgeButtonClass}
           >
@@ -55,7 +56,7 @@ export function VolumeSlider({ label, value, onChange }) {
       <Slider
         id={id}
         min={0}
-        max={100}
+        max={maxPercent}
         step={1}
         fineStep={0.1}
         tick={1}

@@ -82,6 +82,14 @@ class FakeBiquadFilterNode extends FakeAudioNode {
   gain = new FakeAudioParam(0);
 }
 
+class FakeDynamicsCompressorNode extends FakeAudioNode {
+  threshold = new FakeAudioParam(-24);
+  knee = new FakeAudioParam(30);
+  ratio = new FakeAudioParam(12);
+  attack = new FakeAudioParam(0.003);
+  release = new FakeAudioParam(0.25);
+}
+
 class FakeChannelSplitterNode extends FakeAudioNode {
   constructor(context, numberOfOutputs) {
     super(context);
@@ -108,14 +116,15 @@ export class FakeAudioWorkletNode extends FakeAudioNode {
 }
 
 /**
- * Stands in for an `<audio>` element. `pause()` fires `pause` asynchronously, as browsers
- * do; `simulateExternalPause()` pauses it the way the OS would.
+ * Stands in for an `<audio>` element. `play()` and `pause()` fire their events
+ * asynchronously, as browsers do; the `simulateExternal…()` methods act as the OS would.
  */
 export class FakeMediaElement extends EventTarget {
   srcObject = null;
   paused = true;
   play = vi.fn(async () => {
     this.paused = false;
+    queueMicrotask(() => this.dispatchEvent(new Event("play")));
   });
   pause = vi.fn(() => {
     this.paused = true;
@@ -125,6 +134,11 @@ export class FakeMediaElement extends EventTarget {
   simulateExternalPause() {
     this.paused = true;
     this.dispatchEvent(new Event("pause"));
+  }
+
+  simulateExternalPlay() {
+    this.paused = false;
+    this.dispatchEvent(new Event("play"));
   }
 }
 
@@ -158,6 +172,7 @@ export class FakeAudioContext extends EventTarget {
   bufferSources = [];
   splitters = [];
   mergers = [];
+  compressors = [];
 
   resume = vi.fn(async () => {
     this.state = "running";
@@ -203,6 +218,12 @@ export class FakeAudioContext extends EventTarget {
   createChannelMerger(numberOfInputs = 6) {
     const node = new FakeChannelMergerNode(this, numberOfInputs);
     this.mergers.push(node);
+    return node;
+  }
+
+  createDynamicsCompressor() {
+    const node = new FakeDynamicsCompressorNode(this);
+    this.compressors.push(node);
     return node;
   }
 

@@ -1,7 +1,13 @@
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { FakeAudioContext, FakeAudioWorkletNode } from "@/lib/audio/testing/fake-audio-context";
+import { FADE_DURATION_MS } from "@/lib/audio/constants";
+import {
+  FakeAudioContext,
+  FakeAudioWorkletNode,
+  FakeMediaElement,
+  withMediaStream,
+} from "@/lib/audio/testing/fake-audio-context";
 import Mixer from "./Mixer";
 import { createInitialState, mixerReducer } from "./mixer-state";
 import { STORAGE_KEY, toMix } from "./mixer-storage";
@@ -129,6 +135,128 @@ describe("Mixer", () => {
     expect(screen.getByRole("button", { name: "Play" })).toBeInTheDocument();
   });
 
+  describe("when a call interrupts playback", () => {
+    /** @type {FakeMediaElement} */
+    let element;
+    let user;
+
+    beforeEach(async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      element = new FakeMediaElement();
+      vi.stubGlobal(
+        "Audio",
+        class {
+          constructor() {
+            return element;
+          }
+        },
+      );
+      const PlainContext = globalThis.AudioContext;
+      vi.stubGlobal(
+        "AudioContext",
+        class extends PlainContext {
+          constructor() {
+            super();
+            withMediaStream(this);
+          }
+        },
+      );
+      user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+      render(<Mixer />);
+      await user.click(screen.getByRole("button", { name: "Play" }));
+      await user.click(screen.getByRole("button", { name: "Stop after 15 minutes" }));
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    /** Long enough for the fade-out and the suspend after it. */
+    const interrupt = () =>
+      act(async () => {
+        element.simulateExternalPause();
+        await vi.advanceTimersByTimeAsync(FADE_DURATION_MS);
+      });
+    const endInterruption = () => act(async () => element.simulateExternalPlay());
+
+    it("keeps the sleep timer and resumes by itself afterwards", async () => {
+      await interrupt();
+      expect(screen.getByRole("button", { name: "Play" })).toBeInTheDocument();
+      expect(screen.getByRole("timer")).toBeInTheDocument();
+      expect(contexts[0].state).toBe("suspended");
+
+      await act(() => vi.advanceTimersByTimeAsync(5 * 60_000));
+      await endInterruption();
+
+      expect(screen.getByRole("button", { name: "Pause" })).toBeInTheDocument();
+      expect(contexts[0].state).toBe("running");
+      // The fade is planned again for the same end time, now about 10 minutes away.
+      const fadeGain = contexts[0].gains[1].gain;
+      expect(fadeGain.setTargetAtTime).toHaveBeenLastCalledWith(0, expect.closeTo(540, -1), 12);
+    });
+
+    it("stays paused if the sleep timer ran out meanwhile", async () => {
+      await interrupt();
+      await act(() => vi.advanceTimersByTimeAsync(16 * 60_000));
+      expect(screen.queryByRole("timer")).not.toBeInTheDocument();
+
+      await endInterruption();
+
+      expect(screen.getByRole("button", { name: "Play" })).toBeInTheDocument();
+      expect(contexts[0].state).toBe("suspended");
+    });
+
+    it("goes by the clock when the page's timers were held back", async () => {
+      await interrupt();
+      vi.setSystemTime(Date.now() + 16 * 60_000); // the timer callback hasn't run
+
+      await endInterruption();
+      expect(screen.getByRole("button", { name: "Play" })).toBeInTheDocument();
+      expect(contexts[0].state).toBe("suspended");
+    });
+
+    it("plays on request even though the sleep timer has run out", async () => {
+      await interrupt();
+      vi.setSystemTime(Date.now() + 16 * 60_000);
+
+      await user.click(screen.getByRole("button", { name: "Play" }));
+      await act(() => vi.advanceTimersByTimeAsync(1000));
+
+      expect(screen.getByRole("button", { name: "Pause" })).toBeInTheDocument();
+      expect(screen.queryByRole("timer")).not.toBeInTheDocument();
+    });
+
+    it("stays paused after a deliberate pause", async () => {
+      await interrupt();
+      await user.click(screen.getByRole("button", { name: "Play" }));
+      await user.click(await screen.findByRole("button", { name: "Pause" }));
+      await act(() => vi.advanceTimersByTimeAsync(FADE_DURATION_MS));
+
+      await endInterruption();
+
+      expect(screen.getByRole("button", { name: "Play" })).toBeInTheDocument();
+      expect(element.paused).toBe(true);
+    });
+
+    it("lets a lock-screen pause during the interruption stop it from resuming", async () => {
+      cleanup();
+      const handlers = {};
+      vi.stubGlobal("navigator", {
+        mediaSession: { setActionHandler: (action, handler) => (handlers[action] = handler) },
+      });
+      render(<Mixer />);
+      await user.click(screen.getByRole("button", { name: "Play" }));
+      await screen.findByRole("button", { name: "Pause" });
+      await interrupt();
+      act(() => handlers.pause());
+
+      await endInterruption();
+
+      expect(screen.getByRole("button", { name: "Play" })).toBeInTheDocument();
+      expect(element.paused).toBe(true);
+    });
+  });
+
   it("applies volume changes to the playing engine", async () => {
     const user = userEvent.setup();
     render(<Mixer />);
@@ -170,7 +298,7 @@ describe("Mixer", () => {
       "aria-valuetext",
       "1000 Hz",
     );
-    expect(filter.type).toBe("notch");
+    await waitFor(() => expect(filter.type).toBe("notch"));
     const [stageInput] = context.workletNodes[0].connections;
     expect(stageInput.isConnectedTo(filter)).toBe(true);
 
@@ -234,6 +362,82 @@ describe("Mixer", () => {
     );
   });
 
+  describe("maximum volume", () => {
+    const masterSlider = () => screen.getByRole("slider", { name: "Master volume" });
+    const setMaster = (percent) =>
+      act(() => {
+        fireEvent.change(masterSlider(), { target: { value: String(percent) } });
+      });
+
+    it("is off by default; once set, the master slider can't go above it", async () => {
+      const user = userEvent.setup();
+      render(<Mixer />);
+      expect(masterSlider()).toHaveAttribute("max", "100");
+      setMaster(40);
+
+      await user.click(screen.getByRole("button", { name: "Set 40% as maximum volume" }));
+
+      expect(screen.getByText("Maximum volume: 40%")).toBeInTheDocument();
+      expect(masterSlider()).toHaveAttribute("max", "40");
+      setMaster(90);
+      expect(masterSlider()).toHaveAttribute("aria-valuetext", "40%");
+      setMaster(30);
+      expect(masterSlider()).toHaveAttribute("aria-valuetext", "30%");
+
+      await user.click(screen.getByRole("button", { name: "Remove maximum" }));
+      expect(masterSlider()).toHaveAttribute("aria-valuetext", "30%");
+      setMaster(90);
+      expect(masterSlider()).toHaveAttribute("aria-valuetext", "90%");
+    });
+
+    it("is remembered on the device but never saved with the mix", async () => {
+      const user = userEvent.setup();
+      const { unmount } = render(<Mixer />);
+      await user.click(screen.getByRole("button", { name: "Set 50% as maximum volume" }));
+      expect(localStorage.getItem("ringrelief:volume-cap:v1")).toBe("0.5");
+      fireEvent.change(masterSlider(), { target: { value: "40" } });
+      fireEvent(window, new Event("pagehide")); // saves at once
+      expect(Object.keys(JSON.parse(localStorage.getItem(STORAGE_KEY))).sort()).toEqual([
+        "drift",
+        "masterBalance",
+        "masterVolume",
+        "sounds",
+      ]);
+
+      unmount();
+      render(<Mixer />);
+      expect(screen.getByText("Maximum volume: 50%")).toBeInTheDocument();
+    });
+
+    it("says so when the maximum can't be saved", async () => {
+      const user = userEvent.setup();
+      render(<Mixer />);
+      const setItem = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+        throw new Error("full");
+      });
+      await user.click(screen.getByRole("button", { name: /as maximum volume/ }));
+      setItem.mockRestore();
+      expect(screen.getByRole("alert")).toHaveTextContent("Not saved");
+    });
+
+    it("holds playback to the maximum, and removing it doesn't make it louder", async () => {
+      localStorage.setItem("ringrelief:volume-cap:v1", "0.2");
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({ masterVolume: 1 }));
+      const user = userEvent.setup();
+      render(<Mixer />);
+      expect(masterSlider()).toHaveAttribute("aria-valuetext", "20%");
+      await user.click(screen.getByRole("button", { name: "Play" }));
+      await screen.findByRole("button", { name: "Pause" });
+      const master = contexts[0].gains[0].gain;
+      expect(master.value).toBeCloseTo(0.2 ** 3);
+
+      await user.click(screen.getByRole("button", { name: "Remove maximum" }));
+
+      expect(master.value).toBeCloseTo(0.2 ** 3);
+      expect(masterSlider()).toHaveAttribute("aria-valuetext", "20%");
+    });
+  });
+
   it("shows an error if audio can't start", async () => {
     vi.stubGlobal(
       "AudioContext",
@@ -249,6 +453,71 @@ describe("Mixer", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("Audio could not start: blocked");
     expect(screen.getByRole("button", { name: "Play" })).toBeInTheDocument();
   });
+
+  it("tries a recording that failed to load again once back online", async () => {
+    const fetch = vi.fn(async () => Promise.reject(new Error("no connection")));
+    vi.stubGlobal("fetch", fetch);
+    const user = userEvent.setup();
+    render(<Mixer />);
+    await user.click(screen.getByRole("button", { name: "Steady spring rain in a city" }));
+    await user.click(screen.getByRole("button", { name: "Play" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Steady spring rain in a city could not be loaded: no connection",
+    );
+    expect(contexts[0].bufferSources).toHaveLength(0);
+
+    fetch.mockResolvedValue({ ok: true, arrayBuffer: async () => new ArrayBuffer(8) });
+    act(() => {
+      window.dispatchEvent(new Event("online"));
+    });
+
+    await waitFor(() => expect(contexts[0].bufferSources).toHaveLength(1));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+
+    act(() => {
+      window.dispatchEvent(new Event("online")); // nothing left to retry
+    });
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it("plays a tone at its stored volume, however new tones start", async () => {
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({ sounds: { tone: { enabled: true, volume: 0.5 } } }),
+    );
+    const user = userEvent.setup();
+    render(<Mixer />);
+    expect(
+      within(soundSection("Pure tone")).getByRole("slider", { name: "Volume" }),
+    ).toHaveAttribute("aria-valuetext", "50%");
+
+    await user.click(screen.getByRole("button", { name: "Play" }));
+    await screen.findByRole("button", { name: "Pause" });
+
+    // oscillator → drift → channel gain, with no level change of its own on the way
+    const [oscillator] = contexts[0].oscillators;
+    const [drift] = oscillator.connections;
+    const [channelGain] = drift.connections;
+    expect(drift.gain.value).toBe(1);
+    expect(channelGain.gain.value).toBeCloseTo(0.125);
+  });
+
+  it("shows an error thrown while the engine is being updated", async () => {
+    const user = userEvent.setup();
+    render(<Mixer />);
+    await user.click(screen.getByRole("button", { name: "Play" }));
+    contexts[0].createOscillator = () => {
+      throw new Error("no more nodes");
+    };
+
+    await user.click(screen.getByRole("button", { name: "Pure tone" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Audio playback failed: no more nodes",
+    );
+    expect(screen.getByRole("button", { name: "Pause" })).toBeInTheDocument();
+  });
+
   it("shifts a recording's pitch and tilts its tone", async () => {
     const user = userEvent.setup();
     render(<Mixer />);

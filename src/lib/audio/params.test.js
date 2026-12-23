@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { MAX_FREQUENCY, MIN_FREQUENCY } from "./constants";
-import { clampFrequency, volumeToGain } from "./params";
+import { clampFrequency, dbToGain, volumeToGain } from "./params";
 
 describe("volumeToGain", () => {
   it("maps the ends of the range to silence and unity gain", () => {
@@ -21,6 +21,14 @@ describe("volumeToGain", () => {
   it("rejects non-numeric input", () => {
     expect(() => volumeToGain(Number.NaN)).toThrow(RangeError);
     expect(() => volumeToGain(undefined)).toThrow(RangeError);
+  });
+});
+
+describe("dbToGain", () => {
+  it("converts decibels to a linear gain", () => {
+    expect(dbToGain(0)).toBe(1);
+    expect(dbToGain(-20)).toBeCloseTo(0.1);
+    expect(() => dbToGain(Number.NaN)).toThrow(RangeError);
   });
 });
 

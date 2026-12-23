@@ -28,7 +28,7 @@ describe("createInitialState", () => {
     });
     expect(state.sounds.tone).toEqual({
       enabled: false,
-      volume: 0.5,
+      volume: 0.33, // lower than the rest: a pure tone is hotter
       balance: 0,
       frequency: DEFAULT_FREQUENCY,
     });
@@ -130,14 +130,18 @@ describe("Claude's corner actions", () => {
     expect(state.sounds["white-noise"].filter).toBe("none");
   });
 
-  it("loads a mix without changing playback", () => {
-    const playing = mixerReducer(createInitialState(), { type: "play" });
+  it("loads a mix without changing playback, master volume, or master balance", () => {
+    let playing = mixerReducer(createInitialState(), { type: "play" });
+    playing = mixerReducer(playing, { type: "setMasterVolume", volume: 0.3 });
+    playing = mixerReducer(playing, { type: "setMasterBalance", balance: -0.5 });
     const { playing: _playing, ...mix } = createInitialState();
-    mix.masterVolume = 0.2;
+    Object.assign(mix, { masterVolume: 1, masterBalance: 0.8, drift: true });
 
     const state = mixerReducer(playing, { type: "loadMix", mix });
 
     expect(state.playing).toBe(true);
-    expect(state.masterVolume).toBe(0.2);
+    expect(state.masterVolume).toBe(0.3);
+    expect(state.masterBalance).toBe(-0.5);
+    expect(state.drift).toBe(true);
   });
 });

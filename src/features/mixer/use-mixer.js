@@ -12,9 +12,26 @@ import { loadStars } from "./sound-browser";
 import { syncEngine } from "./sync-engine";
 import { usePersistedMix } from "./use-persisted-mix";
 import { useSavedData } from "./use-saved-data";
+import { loadVolumeCap, storeVolumeCap } from "./volume-cap";
 
 /** The sleep timer fades out over its last minute. */
 export const SLEEP_FADE_SECONDS = 60;
+
+/**
+ * Runs `syncEngine` and reports both ways it can fail: by throwing, or by returning a
+ * `play()` that fails later.
+ *
+ * @param {ReturnType<typeof createAudioEngine>} engine
+ * @param {import("./mixer-state").MixerState} state
+ * @param {(message: string) => void} onError
+ */
+async function applyState(engine, state, onError) {
+  try {
+    await syncEngine(engine, state);
+  } catch (cause) {
+    onError(`Audio playback failed: ${cause.message}`);
+  }
+}
 
 /**
  * @returns {{ mix: unknown } | null} null when the address holds no mix link; `mix` is
@@ -64,6 +81,8 @@ export function useMixer() {
   const [sharedLink, setSharedLink] = useState(readSharedLink);
   /** Name of the saved mix last loaded, shown on the lock screen. */
   const [mixName, setMixName] = useState(/** @type {string | null} */ (null));
+  /** The most the master volume can be set to on this device, or null for no limit. */
+  const [volumeCap, setVolumeCap] = useState(() => loadVolumeCap(storage));
 
   /** @param {import("./mixer-state").MixerAction} action */
   function dispatch(action) {
@@ -79,10 +98,24 @@ export function useMixer() {
     if (!engine?.isInitialized) {
       return;
     }
-    Promise.resolve(syncEngine(engine, state)).catch((cause) => {
-      setError(`Audio playback failed: ${cause.message}`);
-    });
-  }, [state]);
+    engine.setVolumeCap(volumeCap ?? 1); // before syncing, which may start playback
+    applyState(engine, state, setError);
+  }, [state, volumeCap]);
+
+  // Back online: try the recordings that could not be loaded again.
+  const onOnline = useEffectEvent(() => {
+    const engine = engineRef.current;
+    if (!engine?.isInitialized || !engine.removeFailedChannels()) {
+      return;
+    }
+    setError(null); // it comes back if they fail again
+    applyState(engine, state, setError);
+  });
+  useEffect(() => {
+    const handleOnline = () => onOnline();
+    window.addEventListener("online", handleOnline);
+    return () => window.removeEventListener("online", handleOnline);
+  }, []);
 
   useEffect(() => {
     return () => {
@@ -128,6 +161,15 @@ export function useMixer() {
     const endTimer = setTimeout(() => onSleepTimerEnd(), remaining * 1000);
     return () => clearTimeout(endTimer);
   }, [sleepEndsAt, state.playing]);
+
+  // The browser started the audio again after an interruption (a call ended): carry on,
+  // unless the sleep timer ran out meanwhile. The engine keeps one callback for its whole
+  // life, so it goes through a ref to an Effect Event, which sees the latest state.
+  const interruptionEndRef = useRef(() => {});
+  const onInterruptionEnd = useEffectEvent(() => (isSleepTimerOver() ? pause() : play()));
+  useEffect(() => {
+    interruptionEndRef.current = () => onInterruptionEnd();
+  }, []);
 
   // Lock-screen / notification controls. The handlers are Effect Events: they always see
   // the latest play(), but changing it doesn't re-run the effect. The effect re-runs only
@@ -248,7 +290,15 @@ export function useMixer() {
     loadMix(savedMixes[next].name);
   }
 
+  /** Page timers can run late in the background, so check the clock, not the timer. */
+  function isSleepTimerOver() {
+    return sleepEndsAt !== null && Date.now() >= sleepEndsAt;
+  }
+
   function pause() {
+    // Told directly, because after an interruption `state.playing` is already false: this
+    // is what keeps the engine from resuming by itself.
+    if (engineRef.current?.isInitialized) engineRef.current.pause();
     setSleepEndsAt(null);
     dispatch({ type: "pause" });
   }
@@ -264,12 +314,26 @@ export function useMixer() {
     setSleepEndsAt(null);
   }
 
+  /** @param {number | null} cap */
+  function changeVolumeCap(cap) {
+    reportSaved("volumeCap", storeVolumeCap(cap, storage));
+    setVolumeCap(cap);
+  }
+
+  /** @param {number} volume */
+  function setMasterVolume(volume) {
+    dispatch({ type: "setMasterVolume", volume: Math.min(volume, volumeCap ?? 1) });
+  }
+
   async function play() {
+    if (isSleepTimerOver()) setSleepEndsAt(null); // or it would pause again at once
     try {
       engineRef.current ??= createAudioEngine({
         // The browser stopped the audio (a call, another app): show it as paused, so the
-        // button offers Play rather than a Pause that does nothing.
-        onInterruption: () => pause(),
+        // button offers Play rather than a Pause that does nothing. The sleep timer
+        // keeps its end time.
+        onInterruption: () => dispatch({ type: "pause" }),
+        onInterruptionEnd: () => interruptionEndRef.current(),
         onChannelError: (id, cause) => {
           const label = SOUNDS.find((sound) => sound.id === id)?.label ?? id;
           setError(`${label} could not be loaded: ${cause.message}`);
@@ -297,7 +361,13 @@ export function useMixer() {
     },
     savingFailed,
     togglePlayback,
-    setMasterVolume: (volume) => dispatch({ type: "setMasterVolume", volume }),
+    setMasterVolume,
+    volumeCap,
+    setVolumeCap: () => changeVolumeCap(state.masterVolume),
+    removeVolumeCap: () => {
+      setMasterVolume(state.masterVolume); // so that removing the cap can't make it louder
+      changeVolumeCap(null);
+    },
     setMasterBalance: (balance) => dispatch({ type: "setMasterBalance", balance }),
     toggleSound: (id) => dispatch({ type: "toggleSound", id }),
     setSoundVolume: (id, volume) => dispatch({ type: "setSoundVolume", id, volume }),

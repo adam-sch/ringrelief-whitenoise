@@ -11,6 +11,7 @@ import { SleepTimer } from "./SleepTimer";
 import { SoundControl } from "./SoundControl";
 import { SoundsSection } from "./SoundsSection";
 import { useMixer } from "./use-mixer";
+import { VolumeCap } from "./VolumeCap";
 import { VolumeSlider } from "./VolumeSlider";
 
 /**
@@ -53,6 +54,9 @@ export default function Mixer() {
     acceptSharedMix,
     dismissSharedMix,
     setDrift,
+    volumeCap,
+    setVolumeCap,
+    removeVolumeCap,
   } = useMixer();
   const shareUrl = `${window.location.origin}${window.location.pathname}${encodeMixFragment(toMix(state))}`;
 
@@ -88,7 +92,12 @@ export default function Mixer() {
         >
           {state.playing ? "Pause" : "Play"}
         </button>
-        <VolumeSlider label="Master volume" value={state.masterVolume} onChange={setMasterVolume} />
+        <VolumeSlider
+          label="Master volume"
+          value={Math.min(state.masterVolume, volumeCap ?? 1)}
+          max={volumeCap ?? 1}
+          onChange={setMasterVolume}
+        />
       </section>
 
       {sharedLink && (
@@ -136,6 +145,13 @@ export default function Mixer() {
         label="Master balance"
         value={state.masterBalance}
         onChange={setMasterBalance}
+      />
+
+      <VolumeCap
+        cap={volumeCap}
+        volume={state.masterVolume}
+        onSet={setVolumeCap}
+        onRemove={removeVolumeCap}
       />
 
       <SleepTimer endsAt={sleepEndsAt} onStart={startSleepTimer} onCancel={cancelSleepTimer} />

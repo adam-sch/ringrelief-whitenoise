@@ -12,12 +12,14 @@
  * @param {() => HTMLAudioElement} [options.createElement] injectable for tests
  * @param {() => void} [options.onExternalPause] called when something other than
  *   `pause()` pauses the element (the OS during a call, the browser's own controls)
+ * @param {() => void} [options.onExternalPlay] called when something other than `play()`
+ *   starts the element, e.g. the browser once that call is over
  * @returns {{ input: AudioNode, play: () => Promise<void>, pause: () => void, dispose: () => void } | null}
  *   null when the browser can't route Web Audio into a media element
  */
 export function createMediaOutput(
   context,
-  { createElement = () => new Audio(), onExternalPause } = {},
+  { createElement = () => new Audio(), onExternalPause, onExternalPlay } = {},
 ) {
   if (typeof context.createMediaStreamDestination !== "function") {
     return null;
@@ -25,15 +27,22 @@ export function createMediaOutput(
   const destination = context.createMediaStreamDestination();
   const element = createElement();
   element.srcObject = destination.stream;
-  // The pause event arrives asynchronously, so track intent rather than "is pausing".
+  // Events arrive asynchronously, so compare intent with what the element is doing now:
+  // an event that no longer matches is a late one from our own play() or pause().
   let wantPlaying = false;
   const handlePause = () => {
-    if (wantPlaying) {
+    if (wantPlaying && element.paused) {
       wantPlaying = false;
       onExternalPause?.();
     }
   };
+  const handlePlay = () => {
+    if (!wantPlaying && !element.paused) {
+      onExternalPlay?.();
+    }
+  };
   element.addEventListener("pause", handlePause);
+  element.addEventListener("play", handlePlay);
 
   return {
     input: destination,
@@ -48,11 +57,13 @@ export function createMediaOutput(
     },
     pause() {
       wantPlaying = false;
-      element.pause();
+      // Left alone if the OS paused it, so the OS still counts it as its own to resume.
+      if (!element.paused) element.pause();
     },
     dispose() {
       wantPlaying = false;
       element.removeEventListener("pause", handlePause);
+      element.removeEventListener("play", handlePlay);
       element.pause();
       element.srcObject = null;
       destination.disconnect();
