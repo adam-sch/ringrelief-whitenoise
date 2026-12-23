@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { createInitialState } from "./mixer-state";
-import { loadMixerState, saveMixerState, STORAGE_KEY } from "./mixer-storage";
+import {
+  countMissingSounds,
+  loadMixerState,
+  parseMix,
+  saveMixerState,
+  STORAGE_KEY,
+} from "./mixer-storage";
 
 describe("mixer storage", () => {
   it("returns defaults when nothing is saved", () => {
@@ -60,6 +66,28 @@ describe("mixer storage", () => {
     expect(loaded.sounds).not.toHaveProperty("rain");
   });
 
+  it("accepts only real filter widths, not inherited names", () => {
+    const widthOf = (width) =>
+      parseMix({ sounds: { "pink-noise": { width } } }).sounds["pink-noise"].width;
+
+    expect(widthOf("narrow")).toBe("narrow");
+    expect(widthOf("toString")).toBe("medium");
+    expect(widthOf(["narrow"])).toBe("medium");
+    expect(widthOf({ toString: 1, valueOf: 1 })).toBe("medium");
+  });
+
+  it("counts the sounds a mix had on that no longer exist", () => {
+    const sounds = {
+      gone: { enabled: true },
+      "gone-too": { enabled: true },
+      "gone-but-off": { enabled: false },
+      "pink-noise": { enabled: true },
+    };
+    expect(countMissingSounds({ sounds })).toBe(2);
+    expect(countMissingSounds({ sounds: "junk" })).toBe(0);
+    expect(countMissingSounds(null)).toBe(0);
+  });
+
   it("fills in settings added since the data was saved", () => {
     // Saved before noise sounds had a filter.
     localStorage.setItem(
@@ -95,6 +123,7 @@ describe("mixer storage", () => {
     };
 
     expect(loadMixerState(broken)).toEqual(createInitialState());
-    expect(() => saveMixerState(createInitialState(), broken)).not.toThrow();
+    expect(saveMixerState(createInitialState(), broken)).toBe(false);
+    expect(saveMixerState(createInitialState())).toBe(true);
   });
 });

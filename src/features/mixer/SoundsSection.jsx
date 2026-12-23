@@ -4,10 +4,9 @@ import { SoundBrowser } from "./SoundBrowser";
 import {
   categoriesWithSounds,
   isStarred,
-  loadStars,
   mainScreenSounds,
   soundsIn,
-  storeStars,
+  withStar,
 } from "./sound-browser";
 
 /**
@@ -18,10 +17,10 @@ import {
  * @param {object} props
  * @param {(id: string) => boolean} props.isOn
  * @param {(id: string) => void} props.onToggle
+ * @param {import("./sound-browser").Stars} props.stars
+ * @param {(change: (stars: import("./sound-browser").Stars) => import("./sound-browser").Stars) => void} props.onStarsChange
  */
-export function SoundsSection({ isOn, onToggle }) {
-  // Lazy initial state: loadStars runs once, on the first render, not on every render.
-  const [stars, setStars] = useState(loadStars);
+export function SoundsSection({ isOn, onToggle, stars, onStarsChange }) {
   const [browser, setBrowser] = useState({
     open: false,
     category: /** @type {string|null} */ (null),
@@ -29,15 +28,8 @@ export function SoundsSection({ isOn, onToggle }) {
 
   /** @param {import("@/data/sounds").Sound} sound */
   function toggleStar(sound) {
-    const next = { ...stars };
     const starred = !isStarred(sound, stars);
-    if (starred === isStarred(sound, {})) {
-      delete next[sound.id]; // back to the default: nothing to remember
-    } else {
-      next[sound.id] = starred;
-    }
-    setStars(next);
-    storeStars(next);
+    onStarsChange((current) => withStar(current, sound, starred));
   }
 
   return (

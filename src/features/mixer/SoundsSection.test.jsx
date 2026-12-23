@@ -1,16 +1,20 @@
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { beforeEach, describe, expect, it } from "vitest";
 import { SOUNDS } from "@/data/sounds";
 import { STARS_STORAGE_KEY } from "./sound-browser";
 import { SoundsSection } from "./SoundsSection";
+import { useSavedData } from "./use-saved-data";
 
 function Harness() {
   const [on, setOn] = useState(() => new Set());
+  const { stars, changeStars } = useSavedData();
   return (
     <SoundsSection
       isOn={(id) => on.has(id)}
+      stars={stars}
+      onStarsChange={changeStars}
       onToggle={(id) =>
         setOn((current) => {
           const next = new Set(current);
@@ -86,6 +90,21 @@ describe("SoundsSection", () => {
     await user.clear(sheet.getByRole("searchbox", { name: "Search sounds" }));
     await user.type(sheet.getByRole("searchbox", { name: "Search sounds" }), "zzz");
     expect(sheet.getByText("No sounds match “zzz”.")).toBeInTheDocument();
+  });
+
+  it("closes on a tap outside the sheet, and starts the next search empty", async () => {
+    const user = userEvent.setup();
+    render(<Harness />);
+    const open = () =>
+      user.click(screen.getByRole("button", { name: `Browse all ${SOUNDS.length}` }));
+    await open();
+    await user.type(screen.getByRole("searchbox", { name: "Search sounds" }), "airplane");
+
+    fireEvent.click(browser()); // the dialog element itself is the backdrop
+    expect(screen.queryByRole("dialog")).toBeNull();
+
+    await open();
+    expect(screen.getByRole("searchbox", { name: "Search sounds" })).toHaveValue("");
   });
 
   it("stars a sound onto the main screen and remembers it", async () => {

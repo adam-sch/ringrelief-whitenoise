@@ -4,6 +4,7 @@ import { SOUNDS } from "@/data/sounds";
 import { useEffect, useEffectEvent } from "react";
 import { BalanceSlider } from "./BalanceSlider";
 import { toMix } from "./mixer-storage";
+import { RecentChange } from "./RecentChange";
 import { SavedMixes } from "./SavedMixes";
 import { encodeMixFragment } from "./share-link";
 import { SleepTimer } from "./SleepTimer";
@@ -21,6 +22,9 @@ export default function Mixer() {
   const {
     state,
     error,
+    stars,
+    changeStars,
+    savingFailed,
     togglePlayback,
     setMasterVolume,
     setMasterBalance,
@@ -40,8 +44,12 @@ export default function Mixer() {
     saveMix,
     loadMix,
     deleteMix,
+    recent,
+    undoRecent,
+    backUp,
+    restore,
     mixName,
-    sharedMix,
+    sharedLink,
     acceptSharedMix,
     dismissSharedMix,
     setDrift,
@@ -83,24 +91,39 @@ export default function Mixer() {
         <VolumeSlider label="Master volume" value={state.masterVolume} onChange={setMasterVolume} />
       </section>
 
-      {sharedMix && (
+      {sharedLink && (
         <section aria-label="Shared mix" className="card flex flex-wrap items-center gap-3 p-3">
-          <p className="min-w-0 flex-1">This link has a shared mix.</p>
-          <button
-            type="button"
-            onClick={acceptSharedMix}
-            className="min-h-11 rounded-md bg-chip-on px-3 text-sm text-chip-on-ink"
-          >
-            Load it
-          </button>
+          <p className="min-w-0 flex-1">
+            {sharedLink.mix
+              ? "This link has a shared mix."
+              : "The mix in this link could not be read. The link may be incomplete."}
+          </p>
+          {sharedLink.mix && (
+            <button
+              type="button"
+              onClick={acceptSharedMix}
+              className="min-h-11 rounded-md bg-chip-on px-3 text-sm text-chip-on-ink"
+            >
+              Load it
+            </button>
+          )}
           <button
             type="button"
             onClick={dismissSharedMix}
             className="min-h-11 rounded-md border px-3 text-sm"
           >
-            Not now
+            {sharedLink.mix ? "Not now" : "Dismiss"}
           </button>
         </section>
+      )}
+
+      {recent?.source === "link" && <RecentChange recent={recent} onUndo={undoRecent} />}
+
+      {savingFailed && (
+        <p role="alert" className="text-danger">
+          Not saved: this browser&apos;s storage is full or blocked. Changes last until you close
+          this page.
+        </p>
       )}
 
       {error && (
@@ -172,11 +195,20 @@ export default function Mixer() {
         onSave={saveMix}
         onLoad={loadMix}
         onDelete={deleteMix}
+        recent={recent}
+        onUndo={undoRecent}
+        onBackup={backUp}
+        onRestore={restore}
         current={mixName}
         shareUrl={shareUrl}
       />
 
-      <SoundsSection isOn={(id) => state.sounds[id].enabled} onToggle={toggleSound} />
+      <SoundsSection
+        isOn={(id) => state.sounds[id].enabled}
+        onToggle={toggleSound}
+        stars={stars}
+        onStarsChange={changeStars}
+      />
     </div>
   );
 }

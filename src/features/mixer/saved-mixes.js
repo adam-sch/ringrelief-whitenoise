@@ -1,4 +1,4 @@
-import { parseMix } from "./mixer-storage";
+import { createSafeStorage, readJson, writeJson } from "./safe-storage";
 
 /** Bump the version if the saved shape changes incompatibly. */
 export const MIXES_STORAGE_KEY = "ringrelief:mixes:v1";
@@ -9,38 +9,42 @@ export const MAX_MIX_NAME_LENGTH = 40;
 /**
  * @typedef {object} SavedMix
  * @property {string} name
- * @property {import("./mixer-state").Mix} mix
+ * @property {unknown} mix the mix exactly as stored, so sounds this version doesn't know
+ *   survive when the list is written again. Pass it through `parseMix` before using it.
  */
 
 /**
- * @param {Storage} [storage]
- * @returns {SavedMix[]} in the order they were first saved; invalid entries are dropped
+ * @param {unknown} saved
+ * @returns {SavedMix[]} entries without a usable name are dropped
  */
-export function loadSavedMixes(storage = globalThis.localStorage) {
-  let saved;
-  try {
-    saved = JSON.parse(storage.getItem(MIXES_STORAGE_KEY));
-  } catch {
-    return [];
-  }
+export function parseSavedMixes(saved) {
   if (!Array.isArray(saved)) {
     return [];
   }
   return saved
     .filter((entry) => typeof entry?.name === "string" && normalizeMixName(entry.name))
-    .map((entry) => ({ name: normalizeMixName(entry.name), mix: parseMix(entry.mix) }));
+    .map((entry) => ({ ...entry, name: normalizeMixName(entry.name) }));
 }
 
 /**
- * @param {SavedMix[]} mixes
- * @param {Storage} [storage]
+ * @param {import("./safe-storage").TextStorage} [storage]
+ * @returns {SavedMix[]} in the order they were first saved
  */
-export function storeSavedMixes(mixes, storage = globalThis.localStorage) {
-  try {
-    storage.setItem(MIXES_STORAGE_KEY, JSON.stringify(mixes));
-  } catch {
-    // Storage can be full or blocked; the mixes then last only for this visit.
-  }
+export function loadSavedMixes(storage = createSafeStorage()) {
+  return parseSavedMixes(readJson(storage, MIXES_STORAGE_KEY));
+}
+
+/**
+ * Changes the stored list. It is read again first, so a mix another tab saved since this
+ * one last looked is kept.
+ *
+ * @param {(mixes: SavedMix[]) => SavedMix[]} change
+ * @param {import("./safe-storage").TextStorage} [storage]
+ * @returns {{ mixes: SavedMix[], saved: boolean }} the new list, and whether it was saved
+ */
+export function updateSavedMixes(change, storage = createSafeStorage()) {
+  const mixes = change(loadSavedMixes(storage));
+  return { mixes, saved: writeJson(storage, MIXES_STORAGE_KEY, mixes) };
 }
 
 /**
@@ -56,7 +60,7 @@ export function normalizeMixName(name) {
  *
  * @param {SavedMix[]} mixes
  * @param {string} name
- * @param {import("./mixer-state").Mix} mix
+ * @param {unknown} mix
  * @returns {SavedMix[]}
  */
 export function withMix(mixes, name, mix) {
@@ -68,6 +72,23 @@ export function withMix(mixes, name, mix) {
   const index = mixes.findIndex((saved) => saved.name.toLowerCase() === key);
   const entry = { name: normalized, mix };
   return index === -1 ? [...mixes, entry] : mixes.with(index, entry);
+}
+
+/**
+ * Puts a deleted mix back where it was. If its name has been used again since, the list
+ * stays as it is.
+ *
+ * @param {SavedMix[]} mixes
+ * @param {number} index
+ * @param {SavedMix} entry
+ * @returns {SavedMix[]}
+ */
+export function withMixAt(mixes, index, entry) {
+  const key = entry.name.toLowerCase();
+  if (mixes.some((saved) => saved.name.toLowerCase() === key)) {
+    return mixes;
+  }
+  return mixes.toSpliced(index, 0, entry);
 }
 
 /**
