@@ -85,7 +85,7 @@ describe("createDrift", () => {
       drift.setEnabled(true);
     });
 
-    it("moves further and less often", () => {
+    it("moves further and less often, but never further up", () => {
       drift.setShape({ depth: 2, seconds: 20, sides: 0 });
       random.mockReturnValueOnce(0).mockReturnValueOnce(1);
 
@@ -94,7 +94,7 @@ describe("createDrift", () => {
       vi.advanceTimersByTime(1);
 
       expect(levels[0].setTargetAtTime.mock.calls).toEqual([[10 ** (-8 / 20), 0, 10]]);
-      expect(levels[1].setTargetAtTime.mock.calls).toEqual([[10 ** (2 / 20), 0, 10]]);
+      expect(levels[1].setTargetAtTime.mock.calls).toEqual([[10 ** (1 / 20), 0, 10]]);
     });
 
     it("keeps its rhythm when the same shape is set again", () => {

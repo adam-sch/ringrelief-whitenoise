@@ -686,7 +686,7 @@ describe("Mixer", () => {
       fireEvent.change(depth, { target: { value: "150" } });
       fireEvent.change(pace, { target: { value: "20" } });
       fireEvent.change(sides, { target: { value: "30" } });
-      expect(values()).toEqual(["−6 to +1.5 dB", "Every 20 s", "Up to 30%"]);
+      expect(values()).toEqual(["−6 to +1 dB", "Every 20 s", "Up to 30%"]);
 
       await user.click(drift.getByRole("button", { name: "Back to the original drift" }));
       expect(values()).toEqual(original);

@@ -1,5 +1,6 @@
 import { useId } from "react";
-import { DRIFT_LIMITS, DRIFT_RANGE_DB, DRIFT_SHAPE } from "@/lib/audio/constants";
+import { DRIFT_LIMITS, DRIFT_SHAPE } from "@/lib/audio/constants";
+import { driftRange } from "@/lib/audio/drift";
 import { ControlRow } from "./ControlRow";
 import { Slider } from "./Slider";
 import { roundToStep } from "./slider-drag";
@@ -9,8 +10,9 @@ import { roundToStep } from "./slider-drag";
  * @returns {string} e.g. "−4 to +1 dB"
  */
 export function describeDepth(depth) {
-  const db = (value) => Math.abs(roundToStep(value * depth, 0.1));
-  return `−${db(DRIFT_RANGE_DB.min)} to +${db(DRIFT_RANGE_DB.max)} dB`;
+  const { min, max } = driftRange(depth);
+  const db = (value) => Math.abs(roundToStep(value, 0.1));
+  return `−${db(min)} to +${db(max)} dB`;
 }
 
 const PARTS = Object.keys(DRIFT_SHAPE);

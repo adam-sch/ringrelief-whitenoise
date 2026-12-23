@@ -2,6 +2,15 @@ import { DRIFT_RANGE_DB, DRIFT_SHAPE } from "./constants";
 import { dbToGain, rampParam } from "./params";
 
 /**
+ * @param {number} depth
+ * @returns {{ min: number, max: number }} how far levels move, in dB from the set volume.
+ *   A deeper drift only gets quieter: it never rises further than the original does.
+ */
+export function driftRange(depth) {
+  return { min: DRIFT_RANGE_DB.min * depth, max: DRIFT_RANGE_DB.max * Math.min(depth, 1) };
+}
+
+/**
  * Gentle drift: every few seconds each sound glides to a slightly different level, so a
  * long session doesn't sound frozen. Levels only ever move a little, mostly down, and
  * slowly enough not to draw attention. Each sound moves on its own.
@@ -10,7 +19,7 @@ import { dbToGain, rampParam } from "./params";
  * Everything about how drift sounds is in this file and its `DRIFT_*` constants.
  *
  * @typedef {object} DriftShape
- * @property {number} depth how far levels move: 1 is `DRIFT_RANGE_DB`, 2 twice that in dB
+ * @property {number} depth how far levels move, see `driftRange`; 1 is `DRIFT_RANGE_DB`
  * @property {number} seconds between changes; the glide takes most of that time
  * @property {number} sides how far sounds also wander left and right, 0 (not at all) to 1
  *
@@ -36,11 +45,10 @@ export function createDrift({ getContext, getTargets, random = Math.random }) {
   function step() {
     const context = getContext();
     const timeConstant = shape.seconds / 2;
+    const { min, max } = driftRange(shape.depth);
     for (const target of getTargets()) {
       if (target.steady) continue;
-      const { min, max } = DRIFT_RANGE_DB;
-      const db = (min + random() * (max - min)) * shape.depth;
-      rampParam(context, target.level, dbToGain(db), timeConstant);
+      rampParam(context, target.level, dbToGain(min + random() * (max - min)), timeConstant);
       if (shape.sides > 0) {
         target.setSide((random() * 2 - 1) * shape.sides, timeConstant);
       }
