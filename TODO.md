@@ -76,7 +76,7 @@ Owner tags: **[You]** = Adam · **[Claude]** = Claude Code · **[Both]** = needs
 
 ## End — Android testing
 
-- [ ] **[You]** Try it on your Android phone at `https://hamhub.taileaf539.ts.net` (Tailscale on)
+- [ ] **[You]** Try it on your Android phone at `https://hamhub.taileaf539.ts.net:8443` (Tailscale on)
 - [ ] **[You]** Check that playback continues on Android with the screen off
 - [x] **[Claude]** Handle the OS suspending audio (phone call, other app): playback resumes by itself when the interruption ends
 - [x] **[Claude]** Media Session lock-screen controls via a media-element output (ADR 0004)

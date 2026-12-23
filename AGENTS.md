@@ -14,7 +14,17 @@ Personal tinnitus sound mixer: layer generated sounds, set per-sound volume, and
 pitch to match ear ringing. Primary target is Chrome on Android; desktop Chrome/Firefox
 and macOS browsers are secondary. iOS is out of scope.
 
-Plan and decisions: `docs/PLAN.md`. Task list: `TODO.md` — keep it updated as work lands.
+## Where the notes are
+
+| What                                          | Where                                                |
+| --------------------------------------------- | ---------------------------------------------------- |
+| State: what is done, half done, next, waiting | `TODO.md`                                            |
+| Product decisions                             | `docs/PLAN.md` §7                                    |
+| Technical decisions                           | `docs/decisions/` (short ADRs)                       |
+| How each loop was made                        | `docs/sounds.md`; the scripts are in `tools/sounds/` |
+
+Update the state at the end of work, record each decision with its reason and what was
+rejected, and never leave either only in a chat.
 
 ## Commands
 
@@ -47,7 +57,8 @@ Plan and decisions: `docs/PLAN.md`. Task list: `TODO.md` — keep it updated as 
   can't import from `src/`). See `docs/decisions/0001-noise-worklet-in-public.md`.
 - Record significant technical decisions as short ADRs in `docs/decisions/`.
 - Tailwind v4, configured in `src/app/globals.css` (`@theme`). No `tailwind.config.js`.
-  Styling stays minimal until a theme is chosen.
+  The theme is "Pine night" (PLAN §7, decision 27). It is used in the dark while falling
+  asleep: nothing bright, no flashes, slow transitions, sliders the full screen width.
 - Tests are colocated as `*.test.js` / `*.test.jsx` (Vitest + React Testing Library). Query by role/label,
   not by class or test id.
 
