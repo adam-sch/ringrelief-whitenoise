@@ -1,3 +1,4 @@
+import { smoothLoopSeam } from "../loop-seam";
 import {
   FADE_TIME_CONSTANT,
   IDLE_BUFFERS_KEPT,
@@ -13,7 +14,7 @@ import { createFilterStage } from "./filter";
  *
  * `AudioBufferSourceNode` with `loop = true` repeats the buffer sample-accurately, so
  * the loop itself adds no gap; the file must be prepared so that its end flows into its
- * start (see ADR 0003).
+ * start (see ADR 0003), and `smoothLoopSeam` removes what the codec leaves at the join.
  *
  * Graph: buffer source → fade → filter stage → output. The fade opens when playback
  * starts, because the channel's own fade-in has usually finished by the time the buffer
@@ -59,11 +60,13 @@ export function createRecordingSource(
       player = context.createBufferSource();
       player.buffer = audioBuffer;
       player.loop = true;
+      const loopEnd = smoothLoopSeam(audioBuffer);
+      player.loopEnd = loopEnd;
       player.playbackRate.value = rate; // before start(), so nothing can click
       player.connect(fade);
       // Start somewhere different each time, so the same few seconds don't always open
       // the session.
-      player.start(0, random() * audioBuffer.duration);
+      player.start(0, random() * loopEnd);
       rampParam(context, fade.gain, trim, FADE_TIME_CONSTANT);
     },
     (error) => {

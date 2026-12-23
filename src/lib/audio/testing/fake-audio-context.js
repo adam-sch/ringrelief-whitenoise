@@ -62,6 +62,7 @@ class FakeOscillatorNode extends FakeAudioNode {
 class FakeAudioBufferSourceNode extends FakeAudioNode {
   buffer = null;
   loop = false;
+  loopEnd = 0;
   playbackRate = new FakeAudioParam(1);
   start = vi.fn();
   stop = vi.fn();
@@ -69,6 +70,7 @@ class FakeAudioBufferSourceNode extends FakeAudioNode {
 
 /** Stands in for a decoded `AudioBuffer`; only `duration` is modelled. */
 export class FakeAudioBuffer {
+  length = 0; // holds no samples
   /** @param {number} duration seconds */
   constructor(duration) {
     this.duration = duration;
