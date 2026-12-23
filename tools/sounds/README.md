@@ -20,6 +20,7 @@ Python 3 with `numpy` and `scipy`, plus an `ffmpeg` build with `libopus`. Run Py
    then `python3 -I prepare_loop.py ffmpeg <original> <best_start> 60 public/sounds/<slug>.ogg`.
    Add `--align` for rhythmic sounds (heartbeats, purring).
 4. Add the sound to `src/data/sounds.js` with its credit, and a row to `docs/sounds.md`.
+   Then run `pnpm versions`, also after replacing or removing a file.
 
 **Library**: `python3 -I grab.py <library-dir> --per-category 9 --tranches 3` searches
 every category listed in the script and downloads the originals (with an OAuth token in
