@@ -20,6 +20,8 @@
   /* Filled parts of controls, and borders that must stand out: 3:1 on a card. */
   --fill: #5f785d;
   --knob: #161c18;
+  /* The empty part of a slider. */
+  --rail: #4a5b50;
   --chip-on: #2f4236;
   --chip-on-ink: #b9b5a6;
   --danger: #c08775;
@@ -112,11 +114,6 @@
   input:not([type="checkbox"], [type="radio"], [type="range"]) {
     border-color: var(--fill);
   }
-
-  /* Keep what the keyboard moves to clear of the pinned Playback bar. */
-  html {
-    scroll-padding-top: 11rem;
-  }
 }
 
 @layer components {
@@ -127,6 +124,20 @@
     background:
       linear-gradient(var(--card), var(--card)) padding-box,
       linear-gradient(160deg, var(--ramp-start), var(--ramp-mid) 55%, var(--ramp-end)) border-box;
+  }
+
+  /* The Playback bar stays in view, unless the screen is too short to spare the room. */
+  @media (height >= 36rem) {
+    .pinned {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+
+    /* Keep what the keyboard moves to clear of it (11rem tall). */
+    html:has(.pinned) {
+      scroll-padding-top: 11.5rem;
+    }
   }
 
   /* On a phone, a card that holds sliders runs edge to edge, so they can too. */
@@ -180,7 +191,7 @@
 
   .slider-rail::before {
     inset-inline: 0;
-    background-color: var(--line);
+    background-color: var(--rail);
   }
 
   .slider-fill {

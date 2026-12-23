@@ -71,7 +71,7 @@ export default function Mixer() {
     <div className="flex flex-col gap-6">
       <section
         aria-label="Playback"
-        className="sticky top-0 z-10 -mx-4 flex flex-col gap-2 border-b bg-background px-4 pt-3"
+        className="pinned -mx-4 flex flex-col gap-2 border-b bg-background px-4 pt-3"
       >
         <button
           type="button"
