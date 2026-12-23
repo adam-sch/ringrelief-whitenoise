@@ -71,22 +71,16 @@ export default function Mixer() {
     <div className="flex flex-col gap-6">
       <section
         aria-label="Playback"
-        className="sticky top-0 z-10 -mx-4 flex items-center gap-4 border-b bg-background/90 px-4 py-3 backdrop-blur"
+        className="pinned -mx-4 flex flex-col gap-2 border-b bg-background px-4 pt-3"
       >
         <button
           type="button"
           onClick={togglePlayback}
-          className="h-14 w-24 shrink-0 rounded-full bg-accent font-semibold text-accent-ink"
+          className="min-h-14 w-full rounded-full bg-chip-on font-semibold text-chip-on-ink"
         >
           {state.playing ? "Pause" : "Play"}
         </button>
-        <div className="min-w-0 flex-1">
-          <VolumeSlider
-            label="Master volume"
-            value={state.masterVolume}
-            onChange={setMasterVolume}
-          />
-        </div>
+        <VolumeSlider label="Master volume" value={state.masterVolume} onChange={setMasterVolume} />
       </section>
 
       {sharedMix && (
@@ -95,14 +89,14 @@ export default function Mixer() {
           <button
             type="button"
             onClick={acceptSharedMix}
-            className="rounded-md bg-accent px-3 py-1.5 text-sm text-accent-ink"
+            className="min-h-11 rounded-md bg-chip-on px-3 text-sm text-chip-on-ink"
           >
             Load it
           </button>
           <button
             type="button"
             onClick={dismissSharedMix}
-            className="rounded-md border px-3 py-1.5 text-sm"
+            className="min-h-11 rounded-md border px-3 text-sm"
           >
             Not now
           </button>
@@ -130,7 +124,7 @@ export default function Mixer() {
             checked={state.drift}
             onChange={(event) => setDrift(event.target.checked)}
             aria-describedby="drift-hint"
-            className="size-5 accent-accent"
+            className="size-5 accent-fill"
           />
           Gentle drift
         </label>
@@ -143,8 +137,12 @@ export default function Mixer() {
         <h2 id="on-now-heading" className="text-lg font-semibold">
           On now ({activeSounds.length})
         </h2>
-        {activeSounds.length === 0 && (
-          <p className="opacity-75">No sounds are on. Pick some below.</p>
+        {activeSounds.length === 0 ? (
+          <p className="text-muted">No sounds are on. Pick some below.</p>
+        ) : (
+          <p className="text-sm text-muted">
+            Drag from anywhere on a slider. Move your finger away from it for finer steps.
+          </p>
         )}
         {activeSounds.map((sound) => (
           <SoundControl

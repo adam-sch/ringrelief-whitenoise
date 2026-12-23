@@ -27,11 +27,11 @@ function Segmented({ legend, options, value, onChange, describedBy }) {
   return (
     <fieldset aria-describedby={describedBy} className="flex flex-col gap-1">
       <legend className="mb-1 text-sm font-medium">{legend}</legend>
-      <div className="flex w-fit overflow-hidden rounded-md border">
+      <div className="flex w-fit overflow-hidden rounded-md border border-fill">
         {options.map((option) => (
           <label
             key={option.value}
-            className="flex cursor-pointer items-center px-3 py-1.5 text-sm not-first:border-l has-checked:bg-chip-on has-checked:text-chip-on-ink has-focus-visible:outline-2"
+            className="flex min-h-11 cursor-pointer items-center px-3 text-sm not-first:border-l not-first:border-fill has-checked:bg-chip-on has-checked:text-chip-on-ink has-focus-visible:outline-2"
           >
             <input
               type="radio"

@@ -53,6 +53,48 @@ test("plays generated noise and a recording", async ({ page }) => {
   await expect.poll(() => playbackState(page)).toBe("paused");
 });
 
+test("sliders move by the distance dragged, and scrolling over one leaves it alone", async ({
+  page,
+  context,
+}) => {
+  await page.goto("/");
+  await turnOn(page, "Pink noise");
+  const volume = page
+    .getByRole("region", { name: "Pink noise" })
+    .getByRole("slider", { name: "Volume" });
+  const track = volume.locator("..");
+  await track.scrollIntoViewIfNeeded();
+  const { width } = page.viewportSize();
+  expect(await track.boundingBox()).toMatchObject({ x: 0, width });
+
+  // Real touches, so the browser decides between scrolling and dragging as on a phone.
+  const touchscreen = await context.newCDPSession(page);
+  async function swipe(dx, dy) {
+    const box = await track.boundingBox();
+    const start = { x: width / 4, y: box.y + box.height / 2 };
+    const send = (type, touchPoints) =>
+      touchscreen.send("Input.dispatchTouchEvent", { type, touchPoints });
+    await send("touchStart", [start]);
+    for (let step = 1; step <= 10; step++) {
+      const at = { x: start.x + (dx * step) / 10, y: start.y + (dy * step) / 10 };
+      await send("touchMove", [at]);
+    }
+    await send("touchEnd", []);
+  }
+  const level = async () => Number(await volume.inputValue());
+
+  await swipe(width / 4, 0);
+  await expect.poll(level).toBeGreaterThan(65);
+  expect(await level()).toBeLessThan(80);
+
+  const before = await level();
+  const scrollY = () => page.evaluate(() => window.scrollY);
+  const scrolledFrom = await scrollY();
+  await swipe(12, -200);
+  await expect.poll(scrollY).toBeGreaterThan(scrolledFrom);
+  expect(await level()).toBe(before);
+});
+
 test("browses every sound in the sheet", async ({ page }) => {
   await page.goto("/");
   const night = page.getByRole("group", { name: /Crickets and night insects/ });

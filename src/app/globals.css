@@ -4,24 +4,29 @@
  * Theme: "Pine night" (docs/PLAN.md §7, decision 27). A deep forest green rather than
  * the midnight blue of most sleep apps, linen text, soft sage accents, a faint linen
  * weave, and borders that shade from pine to moss. Everything changes slowly, since
- * the app is used while falling asleep. Tailwind v4 reads the tokens below (@theme).
+ * the app is used while falling asleep. For the same reason nothing is bright: text stays
+ * at 0.46 relative luminance or less, larger fills far below that. Tailwind v4 reads the tokens below (@theme).
  */
 :root {
   color-scheme: dark;
   --background: #161c18;
-  --foreground: #e4e0d2;
-  /* Secondary text; 7:1 on the background. */
-  --muted: #a9ae9f;
+  --foreground: #b9b5a6;
+  /* Secondary text; 5:1 on a card. */
+  --muted: #8f9486;
   --card: #1d2520;
   --line: #34423a;
-  --accent: #9dbb98;
-  /* Text on the accent. */
-  --accent-ink: #161c18;
+  /* Thin lines only: focus rings and the border of what is selected. */
+  --accent: #7f9a7b;
+  /* Filled parts of controls, and borders that must stand out: 3:1 on a card. */
+  --fill: #5f785d;
+  --knob: #161c18;
+  /* The empty part of a slider. */
+  --rail: #4a5b50;
   --chip-on: #2f4236;
-  --chip-on-ink: #eaf0e2;
-  --danger: #e9a58f;
+  --chip-on-ink: #b9b5a6;
+  --danger: #c08775;
   /* Starred sounds: the moon's amber. */
-  --star: #e0a458;
+  --star: #b5843f;
   /* Card borders shade along this ramp. */
   --ramp-start: #2c3a31;
   --ramp-mid: #46604f;
@@ -41,7 +46,7 @@
   --color-card: var(--card);
   --color-line: var(--line);
   --color-accent: var(--accent);
-  --color-accent-ink: var(--accent-ink);
+  --color-fill: var(--fill);
   --color-chip-on: var(--chip-on);
   --color-chip-on-ink: var(--chip-on-ink);
   --color-danger: var(--danger);
@@ -96,16 +101,18 @@
     outline-offset: 2px;
   }
 
-  /* Native sliders: a tall hit area for fingers, in the accent color. */
-  input[type="range"] {
-    width: 100%;
-    height: 2.25rem;
-    accent-color: var(--accent);
-    cursor: pointer;
+  input[type="checkbox"] {
+    accent-color: var(--fill);
   }
 
-  input[type="checkbox"] {
-    accent-color: var(--accent);
+  /* Browsers draw the clear button in white or black. */
+  input[type="search"]::-webkit-search-cancel-button {
+    opacity: 0.5;
+  }
+
+  /* Text fields need a border that stands out (3:1). */
+  input:not([type="checkbox"], [type="radio"], [type="range"]) {
+    border-color: var(--fill);
   }
 }
 
@@ -117,6 +124,123 @@
     background:
       linear-gradient(var(--card), var(--card)) padding-box,
       linear-gradient(160deg, var(--ramp-start), var(--ramp-mid) 55%, var(--ramp-end)) border-box;
+  }
+
+  /* The Playback bar stays in view, unless the screen is too short to spare the room. */
+  @media (height >= 36rem) {
+    .pinned {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+
+    /* Keep what the keyboard moves to clear of it (11rem tall). */
+    html:has(.pinned) {
+      scroll-padding-top: 11.5rem;
+    }
+  }
+
+  /* On a phone, a card that holds sliders runs edge to edge, so they can too. */
+  @media (width < 48rem) {
+    .card-wide {
+      margin-inline: -1rem;
+      border-inline-width: 0;
+      border-radius: 0;
+    }
+  }
+
+  /*
+   * A slider (src/features/mixer/Slider.jsx). It reaches through the 1rem gutter around
+   * it to both screen edges. `--at`, `--from` and `--to` are positions from 0 to 1.
+   */
+  .slider {
+    --slider-inset: 14px;
+    position: relative;
+    container-type: inline-size;
+    margin-inline: -1rem;
+    height: 3.25rem;
+    /* Vertical movement scrolls the page; horizontal movement is ours. */
+    touch-action: pan-y;
+    user-select: none;
+    -webkit-user-select: none;
+    cursor: ew-resize;
+  }
+
+  .slider input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .slider-rail {
+    position: absolute;
+    inset: 0 var(--slider-inset);
+  }
+
+  .slider-rail::before,
+  .slider-fill {
+    content: "";
+    position: absolute;
+    top: 50%;
+    height: 6px;
+    border-radius: 3px;
+    translate: 0 -50%;
+  }
+
+  .slider-rail::before {
+    inset-inline: 0;
+    background-color: var(--rail);
+  }
+
+  .slider-fill {
+    left: calc(var(--from) * 100%);
+    right: calc((1 - var(--to)) * 100%);
+    background-color: var(--fill);
+  }
+
+  .slider-handle {
+    position: absolute;
+    top: 50%;
+    left: calc(var(--at) * 100%);
+    width: 22px;
+    height: 22px;
+    border-radius: 9999px;
+    translate: -50% -50%;
+    background-color: var(--star);
+    box-shadow: 0 0 0 4px var(--background);
+    transition: box-shadow var(--duration-sheet) var(--ease-calm);
+  }
+
+  .slider[data-dragging] .slider-handle {
+    box-shadow: 0 0 0 6px rgb(181 132 63 / 0.25);
+  }
+
+  .slider:has(input:focus-visible) {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+  }
+
+  /* Marks under the rail in a fine drag, one per tick, lined up with the handle. */
+  .slider-ruler {
+    position: absolute;
+    inset: calc(50% + 8px) calc(var(--slider-inset) * -1) auto;
+    height: 8px;
+    background-image: linear-gradient(90deg, var(--muted) 0 1px, transparent 1px);
+    background-size: var(--tick) 100%;
+    background-position-x: calc(
+      var(--slider-inset) + var(--at) * (100cqw - 2 * var(--slider-inset)) + var(--shift)
+    );
+  }
+
+  .slider-precision {
+    position: absolute;
+    inset: 0 0 auto;
+    text-align: center;
+    font-size: 0.75rem;
+    line-height: 1;
+    color: var(--muted);
   }
 
   /*
@@ -209,13 +333,13 @@
   }
 
   .switch[aria-checked="true"]::before {
-    background-color: var(--accent);
-    border-color: var(--accent);
+    background-color: var(--fill);
+    border-color: var(--fill);
   }
 
   .switch[aria-checked="true"]::after {
-    left: 2.125rem;
-    background-color: var(--accent-ink);
+    left: 1.875rem;
+    background-color: var(--knob);
   }
 }
 

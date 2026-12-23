@@ -2,15 +2,17 @@ import { useId } from "react";
 import { clamp } from "@/lib/audio/params";
 import { frequencyToPosition, positionToFrequency, shiftByCents } from "@/lib/audio/pitch";
 import { ControlRow, nudgeButtonClass } from "./ControlRow";
+import { Slider } from "./Slider";
 
-/** Slider resolution: over seven octaves, one step is about 8 cents. */
-const SLIDER_STEPS = 10_000;
+/** Cents in an octave; the slider works in cents, so its scale is even to the ear. */
+const CENTS_PER_OCTAVE = 1200;
 
 /** Fine-tune step: a tenth of a semitone, small enough to home in on a match. */
 const FINE_TUNE_CENTS = 10;
 
 /**
- * Coarse log-scale slider, fine-tune buttons, and an exact Hz field.
+ * Log-scale slider (5 cents a step, 1 cent when dragged finely), fine-tune buttons, and
+ * an exact Hz field.
  *
  * @param {object} props
  * @param {string} [props.label] visible label for the slider
@@ -23,6 +25,7 @@ export function PitchControl({ label = "Pitch", frequency, min, max, onChange })
   const sliderId = useId();
   const inputId = useId();
   const rounded = Math.round(frequency);
+  const range = CENTS_PER_OCTAVE * Math.log2(max / min);
 
   /** @param {HTMLInputElement} input */
   function commitTypedFrequency(input) {
@@ -36,17 +39,16 @@ export function PitchControl({ label = "Pitch", frequency, min, max, onChange })
   return (
     <div className="flex flex-col gap-2">
       <ControlRow htmlFor={sliderId} label={label} value={`${rounded} Hz`}>
-        <input
+        <Slider
           id={sliderId}
-          type="range"
           min={0}
-          max={SLIDER_STEPS}
-          step={1}
-          value={Math.round(frequencyToPosition(frequency, min, max) * SLIDER_STEPS)}
-          aria-valuetext={`${rounded} Hz`}
-          onChange={(event) =>
-            onChange(positionToFrequency(event.target.valueAsNumber / SLIDER_STEPS, min, max))
-          }
+          max={range}
+          step={5}
+          fineStep={1}
+          tick={100}
+          value={Math.round(frequencyToPosition(frequency, min, max) * range)}
+          valueText={`${rounded} Hz`}
+          onChange={(cents) => onChange(positionToFrequency(cents / range, min, max))}
         />
       </ControlRow>
 
@@ -80,7 +82,7 @@ export function PitchControl({ label = "Pitch", frequency, min, max, onChange })
           onKeyDown={(event) => {
             if (event.key === "Enter") commitTypedFrequency(event.currentTarget);
           }}
-          className="h-9 w-24 rounded-md border px-2 tabular-nums"
+          className="h-11 w-24 rounded-md border px-2 tabular-nums"
         />
         <span>Hz</span>
         <button
