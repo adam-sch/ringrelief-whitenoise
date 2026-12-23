@@ -324,6 +324,23 @@ describe("saved data", () => {
     });
   });
 
+  it("keeps a copy of damaged mixes, stars and current mix before replacing them", async () => {
+    const keys = [MIXES_STORAGE_KEY, STARS_STORAGE_KEY, STORAGE_KEY];
+    for (const key of keys) localStorage.setItem(key, `{"cut off ${key}`);
+    const tab = openTab();
+    for (const key of keys) expect(localStorage.getItem(`${key}:damaged`)).toBeNull();
+
+    await saveMix(tab, "New");
+    await toggleStar(tab, "Pink noise");
+    fireEvent.click(tab.getByRole("button", { name: "White noise" }));
+    fireEvent(window, new Event("pagehide"));
+
+    for (const key of keys) {
+      expect(() => JSON.parse(localStorage.getItem(key))).not.toThrow();
+      expect(localStorage.getItem(`${key}:damaged`)).toBe(`{"cut off ${key}`);
+    }
+  });
+
   it("keeps mixes for the visit and says so when storage is blocked", async () => {
     vi.spyOn(globalThis, "localStorage", "get").mockImplementation(() => {
       throw new Error("blocked");

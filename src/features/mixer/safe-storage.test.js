@@ -18,6 +18,43 @@ describe("safe storage", () => {
     expect(readJson(storage, "k")).toEqual([1]);
   });
 
+  it("copies damaged text aside once, before the first write that replaces it", () => {
+    const storage = createSafeStorage();
+    localStorage.setItem("k", '[{"name":"Nig');
+    expect(readJson(storage, "k")).toBeNull();
+    expect(localStorage.getItem("k:damaged")).toBeNull(); // reading changes nothing
+
+    writeJson(storage, "k", ["new"]);
+    writeJson(storage, "k", ["newer"]);
+    expect(localStorage.getItem("k")).toBe('["newer"]');
+    expect(localStorage.getItem("k:damaged")).toBe('[{"name":"Nig');
+  });
+
+  it("treats the wrong kind of value as damaged, but not an empty or a good one", () => {
+    const storage = createSafeStorage();
+    for (const [key, text] of Object.entries({ wrong: '{"a":1}', empty: "", good: "[1]" })) {
+      localStorage.setItem(key, text);
+      writeJson(storage, key, []);
+    }
+    expect(localStorage.getItem("wrong:damaged")).toBe('{"a":1}');
+    expect(localStorage.getItem("empty:damaged")).toBeNull();
+    expect(localStorage.getItem("good:damaged")).toBeNull();
+  });
+
+  it("leaves damaged text alone when there is no room for the copy", () => {
+    const data = new Map([["k", "{broken"]]);
+    const storage = createSafeStorage(() => ({
+      getItem: (key) => data.get(key) ?? null,
+      setItem: (key, text) => {
+        if (key.endsWith(":damaged")) throw new Error("full");
+        data.set(key, text);
+      },
+    }));
+    expect(writeJson(storage, "k", { a: 1 })).toBe(false);
+    expect(data.get("k")).toBe("{broken");
+    expect(readJson(storage, "k")).toEqual({ a: 1 }); // kept for the visit
+  });
+
   it("drops a value it could not write once another tab has written", () => {
     let full = true;
     const data = new Map([["k", '"old"']]);
