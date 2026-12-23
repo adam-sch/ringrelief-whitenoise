@@ -19,6 +19,16 @@ describe("share links", () => {
     expect(decodeMixFragment(hash)).toEqual(mix);
   });
 
+  it("leaves out sounds that are off, even when their settings were changed", () => {
+    let state = createInitialState();
+    state = mixerReducer(state, { type: "toggleSound", id: "pink-noise" });
+    const onlyPink = encodeMixFragment(toMix(state));
+    state = mixerReducer(state, { type: "setSoundVolume", id: "tone", volume: 0.9 });
+
+    expect(encodeMixFragment(toMix(state))).toBe(onlyPink);
+    expect(decodeMixFragment(onlyPink).sounds["pink-noise"].enabled).toBe(true);
+  });
+
   it("ignores fragments that aren't mixes or don't decode", () => {
     expect(decodeMixFragment("")).toBeNull();
     expect(decodeMixFragment("#credits")).toBeNull();

@@ -6,7 +6,7 @@ const PREFIX = "#mix=";
 
 /**
  * Encodes a mix for a link. Only what differs from the defaults is kept, so links stay
- * short: sounds that are off with default settings are dropped.
+ * short: sounds that are off are dropped, along with their settings.
  *
  * @param {import("./mixer-state").Mix} mix
  * @returns {string} the fragment, starting with `#mix=`
@@ -14,13 +14,13 @@ const PREFIX = "#mix=";
 export function encodeMixFragment(mix) {
   const defaults = createInitialState();
   const sounds = Object.fromEntries(
-    Object.entries(mix.sounds).flatMap(([id, settings]) => {
-      const base = defaults.sounds[id];
-      const changed = Object.fromEntries(
-        Object.entries(settings).filter(([key, value]) => base?.[key] !== value),
-      );
-      return Object.keys(changed).length > 0 ? [[id, changed]] : [];
-    }),
+    Object.entries(mix.sounds)
+      .filter(([, settings]) => settings.enabled)
+      .map(([id, settings]) => {
+        const base = defaults.sounds[id];
+        const changed = Object.entries(settings).filter(([key, value]) => base?.[key] !== value);
+        return [id, Object.fromEntries(changed)];
+      }),
   );
   const compact = { ...mix, sounds };
   const bytes = new TextEncoder().encode(JSON.stringify(compact));
