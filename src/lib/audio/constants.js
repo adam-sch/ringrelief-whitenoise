@@ -24,6 +24,12 @@ export const TILT_PIVOT_HZ = 1000;
 /** Each shelf of the tone control moves by up to this much, in dB, so the full tilt is twice this. */
 export const TILT_SHELF_DB = 8;
 
+/** Time constant (seconds) of the short dip that hides a filter being switched. */
+export const FILTER_SWITCH_TIME_CONSTANT = 0.03;
+
+/** How long that dip takes to become inaudible: 8 time constants ≈ −70 dB. */
+export const FILTER_SWITCH_MS = FILTER_SWITCH_TIME_CONSTANT * 8 * 1000;
+
 /** How far a recording can be shifted, in semitones, each way: one octave. */
 export const MAX_SHIFT_SEMITONES = 12;
 

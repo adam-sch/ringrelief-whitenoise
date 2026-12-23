@@ -1,5 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { FADE_DURATION_MS, NOISE_PROCESSOR_NAME, NOISE_WORKLET_URL } from "./constants";
+import {
+  FADE_DURATION_MS,
+  FILTER_SWITCH_MS,
+  NOISE_PROCESSOR_NAME,
+  NOISE_WORKLET_URL,
+} from "./constants";
 import { createAudioEngine } from "./engine";
 import {
   FakeAudioContext,
@@ -433,6 +438,7 @@ describe("createAudioEngine", () => {
       expect(filter.frequency.value).toBe(4000);
 
       engine.setChannelFilter("white", { type: "notch" });
+      vi.advanceTimersByTime(FILTER_SWITCH_MS);
       expect(filter.type).toBe("notch");
       expect(generator.isConnectedTo(filter)).toBe(true);
     });
@@ -461,6 +467,7 @@ describe("createAudioEngine", () => {
       const { generator, filter, output } = noiseNodes();
 
       engine.setChannelFilter("white", { type: "none" });
+      vi.advanceTimersByTime(FILTER_SWITCH_MS);
 
       expect(generator.isConnectedTo(output)).toBe(true);
       expect(generator.isConnectedTo(filter)).toBe(false);
@@ -536,6 +543,7 @@ describe("createAudioEngine", () => {
 
       engine.setChannelFilter("rain", { type: "bandpass" });
       engine.setChannelFrequency("rain", 6000);
+      vi.advanceTimersByTime(FILTER_SWITCH_MS);
 
       expect(filter.type).toBe("bandpass");
       expect(filter.frequency.value).toBe(6000);

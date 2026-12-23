@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { FADE_DURATION_MS } from "@/lib/audio/constants";
+import { FADE_DURATION_MS, FILTER_SWITCH_MS } from "@/lib/audio/constants";
 import { createAudioEngine } from "@/lib/audio/engine";
 import { FakeAudioContext, FakeAudioWorkletNode } from "@/lib/audio/testing/fake-audio-context";
 import { createInitialState, mixerReducer } from "./mixer-state";
@@ -71,9 +71,11 @@ describe("syncEngine", () => {
     expect(filter.frequency.value).toBe(4000);
 
     syncEngine(engine, apply(on, { type: "setSoundFilter", id: "white-noise", filter: "notch" }));
+    vi.advanceTimersByTime(FILTER_SWITCH_MS);
     expect(filter.type).toBe("notch");
 
     syncEngine(engine, apply(on, { type: "setSoundFilter", id: "white-noise", filter: "none" }));
+    vi.advanceTimersByTime(FILTER_SWITCH_MS);
     expect(stageInput.isConnectedTo(filter)).toBe(false);
   });
 
@@ -127,6 +129,7 @@ describe("syncEngine", () => {
       ),
       sounds,
     );
+    vi.advanceTimersByTime(FILTER_SWITCH_MS);
 
     const filter = context.filters.find((node) => !node.type.endsWith("shelf"));
     expect(filter.type).toBe("notch");

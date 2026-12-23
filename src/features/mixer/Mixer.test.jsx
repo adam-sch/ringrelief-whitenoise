@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FakeAudioContext, FakeAudioWorkletNode } from "@/lib/audio/testing/fake-audio-context";
@@ -170,7 +170,7 @@ describe("Mixer", () => {
       "aria-valuetext",
       "1000 Hz",
     );
-    expect(filter.type).toBe("notch");
+    await waitFor(() => expect(filter.type).toBe("notch"));
     const [stageInput] = context.workletNodes[0].connections;
     expect(stageInput.isConnectedTo(filter)).toBe(true);
 
