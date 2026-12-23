@@ -12,6 +12,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "e2e": "playwright test",
+    "versions": "node tools/file-versions.mjs",
     "check": "pnpm lint && pnpm format:check && pnpm test"
   },
   "dependencies": {

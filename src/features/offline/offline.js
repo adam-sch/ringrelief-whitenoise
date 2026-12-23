@@ -6,9 +6,11 @@ export const SOUND_URLS = Object.freeze(
   SOUNDS.filter((sound) => sound.kind === "recording").map((sound) => sound.url),
 );
 
-/** Files the page needs besides its build output, which `loadedAppFiles` finds. */
+/**
+ * Files the app needs besides its build output. The page itself isn't listed: the service
+ * worker keeps it, and swaps in a new one only once everything it needs is saved.
+ */
 const SHELL_URLS = Object.freeze([
-  "/",
   NOISE_WORKLET_URL,
   "/manifest.webmanifest",
   "/icon.svg",
@@ -18,75 +20,193 @@ const SHELL_URLS = Object.freeze([
   "/icons/icon-maskable-512.png",
 ]);
 
+/** Files downloaded at a time. */
+const BATCH_SIZE = 3;
+
+/** How long the service worker gets to answer: a quick look-up, or a batch of downloads. */
+const LOOKUP_TIMEOUT_MS = 10_000;
+const SAVE_TIMEOUT_MS = 130_000;
+
 /**
- * Build output (scripts, styles, fonts) this page has already loaded. On the first
- * visit those loads happen before the service worker exists, so it has to be told.
+ * Build output (scripts, styles, fonts) this page has loaded.
  *
  * @param {Pick<Performance, "getEntriesByType">} performance
  * @param {string} origin
  * @returns {string[]}
  */
 export function loadedAppFiles(performance, origin) {
-  return performance
-    .getEntriesByType("resource")
-    .map((entry) => new URL(entry.name))
+  return buildFiles(
+    performance.getEntriesByType("resource").map((entry) => entry.name),
+    origin,
+  );
+}
+
+/**
+ * The scripts named in this page's HTML, including ones this browser skips
+ * (`nomodule`). Their names carry a content hash, so together they identify the build.
+ *
+ * @param {Pick<Document, "scripts">} document
+ * @param {string} origin
+ * @returns {string[]}
+ */
+export function pageScripts(document, origin) {
+  return buildFiles(Array.from(document.scripts, (script) => script.src).filter(Boolean), origin);
+}
+
+/**
+ * @param {string[]} addresses
+ * @param {string} origin
+ */
+function buildFiles(addresses, origin) {
+  return addresses
+    .map((address) => new URL(address))
     .filter((url) => url.origin === origin && url.pathname.startsWith("/_next/static/"))
     .map((url) => url.pathname + url.search);
 }
 
 /**
- * @typedef {{ saved: number, failed: number, total: number }} OfflineProgress
- * `saved + failed === total` once the service worker has tried every sound.
+ * Sends the service worker a message with its own reply port, and waits for the answer.
+ *
+ * @param {Pick<ServiceWorker, "postMessage">} worker
+ * @param {{ type: string }} message
+ * @param {number} timeoutMs a service worker can be stopped, or be an older version that
+ *   doesn't know the message; neither ever answers
+ * @returns {Promise<any>}
+ */
+function ask(worker, message, timeoutMs) {
+  return new Promise((resolve, reject) => {
+    const { port1, port2 } = new MessageChannel();
+    const timer = setTimeout(() => {
+      port1.close();
+      reject(new Error(`The service worker did not answer "${message.type}"`));
+    }, timeoutMs);
+    port1.onmessage = ({ data }) => {
+      clearTimeout(timer);
+      port1.close();
+      if (data.error) {
+        reject(new Error(data.error));
+      } else {
+        resolve(data);
+      }
+    };
+    worker.postMessage(message, [port2]);
+  });
+}
+
+/**
+ * @typedef {object} OfflineProgress
+ * @property {"saving" | "incomplete" | "ready"} status `ready` only when this very build
+ *   and every sound are saved; `incomplete` when some files couldn't be downloaded
+ * @property {number} saved files on the device
+ * @property {number} total
  */
 
 /**
- * Registers the service worker and asks it to keep the app and every sound on the
- * device. Reports progress of the sounds only; the app files are small.
+ * Registers the service worker and has it keep the app and every sound on the device.
+ * Whatever is cut short is picked up again when the connection returns, when the app is
+ * opened again, or when a new service worker takes over.
  *
  * @param {object} options
  * @param {ServiceWorkerContainer} options.serviceWorker
- * @param {Pick<Performance, "getEntriesByType">} options.performance
+ * @param {Window} options.window
  * @param {string} options.origin
+ * @param {() => Promise<unknown>} options.loadApp loads the parts of the app that load
+ *   after the page, so their files are known and saved too
  * @param {(progress: OfflineProgress) => void} options.onProgress
  * @param {StorageManager} [options.storage] asked to keep the files even when space runs low
- * @returns {() => void} stops reporting progress
+ * @returns {() => void} stops
  */
-export function startOffline({ serviceWorker, performance, origin, onProgress, storage }) {
+export function startOffline({ serviceWorker, window, origin, loadApp, onProgress, storage }) {
+  const { document, performance } = window;
   let active = true;
-  /** @param {MessageEvent} event */
-  const onMessage = (event) => {
-    const data = event.data;
-    if (active && data?.type === "cache-progress" && data.group === "sounds") {
-      onProgress({ saved: data.saved, failed: data.failed, total: data.total });
-    }
-  };
-  serviceWorker.addEventListener("message", onMessage);
-  // Messages from the service worker wait until the page starts listening for them.
-  serviceWorker.startMessages();
+  let running = false;
+  let runAgain = false;
+  let ready = false;
 
-  serviceWorker
-    .register("/sw.js")
-    .then(() => serviceWorker.ready)
-    .then((registration) => {
-      if (!active) {
-        return;
+  async function saveEverything() {
+    const registration =
+      (await serviceWorker.register("/sw.js").catch(() => null)) ??
+      (await serviceWorker.getRegistration());
+    if (!registration) {
+      return;
+    }
+    const { active: worker } = await serviceWorker.ready;
+    await loadApp();
+    await document.fonts?.ready;
+
+    const scripts = pageScripts(document, origin);
+    const app = [...new Set([...SHELL_URLS, ...scripts, ...loadedAppFiles(performance, origin)])];
+    const urls = [...app, ...SOUND_URLS];
+    const { missing } = await ask(worker, { type: "missing", urls }, LOOKUP_TIMEOUT_MS);
+    let saved = urls.length - missing.length;
+    const report = (status) => {
+      if (active) onProgress({ status, saved, total: urls.length });
+    };
+
+    for (let start = 0; start < missing.length && active; start += BATCH_SIZE) {
+      report("saving");
+      const batch = missing.slice(start, start + BATCH_SIZE);
+      try {
+        const { failed } = await ask(worker, { type: "save", urls: batch }, SAVE_TIMEOUT_MS);
+        saved += batch.length - failed.length;
+      } catch {
+        // The worker was stopped or replaced; a later run looks again.
       }
-      const worker = registration.active;
-      worker?.postMessage({
-        type: "cache",
-        group: "app",
-        urls: [...SHELL_URLS, ...loadedAppFiles(performance, origin)],
-      });
-      worker?.postMessage({ type: "cache", group: "sounds", urls: [...SOUND_URLS] });
-    })
-    .catch(() => {
-      // No offline copy this time; the app still works online.
-    });
+    }
+    if (saved < urls.length) {
+      report("incomplete");
+      return;
+    }
+    const { current } = await ask(
+      worker,
+      { type: "adopt", scripts, app, sounds: [...SOUND_URLS] },
+      LOOKUP_TIMEOUT_MS,
+    );
+    if (current) {
+      ready = true;
+      report("ready");
+    }
+  }
+
+  async function run() {
+    if (running) {
+      runAgain = true;
+      return;
+    }
+    running = true;
+    do {
+      runAgain = false;
+      try {
+        await saveEverything();
+      } catch {
+        // No offline copy this time; the app still works online.
+      }
+    } while (runAgain && active && !ready);
+    running = false;
+  }
+
+  const retry = () => {
+    if (!ready) run();
+  };
+  const onVisible = () => {
+    if (document.visibilityState === "visible") retry();
+  };
+  const onNewWorker = () => {
+    ready = false;
+    run();
+  };
+  window.addEventListener("online", retry);
+  document.addEventListener("visibilitychange", onVisible);
+  serviceWorker.addEventListener("controllerchange", onNewWorker);
+
+  run();
   storage?.persist?.().catch(() => {});
 
   return () => {
     active = false;
-    serviceWorker.removeEventListener("message", onMessage);
+    window.removeEventListener("online", retry);
+    document.removeEventListener("visibilitychange", onVisible);
+    serviceWorker.removeEventListener("controllerchange", onNewWorker);
   };
 }
 
@@ -96,12 +216,13 @@ export function startOffline({ serviceWorker, performance, origin, onProgress, s
  * @param {OfflineProgress} progress
  * @returns {string}
  */
-export function offlineLabel({ saved, failed, total }) {
-  if (saved === total) {
-    return "Works offline";
+export function offlineLabel({ status, saved, total }) {
+  switch (status) {
+    case "ready":
+      return "Works offline";
+    case "saving":
+      return `Saving for offline: ${saved} of ${total}`;
+    default:
+      return `Offline: ${saved} of ${total} saved`;
   }
-  if (saved + failed < total) {
-    return `Saving for offline: ${saved} of ${total}`;
-  }
-  return `Offline: ${saved} of ${total} saved`;
 }

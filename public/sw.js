@@ -169,22 +169,48 @@ async function saveOne(cache, url) {
     return true;
   }
   if (!inFlight.has(url)) {
-    const download = fetch(url, {
-      cache: "no-cache",
-      signal: AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS),
-    })
-      .then(async (response) => {
-        if (response.status !== 200) {
-          return false;
-        }
-        await cache.put(url, response);
-        return true;
-      })
+    const saving = reuseSavedCopy(cache, url)
+      .then((reused) => reused || download(cache, url))
       .catch(() => false)
       .finally(() => inFlight.delete(url));
-    inFlight.set(url, download);
+    inFlight.set(url, saving);
   }
   return inFlight.get(url);
+}
+
+/** @returns {Promise<boolean>} whether the file arrived and is saved */
+async function download(cache, url) {
+  const response = await fetch(url, {
+    cache: "no-cache",
+    signal: AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS),
+  });
+  if (response.status !== 200) {
+    return false;
+  }
+  await cache.put(url, response);
+  return true;
+}
+
+/**
+ * A copy saved under another version, or before addresses had versions, may hold the same
+ * content. `v` starts the file's SHA-256, so that can be checked instead of downloading
+ * the file again.
+ *
+ * @returns {Promise<boolean>} whether such a copy was found and saved under `url`
+ */
+async function reuseSavedCopy(cache, url) {
+  const version = new URL(url, self.location.origin).searchParams.get("v");
+  const other = version && (await cache.match(url, { ...MATCH, ignoreSearch: true }));
+  if (!other) {
+    return false;
+  }
+  const digest = await crypto.subtle.digest("SHA-256", await other.clone().arrayBuffer());
+  const hex = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0"));
+  if (!hex.join("").startsWith(version)) {
+    return false;
+  }
+  await cache.put(url, other);
+  return true;
 }
 
 /**
@@ -196,17 +222,26 @@ async function saveOne(cache, url) {
  */
 async function adopt({ scripts, app, sounds }) {
   const cache = await caches.open(CACHE_NAME);
-  const next = await cache.match(NEXT_PAGE, MATCH);
-  if (next && (await isBuild(next.clone(), scripts))) {
-    await cache.put(PAGE, next);
+  const isThisBuild = async (key) => {
+    const page = await cache.match(key, MATCH);
+    return Boolean(page) && isBuild(page, scripts);
+  };
+
+  if (!(await isThisBuild(NEXT_PAGE)) && !(await isThisBuild(PAGE))) {
+    // This page didn't come through the service worker (a forced reload): get a copy.
+    const response = await fetch(PAGE, { cache: "no-cache" });
+    if (response.status === 200) {
+      await cache.put(NEXT_PAGE, response);
+    }
+  }
+  if (await isThisBuild(NEXT_PAGE)) {
+    await cache.put(PAGE, await cache.match(NEXT_PAGE, MATCH));
     await cache.delete(NEXT_PAGE);
   }
-  const page = await cache.match(PAGE, MATCH);
-  const waiting = await cache.match(NEXT_PAGE, MATCH);
-  if (!page || !(await isBuild(page, scripts))) {
+  if (!(await isThisBuild(PAGE))) {
     return { current: false };
   }
-  if (!waiting) {
+  if (!(await cache.match(NEXT_PAGE, MATCH))) {
     // Nothing newer around: whatever this build doesn't use belongs to an older one.
     const used = new Set([...scripts, ...app, ...sounds]);
     for (const request of await cache.keys()) {

@@ -20,8 +20,10 @@ export function OfflineStatus({ enabled = process.env.NODE_ENV === "production" 
     }
     return startOffline({
       serviceWorker: navigator.serviceWorker,
-      performance,
+      window,
       origin: location.origin,
+      // The mixer loads after the page (see ClientMixer), so its files need naming too.
+      loadApp: () => import("@/features/mixer/Mixer"),
       storage: navigator.storage,
       onProgress: setProgress,
     });
