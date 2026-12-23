@@ -1,6 +1,6 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { FakeAudioBuffer, FakeAudioContext } from "../testing/fake-audio-context";
-import { createBufferLoader, createRecordingSource } from "./recording";
+import { createBufferCache, createRecordingSource } from "./recording";
 
 /** Lets pending promise callbacks run. */
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
@@ -69,29 +69,96 @@ describe("createRecordingSource", () => {
   });
 });
 
-describe("createBufferLoader", () => {
-  it("fetches and decodes each URL once", async () => {
-    const context = new FakeAudioContext();
-    const fetchArrayBuffer = vi.fn(async () => new ArrayBuffer(8));
-    const load = createBufferLoader(context, fetchArrayBuffer);
+describe("createBufferCache", () => {
+  const RAIN = "/sounds/rain.ogg";
+  let context;
+  let fetchArrayBuffer;
+  let cache;
 
-    const [a, b] = await Promise.all([load("/sounds/rain.ogg"), load("/sounds/rain.ogg")]);
+  beforeEach(() => {
+    context = new FakeAudioContext();
+    fetchArrayBuffer = vi.fn(async () => new ArrayBuffer(8));
+    cache = createBufferCache(context, fetchArrayBuffer);
+  });
+
+  /** Loads a URL and releases it again, like a sound turned on and off. */
+  async function use(url) {
+    const { buffer, release } = cache.acquire(url);
+    await buffer;
+    release();
+  }
+  const fetchesOf = (url) => fetchArrayBuffer.mock.calls.filter(([called]) => called === url);
+
+  it("fetches and decodes a file once for all its users", async () => {
+    const [a, b] = await Promise.all([cache.acquire(RAIN).buffer, cache.acquire(RAIN).buffer]);
 
     expect(a).toBe(b);
     expect(fetchArrayBuffer).toHaveBeenCalledTimes(1);
     expect(context.decodeAudioData).toHaveBeenCalledTimes(1);
   });
 
-  it("retries a URL whose load failed", async () => {
-    const context = new FakeAudioContext();
-    const fetchArrayBuffer = vi
-      .fn()
-      .mockRejectedValueOnce(new Error("offline"))
-      .mockResolvedValue(new ArrayBuffer(8));
-    const load = createBufferLoader(context, fetchArrayBuffer);
+  it("retries a file whose load failed", async () => {
+    fetchArrayBuffer.mockRejectedValueOnce(new Error("offline"));
 
-    await expect(load("/sounds/rain.ogg")).rejects.toThrow("offline");
-    await expect(load("/sounds/rain.ogg")).resolves.toBeInstanceOf(FakeAudioBuffer);
+    await expect(cache.acquire(RAIN).buffer).rejects.toThrow("offline");
+    await expect(cache.acquire(RAIN).buffer).resolves.toBeInstanceOf(FakeAudioBuffer);
     expect(fetchArrayBuffer).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps the two files released last and forgets older ones", async () => {
+    await use("/a");
+    await use("/b");
+    await use("/c");
+
+    await use("/b");
+    await use("/c");
+    expect(fetchArrayBuffer).toHaveBeenCalledTimes(3);
+
+    await use("/a");
+    expect(fetchesOf("/a")).toHaveLength(2);
+  });
+
+  it("never forgets a file that is still in use", async () => {
+    const first = cache.acquire(RAIN);
+    const second = cache.acquire(RAIN);
+    first.release();
+    first.release(); // a second call must not count as the other user's release
+    for (const url of ["/a", "/b", "/c"]) await use(url);
+
+    expect(cache.acquire(RAIN).buffer).toBe(second.buffer);
+    expect(fetchesOf(RAIN)).toHaveLength(1);
+  });
+
+  it("shares a load that is released and wanted again before it finishes", async () => {
+    const first = cache.acquire(RAIN);
+    first.release();
+    const second = cache.acquire(RAIN);
+
+    await expect(second.buffer).resolves.toBeInstanceOf(FakeAudioBuffer);
+    expect(fetchArrayBuffer).toHaveBeenCalledTimes(1);
+  });
+
+  it("doesn't decode a file forgotten while it was loading", async () => {
+    for (const url of ["/a", "/b", "/c"]) cache.acquire(url).release();
+    await flush();
+
+    expect(fetchArrayBuffer).toHaveBeenCalledTimes(3);
+    expect(context.decodeAudioData).toHaveBeenCalledTimes(2);
+  });
+
+  it("doesn't let an old failed load disturb a newer one for the same file", async () => {
+    let failOld;
+    fetchArrayBuffer.mockReturnValueOnce(new Promise((_, reject) => (failOld = reject)));
+    const old = cache.acquire(RAIN);
+    old.buffer.catch(() => {});
+    old.release();
+    await use("/a");
+    await use("/b"); // pushes the old load out
+    const newer = cache.acquire(RAIN);
+
+    failOld(new Error("timeout"));
+    await flush();
+
+    expect(cache.acquire(RAIN).buffer).toBe(newer.buffer);
   });
 });

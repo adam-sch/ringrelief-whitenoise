@@ -33,6 +33,12 @@ export const FILTER_SWITCH_MS = FILTER_SWITCH_TIME_CONSTANT * 8 * 1000;
 /** How far a recording can be shifted, in semitones, each way: one octave. */
 export const MAX_SHIFT_SEMITONES = 12;
 
+/**
+ * How many decoded recordings to keep after their sound is turned off, so that switching
+ * back and forth is instant. Each takes about 23 MB of memory per minute of audio.
+ */
+export const IDLE_BUFFERS_KEPT = 2;
+
 /** Time constant (seconds) for pitch shifts: slow enough to glide rather than jump. */
 export const SHIFT_TIME_CONSTANT = 0.15;
 

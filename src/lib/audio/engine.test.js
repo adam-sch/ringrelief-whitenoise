@@ -520,6 +520,28 @@ describe("createAudioEngine", () => {
       expect(context.bufferSources).toHaveLength(2);
     });
 
+    it("lets go of recordings that have been off for a while, but not ones still on", async () => {
+      const add = async (id) => {
+        engine.addChannel(id, { kind: "recording", url: `/sounds/${id}.ogg`, volume: 1 });
+        await settle();
+      };
+      const remove = (id) => {
+        engine.removeChannel(id);
+        vi.advanceTimersByTime(FADE_DURATION_MS);
+      };
+      for (const id of ["rain", "wind", "fire", "fan"]) await add(id);
+      for (const id of ["wind", "fire", "fan"]) remove(id);
+      expect(fetchArrayBuffer).toHaveBeenCalledTimes(4);
+
+      engine.addChannel("rain-2", { kind: "recording", url: "/sounds/rain.ogg", volume: 1 });
+      await add("fan");
+      await add("fire");
+      expect(fetchArrayBuffer).toHaveBeenCalledTimes(4);
+
+      await add("wind"); // released before the last two, so it has to load again
+      expect(fetchArrayBuffer).toHaveBeenCalledTimes(5);
+    });
+
     it("reports a file that fails to load", async () => {
       const error = new Error("HTTP 404");
       fetchArrayBuffer.mockRejectedValueOnce(error);

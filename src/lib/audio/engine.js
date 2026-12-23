@@ -4,7 +4,7 @@ import { createDrift } from "./drift";
 import { createMediaOutput } from "./media-output";
 import { rampParam, volumeToGain } from "./params";
 import { createNoiseSource } from "./sources/noise";
-import { createBufferLoader, createRecordingSource } from "./sources/recording";
+import { createBufferCache, createRecordingSource } from "./sources/recording";
 import { createTiltStage } from "./sources/tilt";
 import { createToneSource } from "./sources/tone";
 
@@ -74,8 +74,8 @@ export function createAudioEngine({
   let sleepFadeSchedule = null;
   /** @type {ReturnType<typeof createBalance> | null} */
   let masterBalance = null;
-  /** @type {ReturnType<typeof createBufferLoader> | null} */
-  let loadBuffer = null;
+  /** @type {ReturnType<typeof createBufferCache> | null} */
+  let buffers = null;
   /** @type {ReturnType<typeof createMediaOutput>} */
   let mediaOutput = null;
   /** @type {Promise<void> | null} */
@@ -157,7 +157,7 @@ export function createAudioEngine({
         : null;
       balance.output.connect(mediaOutput?.input ?? ctx.destination);
       context = ctx;
-      loadBuffer = createBufferLoader(ctx, fetchArrayBuffer);
+      buffers = createBufferCache(ctx, fetchArrayBuffer);
       master = gain;
       sleepFade = fade;
       masterBalance = balance;
@@ -334,12 +334,21 @@ export function createAudioEngine({
         return createToneSource(ctx, spec);
       case "noise":
         return createNoiseSource(ctx, spec);
-      case "recording":
-        return createRecordingSource(ctx, loadBuffer(spec.url), {
+      case "recording": {
+        const { buffer, release } = buffers.acquire(spec.url);
+        const source = createRecordingSource(ctx, buffer, {
           filter: spec.filter,
           shift: spec.shift,
           onError: (error) => onChannelError?.(id, error),
         });
+        return {
+          ...source,
+          stop() {
+            source.stop();
+            release();
+          },
+        };
+      }
       default:
         throw new Error(`Unknown channel kind "${spec.kind}"`);
     }
@@ -444,7 +453,7 @@ export function createAudioEngine({
     mediaOutput = null;
     const ctx = context;
     context = null;
-    loadBuffer = null;
+    buffers = null;
     master = null;
     sleepFade = null;
     sleepFadeSchedule = null;
