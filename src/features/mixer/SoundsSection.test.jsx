@@ -5,12 +5,16 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { SOUNDS } from "@/data/sounds";
 import { STARS_STORAGE_KEY } from "./sound-browser";
 import { SoundsSection } from "./SoundsSection";
+import { useSavedData } from "./use-saved-data";
 
 function Harness() {
   const [on, setOn] = useState(() => new Set());
+  const { stars, changeStars } = useSavedData();
   return (
     <SoundsSection
       isOn={(id) => on.has(id)}
+      stars={stars}
+      onStarsChange={changeStars}
       onToggle={(id) =>
         setOn((current) => {
           const next = new Set(current);

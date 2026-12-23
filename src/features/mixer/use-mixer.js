@@ -3,10 +3,11 @@ import { SOUNDS } from "@/data/sounds";
 import { createAudioEngine } from "@/lib/audio/engine";
 import { mixerReducer } from "./mixer-state";
 import { syncMediaSession } from "./media-session";
-import { loadMixerState, saveMixerState, toMix } from "./mixer-storage";
-import { loadSavedMixes, storeSavedMixes, withMix, withoutMix } from "./saved-mixes";
+import { loadMixerState, parseMix, saveMixerState, toMix } from "./mixer-storage";
+import { withMix, withoutMix } from "./saved-mixes";
 import { decodeMixFragment } from "./share-link";
 import { syncEngine } from "./sync-engine";
+import { useSavedData } from "./use-saved-data";
 
 /** The sleep timer fades out over its last minute. */
 export const SLEEP_FADE_SECONDS = 60;
@@ -23,21 +24,22 @@ export const SLEEP_FADE_SECONDS = 60;
  * (see ClientMixer).
  */
 export function useMixer() {
-  const [state, dispatch] = useReducer(mixerReducer, undefined, () => loadMixerState());
+  const { storage, savedMixes, changeSavedMixes, stars, changeStars, savingFailed } =
+    useSavedData();
+  const [state, dispatch] = useReducer(mixerReducer, undefined, () => loadMixerState(storage));
   const [error, setError] = useState(/** @type {string | null} */ (null));
   /** @type {import("react").RefObject<ReturnType<typeof createAudioEngine> | null>} */
   const engineRef = useRef(null);
   /** When the sleep timer stops playback (a Date.now() timestamp), or null if it's off. */
   const [sleepEndsAt, setSleepEndsAt] = useState(/** @type {number | null} */ (null));
-  const [savedMixes, setSavedMixes] = useState(() => loadSavedMixes());
   /** A mix shared in this page's link (`#mix=…`), offered until loaded or dismissed. */
   const [sharedMix, setSharedMix] = useState(() => decodeMixFragment(window.location.hash));
   /** Name of the saved mix last loaded, shown on the lock screen. */
   const [mixName, setMixName] = useState(/** @type {string | null} */ (null));
 
   useEffect(() => {
-    saveMixerState(state);
-  }, [state]);
+    saveMixerState(state, storage);
+  }, [state, storage]);
 
   useEffect(() => {
     const engine = engineRef.current;
@@ -110,7 +112,7 @@ export function useMixer() {
   function loadMix(name) {
     const saved = savedMixes.find((entry) => entry.name === name);
     if (!saved) return;
-    dispatch({ type: "loadMix", mix: saved.mix });
+    dispatch({ type: "loadMix", mix: parseMix(saved.mix) });
     setMixName(saved.name);
   }
 
@@ -143,13 +145,6 @@ export function useMixer() {
     setSleepEndsAt(null);
   }
 
-  /** @param {(mixes: import("./saved-mixes").SavedMix[]) => import("./saved-mixes").SavedMix[]} update */
-  function updateSavedMixes(update) {
-    const next = update(savedMixes);
-    storeSavedMixes(next);
-    setSavedMixes(next);
-  }
-
   async function play() {
     try {
       engineRef.current ??= createAudioEngine({
@@ -176,6 +171,9 @@ export function useMixer() {
   return {
     state,
     error,
+    stars,
+    changeStars,
+    savingFailed,
     togglePlayback,
     setMasterVolume: (volume) => dispatch({ type: "setMasterVolume", volume }),
     setMasterBalance: (balance) => dispatch({ type: "setMasterBalance", balance }),
@@ -192,9 +190,9 @@ export function useMixer() {
     startSleepTimer,
     cancelSleepTimer,
     savedMixes,
-    saveMix: (name) => updateSavedMixes((mixes) => withMix(mixes, name, toMix(state))),
+    saveMix: (name) => changeSavedMixes((mixes) => withMix(mixes, name, toMix(state))),
     deleteMix: (name) => {
-      updateSavedMixes((mixes) => withoutMix(mixes, name));
+      changeSavedMixes((mixes) => withoutMix(mixes, name));
       if (name === mixName) setMixName(null);
     },
     loadMix,

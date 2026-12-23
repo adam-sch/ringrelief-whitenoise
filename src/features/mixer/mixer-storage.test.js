@@ -105,6 +105,7 @@ describe("mixer storage", () => {
     };
 
     expect(loadMixerState(broken)).toEqual(createInitialState());
-    expect(() => saveMixerState(createInitialState(), broken)).not.toThrow();
+    expect(saveMixerState(createInitialState(), broken)).toBe(false);
+    expect(saveMixerState(createInitialState())).toBe(true);
   });
 });

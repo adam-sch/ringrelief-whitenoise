@@ -1,4 +1,5 @@
 import { CATEGORIES, SOUNDS } from "@/data/sounds";
+import { createSafeStorage, readJson, writeJson } from "./safe-storage";
 
 /** A category with at most this many sounds shows all of them on the main screen. */
 export const MAIN_SCREEN_LIMIT = 4;
@@ -100,32 +101,52 @@ function fold(text) {
 }
 
 /**
- * @param {Pick<Storage, "getItem">} [storage]
- * @returns {Stars}
+ * @param {unknown} saved
+ * @returns {Stars} entries that aren't true or false are dropped. Stars of sounds this
+ *   version doesn't know are kept, so writing the stars again doesn't lose them.
  */
-export function loadStars(storage = globalThis.localStorage) {
-  try {
-    const saved = JSON.parse(storage.getItem(STARS_STORAGE_KEY));
-    if (!saved || typeof saved !== "object" || Array.isArray(saved)) {
-      return {};
-    }
-    const ids = new Set(SOUNDS.map((sound) => sound.id));
-    return Object.fromEntries(
-      Object.entries(saved).filter(([id, value]) => ids.has(id) && typeof value === "boolean"),
-    );
-  } catch {
+export function parseStars(saved) {
+  if (!saved || typeof saved !== "object" || Array.isArray(saved)) {
     return {};
   }
+  return Object.fromEntries(
+    Object.entries(saved).filter(([, starred]) => typeof starred === "boolean"),
+  );
+}
+
+/**
+ * @param {import("./safe-storage").TextStorage} [storage]
+ * @returns {Stars}
+ */
+export function loadStars(storage = createSafeStorage()) {
+  return parseStars(readJson(storage, STARS_STORAGE_KEY));
+}
+
+/**
+ * Changes the stored stars. They are read again first, so a star another tab set since
+ * this one last looked is kept.
+ *
+ * @param {(stars: Stars) => Stars} change
+ * @param {import("./safe-storage").TextStorage} [storage]
+ * @returns {{ stars: Stars, saved: boolean }} the new stars, and whether they were saved
+ */
+export function updateStars(change, storage = createSafeStorage()) {
+  const stars = change(loadStars(storage));
+  return { stars, saved: writeJson(storage, STARS_STORAGE_KEY, stars) };
 }
 
 /**
  * @param {Stars} stars
- * @param {Pick<Storage, "setItem">} [storage]
+ * @param {Sound} sound
+ * @param {boolean} starred
+ * @returns {Stars}
  */
-export function storeStars(stars, storage = globalThis.localStorage) {
-  try {
-    storage.setItem(STARS_STORAGE_KEY, JSON.stringify(stars));
-  } catch {
-    // Storage full or blocked: stars last for this visit only.
+export function withStar(stars, sound, starred) {
+  const next = { ...stars };
+  if (starred === isStarred(sound, {})) {
+    delete next[sound.id]; // back to the default: nothing to remember
+  } else {
+    next[sound.id] = starred;
   }
+  return next;
 }

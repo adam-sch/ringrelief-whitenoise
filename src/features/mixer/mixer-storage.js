@@ -1,6 +1,7 @@
 import { SOUNDS } from "@/data/sounds";
 import { FILTER_TYPES, FILTER_WIDTHS, MAX_SHIFT_SEMITONES } from "@/lib/audio/constants";
 import { createInitialState, FREQUENCY_RANGE } from "./mixer-state";
+import { createSafeStorage, readJson, writeJson } from "./safe-storage";
 
 /** Bump the version if the saved shape changes incompatibly. */
 export const STORAGE_KEY = "ringrelief:mixer:v1";
@@ -18,17 +19,11 @@ const isFrequency = (value) =>
  * so a stale or hand-edited entry can never break the app. Playback always starts
  * paused: browsers only allow audio to start from a user gesture.
  *
- * @param {Storage} [storage]
+ * @param {import("./safe-storage").TextStorage} [storage]
  * @returns {import("./mixer-state").MixerState}
  */
-export function loadMixerState(storage = globalThis.localStorage) {
-  let saved;
-  try {
-    saved = JSON.parse(storage.getItem(STORAGE_KEY));
-  } catch {
-    saved = null;
-  }
-  return { ...parseMix(saved), playing: false };
+export function loadMixerState(storage = createSafeStorage()) {
+  return { ...parseMix(readJson(storage, STORAGE_KEY)), playing: false };
 }
 
 /**
@@ -81,13 +76,10 @@ export function toMix({ masterVolume, masterBalance, drift, sounds }) {
 
 /**
  * @param {import("./mixer-state").MixerState} state
- * @param {Storage} [storage]
+ * @param {import("./safe-storage").TextStorage} [storage]
+ * @returns {boolean} false when it could not be saved: storage can be full or blocked
+ *   (e.g. some private modes)
  */
-export function saveMixerState(state, storage = globalThis.localStorage) {
-  try {
-    storage.setItem(STORAGE_KEY, JSON.stringify(toMix(state)));
-  } catch {
-    // Storage can be full or blocked (e.g. some private modes). Saving is a
-    // convenience, so the mixer keeps working without it.
-  }
+export function saveMixerState(state, storage = createSafeStorage()) {
+  return writeJson(storage, STORAGE_KEY, toMix(state));
 }

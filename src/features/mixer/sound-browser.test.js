@@ -7,7 +7,8 @@ import {
   loadStars,
   mainScreenSounds,
   searchSounds,
-  storeStars,
+  updateStars,
+  withStar,
 } from "./sound-browser";
 
 const credit = (title, author) => ({
@@ -99,25 +100,37 @@ describe("searchSounds", () => {
 });
 
 describe("stars storage", () => {
-  const memory = () => {
-    const data = new Map();
-    return { getItem: (k) => data.get(k) ?? null, setItem: (k, v) => data.set(k, v) };
-  };
+  const save = (value) => localStorage.setItem(STARS_STORAGE_KEY, JSON.stringify(value));
 
   it("round-trips", () => {
-    const storage = memory();
-    storeStars({ "pink-noise": false, "crickets-thailand": true }, storage);
-    expect(loadStars(storage)).toEqual({ "pink-noise": false, "crickets-thailand": true });
+    const stars = { "pink-noise": false, "crickets-thailand": true };
+    expect(updateStars(() => stars)).toEqual({ stars, saved: true });
+    expect(loadStars()).toEqual(stars);
   });
 
-  it("drops unknown sounds and bad values", () => {
-    const storage = memory();
-    storage.setItem(
-      STARS_STORAGE_KEY,
-      JSON.stringify({ gone: true, "pink-noise": "yes", tone: false }),
-    );
-    expect(loadStars(storage)).toEqual({ tone: false });
-    storage.setItem(STARS_STORAGE_KEY, "not json");
-    expect(loadStars(storage)).toEqual({});
+  it("drops bad values", () => {
+    save({ "pink-noise": "yes", tone: false });
+    expect(loadStars()).toEqual({ tone: false });
+    localStorage.setItem(STARS_STORAGE_KEY, "not json");
+    expect(loadStars()).toEqual({});
+  });
+
+  it("keeps stars of sounds it doesn't know, and stars another tab set", () => {
+    save({ gone: true, tone: false });
+    updateStars((stars) => withStar(stars, SOUNDS[1], true));
+    expect(loadStars()).toEqual({ gone: true, tone: false, r2: true });
+  });
+
+  it("says when the stars could not be saved", () => {
+    const full = {
+      getItem: () => null,
+      setItem: () => {
+        throw new Error("full");
+      },
+    };
+    expect(updateStars(() => ({ tone: false }), full)).toEqual({
+      stars: { tone: false },
+      saved: false,
+    });
   });
 });

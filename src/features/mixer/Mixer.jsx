@@ -21,6 +21,9 @@ export default function Mixer() {
   const {
     state,
     error,
+    stars,
+    changeStars,
+    savingFailed,
     togglePlayback,
     setMasterVolume,
     setMasterBalance,
@@ -109,6 +112,13 @@ export default function Mixer() {
         </section>
       )}
 
+      {savingFailed && (
+        <p role="alert" className="text-danger">
+          Not saved: this browser&apos;s storage is full or blocked. Changes last until you close
+          this page.
+        </p>
+      )}
+
       {error && (
         <p role="alert" className="text-danger">
           {error}
@@ -178,7 +188,12 @@ export default function Mixer() {
         shareUrl={shareUrl}
       />
 
-      <SoundsSection isOn={(id) => state.sounds[id].enabled} onToggle={toggleSound} />
+      <SoundsSection
+        isOn={(id) => state.sounds[id].enabled}
+        onToggle={toggleSound}
+        stars={stars}
+        onStarsChange={changeStars}
+      />
     </div>
   );
 }
