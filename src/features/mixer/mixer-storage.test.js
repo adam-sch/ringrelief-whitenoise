@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createInitialState } from "./mixer-state";
-import { loadMixerState, saveMixerState, STORAGE_KEY } from "./mixer-storage";
+import { loadMixerState, parseMix, saveMixerState, STORAGE_KEY } from "./mixer-storage";
 
 describe("mixer storage", () => {
   it("returns defaults when nothing is saved", () => {
@@ -58,6 +58,16 @@ describe("mixer storage", () => {
       filter: "bandpass",
     });
     expect(loaded.sounds).not.toHaveProperty("rain");
+  });
+
+  it("accepts only real filter widths, not inherited names", () => {
+    const widthOf = (width) =>
+      parseMix({ sounds: { "pink-noise": { width } } }).sounds["pink-noise"].width;
+
+    expect(widthOf("narrow")).toBe("narrow");
+    expect(widthOf("toString")).toBe("medium");
+    expect(widthOf(["narrow"])).toBe("medium");
+    expect(widthOf({ toString: 1, valueOf: 1 })).toBe("medium");
   });
 
   it("fills in settings added since the data was saved", () => {

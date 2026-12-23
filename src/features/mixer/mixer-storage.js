@@ -8,6 +8,8 @@ export const STORAGE_KEY = "ringrelief:mixer:v1";
 const isVolume = (value) => Number.isFinite(value) && value >= 0 && value <= 1;
 const isBalance = (value) => Number.isFinite(value) && value >= -1 && value <= 1;
 const isShift = (value) => Number.isInteger(value) && Math.abs(value) <= MAX_SHIFT_SEMITONES;
+/** Own keys only: `in` would also accept inherited names such as "toString". */
+const isWidth = (value) => typeof value === "string" && Object.hasOwn(FILTER_WIDTHS, value);
 const isFrequency = (value) =>
   Number.isFinite(value) && value >= FREQUENCY_RANGE.min && value <= FREQUENCY_RANGE.max;
 
@@ -61,7 +63,7 @@ export function parseMix(saved) {
       ...(isBalance(sound.balance) && { balance: sound.balance }),
       ...(isFrequency(sound.frequency) && { frequency: sound.frequency }),
       ...("filter" in defaults && FILTER_TYPES.includes(sound.filter) && { filter: sound.filter }),
-      ...("width" in defaults && sound.width in FILTER_WIDTHS && { width: sound.width }),
+      ...("width" in defaults && isWidth(sound.width) && { width: sound.width }),
       ...("tone" in defaults && isBalance(sound.tone) && { tone: sound.tone }),
       ...("shift" in defaults && isShift(sound.shift) && { shift: sound.shift }),
     };

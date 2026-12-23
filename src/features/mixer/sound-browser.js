@@ -44,7 +44,7 @@ export function categoriesWithSounds(sounds = SOUNDS) {
  * @returns {boolean}
  */
 export function isStarred(sound, stars, sounds = SOUNDS) {
-  if (sound.id in stars) {
+  if (Object.hasOwn(stars, sound.id)) {
     return stars[sound.id];
   }
   return soundsIn(sound.category, sounds).length <= MAIN_SCREEN_LIMIT || sound.top === true;

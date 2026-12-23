@@ -71,6 +71,10 @@ describe("main screen", () => {
     expect(isStarred(SOUNDS[3], {}, SOUNDS)).toBe(false);
   });
 
+  it("reads only a sound's own star, not an inherited name", () => {
+    expect(isStarred(rec("toString", "rain"), {}, SOUNDS)).toBe(false);
+  });
+
   it("lists only categories that have sounds, in display order", () => {
     expect(categoriesWithSounds(SOUNDS).map((c) => c.id)).toEqual(["rain", "fan"]);
   });
