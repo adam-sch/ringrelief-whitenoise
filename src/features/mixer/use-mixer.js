@@ -5,13 +5,22 @@ import { mixerReducer } from "./mixer-state";
 import { syncMediaSession } from "./media-session";
 import { countMissingSounds, loadMixerState, parseMix, toMix } from "./mixer-storage";
 import { withMix, withMixAt, withoutMix } from "./saved-mixes";
-import { decodeMixFragment } from "./share-link";
+import { decodeMixFragment, isMixFragment } from "./share-link";
 import { syncEngine } from "./sync-engine";
 import { usePersistedMix } from "./use-persisted-mix";
 import { useSavedData } from "./use-saved-data";
 
 /** The sleep timer fades out over its last minute. */
 export const SLEEP_FADE_SECONDS = 60;
+
+/**
+ * @returns {{ mix: unknown } | null} null when the address holds no mix link; `mix` is
+ *   null when it does but the mix can't be read
+ */
+function readSharedLink() {
+  const { hash } = window.location;
+  return isMixFragment(hash) ? { mix: decodeMixFragment(hash) } : null;
+}
 
 /**
  * Mixer state plus the bridge to the audio engine.
@@ -35,8 +44,8 @@ export function useMixer() {
   const engineRef = useRef(null);
   /** When the sleep timer stops playback (a Date.now() timestamp), or null if it's off. */
   const [sleepEndsAt, setSleepEndsAt] = useState(/** @type {number | null} */ (null));
-  /** A mix shared in this page's link (`#mix=…`), offered until loaded or dismissed. */
-  const [sharedMix, setSharedMix] = useState(() => decodeMixFragment(window.location.hash));
+  /** The mix in this page's link (`#mix=…`), offered until loaded or dismissed. */
+  const [sharedLink, setSharedLink] = useState(readSharedLink);
   /** Name of the saved mix last loaded, shown on the lock screen. */
   const [mixName, setMixName] = useState(/** @type {string | null} */ (null));
 
@@ -71,11 +80,23 @@ export function useMixer() {
   }, []);
 
   // Take the shared mix out of the address bar once read, so a reload or a bookmark
-  // doesn't offer it again.
+  // doesn't offer it again. Opening a link in a tab that already has the app only changes
+  // the fragment: the page doesn't load again, but `hashchange` fires.
   useEffect(() => {
-    if (decodeMixFragment(window.location.hash)) {
-      history.replaceState(null, "", window.location.pathname + window.location.search);
+    function clearSharedLink() {
+      if (isMixFragment(window.location.hash)) {
+        history.replaceState(null, "", window.location.pathname + window.location.search);
+      }
     }
+    function handleHashChange() {
+      const link = readSharedLink();
+      if (!link) return;
+      setSharedLink(link);
+      clearSharedLink();
+    }
+    clearSharedLink();
+    window.addEventListener("hashchange", handleHashChange);
+    return () => window.removeEventListener("hashchange", handleHashChange);
   }, []);
 
   // Sleep timer: fade out over the last SLEEP_FADE_SECONDS, then pause. The fade is
@@ -248,13 +269,13 @@ export function useMixer() {
     undoRecent,
     loadMix,
     mixName,
-    sharedMix,
+    sharedLink,
     acceptSharedMix: () => {
-      if (!sharedMix) return;
-      applyMix(sharedMix, "link", null);
-      setSharedMix(null);
+      if (!sharedLink?.mix) return;
+      applyMix(sharedLink.mix, "link", null);
+      setSharedLink(null);
     },
-    dismissSharedMix: () => setSharedMix(null),
+    dismissSharedMix: () => setSharedLink(null),
     setDrift: (drift) => dispatch({ type: "setDrift", drift }),
   };
 }

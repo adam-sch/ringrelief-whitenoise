@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createInitialState, mixerReducer } from "./mixer-state";
-import { toMix } from "./mixer-storage";
-import { decodeMixFragment, encodeMixFragment } from "./share-link";
+import { parseMix, toMix } from "./mixer-storage";
+import { decodeMixFragment, encodeMixFragment, isMixFragment } from "./share-link";
 
 describe("share links", () => {
   it("round-trips a mix through a URL fragment", () => {
@@ -16,7 +16,7 @@ describe("share links", () => {
 
     expect(hash).toMatch(/^#mix=[A-Za-z0-9_-]+$/);
     expect(hash.length).toBeLessThan(200);
-    expect(decodeMixFragment(hash)).toEqual(mix);
+    expect(parseMix(decodeMixFragment(hash))).toEqual(mix);
   });
 
   it("leaves out sounds that are off, even when their settings were changed", () => {
@@ -33,5 +33,13 @@ describe("share links", () => {
     expect(decodeMixFragment("")).toBeNull();
     expect(decodeMixFragment("#credits")).toBeNull();
     expect(decodeMixFragment("#mix=%%%")).toBeNull();
+    for (const data of [null, 7, "text", [], {}, { sounds: [] }]) {
+      expect(decodeMixFragment(`#mix=${btoa(JSON.stringify(data))}`)).toBeNull();
+    }
+  });
+
+  it("tells a damaged mix link from other fragments", () => {
+    expect(isMixFragment("#mix=%%%")).toBe(true);
+    expect(isMixFragment("#credits")).toBe(false);
   });
 });

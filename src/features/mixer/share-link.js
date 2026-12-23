@@ -1,5 +1,5 @@
 import { createInitialState } from "./mixer-state";
-import { parseMix } from "./mixer-storage";
+import { isMixData } from "./mixer-storage";
 
 /** The URL fragment that carries a shared mix: `#mix=<base64url JSON>`. */
 const PREFIX = "#mix=";
@@ -29,20 +29,29 @@ export function encodeMixFragment(mix) {
 }
 
 /**
- * Reads a shared mix from a URL fragment. Anything invalid falls back to the defaults
- * (see parseMix), so a damaged or hand-edited link can't break the app.
+ * @param {string} hash e.g. `location.hash`
+ * @returns {boolean} whether the fragment is meant to carry a mix, readable or not
+ */
+export function isMixFragment(hash) {
+  return hash.startsWith(PREFIX);
+}
+
+/**
+ * Reads a shared mix from a URL fragment.
  *
  * @param {string} hash e.g. `location.hash`
- * @returns {import("./mixer-state").Mix | null} null when the fragment holds no mix
+ * @returns {unknown} the mix as shared, to pass through `parseMix` before use; null when
+ *   the fragment holds no mix or a damaged one, such as a link that was cut off
  */
 export function decodeMixFragment(hash) {
-  if (!hash.startsWith(PREFIX)) {
+  if (!isMixFragment(hash)) {
     return null;
   }
   try {
     const base64 = hash.slice(PREFIX.length).replaceAll("-", "+").replaceAll("_", "/");
     const bytes = Uint8Array.from(atob(base64), (char) => char.charCodeAt(0));
-    return parseMix(JSON.parse(new TextDecoder().decode(bytes)));
+    const mix = JSON.parse(new TextDecoder().decode(bytes));
+    return isMixData(mix) ? mix : null;
   } catch {
     return null;
   }

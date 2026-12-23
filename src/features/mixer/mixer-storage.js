@@ -26,6 +26,18 @@ export function loadMixerState(storage = createSafeStorage()) {
   return { ...parseMix(readJson(storage, STORAGE_KEY)), playing: false };
 }
 
+const isObject = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
+
+/**
+ * Whether data from outside the app (a link, a file) looks like a mix at all. `parseMix`
+ * accepts anything, so without this check a damaged one would load as silence.
+ *
+ * @param {unknown} data
+ */
+export function isMixData(data) {
+  return isObject(data) && isObject(data.sounds);
+}
+
 /**
  * Turns saved mix data into a complete mix, using the default for anything missing or
  * invalid. Sounds the data doesn't mention are off.

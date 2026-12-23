@@ -47,7 +47,7 @@ export default function Mixer() {
     recent,
     undoRecent,
     mixName,
-    sharedMix,
+    sharedLink,
     acceptSharedMix,
     dismissSharedMix,
     setDrift,
@@ -95,22 +95,28 @@ export default function Mixer() {
         </div>
       </section>
 
-      {sharedMix && (
+      {sharedLink && (
         <section aria-label="Shared mix" className="card flex flex-wrap items-center gap-3 p-3">
-          <p className="min-w-0 flex-1">This link has a shared mix.</p>
-          <button
-            type="button"
-            onClick={acceptSharedMix}
-            className="min-h-11 rounded-md bg-accent px-3 text-sm text-accent-ink"
-          >
-            Load it
-          </button>
+          <p className="min-w-0 flex-1">
+            {sharedLink.mix
+              ? "This link has a shared mix."
+              : "The mix in this link could not be read. The link may be incomplete."}
+          </p>
+          {sharedLink.mix && (
+            <button
+              type="button"
+              onClick={acceptSharedMix}
+              className="min-h-11 rounded-md bg-accent px-3 text-sm text-accent-ink"
+            >
+              Load it
+            </button>
+          )}
           <button
             type="button"
             onClick={dismissSharedMix}
             className="min-h-11 rounded-md border px-3 text-sm"
           >
-            Not now
+            {sharedLink.mix ? "Not now" : "Dismiss"}
           </button>
         </section>
       )}

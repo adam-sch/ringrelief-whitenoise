@@ -1,4 +1,4 @@
-import { act, fireEvent, render, within } from "@testing-library/react";
+import { act, fireEvent, render, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import Mixer from "./Mixer";
@@ -193,6 +193,48 @@ describe("saved data", () => {
       expect(tab.getByText(/2 of its sounds no longer exist\./)).toBeInTheDocument();
       await click(tab, "Load B");
       expect(tab.getByText(/1 of its sounds no longer exists\./)).toBeInTheDocument();
+    });
+  });
+
+  describe("share links", () => {
+    /** Like tapping a link to the app in a tab that already has it open. */
+    const follow = (hash) => {
+      window.location.hash = hash;
+      return waitFor(() => expect(window.location.hash).toBe(""));
+    };
+    const link = (...ids) =>
+      `#mix=${btoa(JSON.stringify({ sounds: Object.fromEntries(ids.map((id) => [id, { enabled: true }])) }))}`;
+
+    it("offers a mix from a link opened in a tab that has the app already", async () => {
+      const user = userEvent.setup();
+      const tab = openTab();
+      await user.click(tab.getByRole("button", { name: "White noise" }));
+
+      await follow(link("brown-noise", "gone"));
+      const shared = within(tab.getByRole("region", { name: "Shared mix" }));
+      await user.click(shared.getByRole("button", { name: "Load it" }));
+      expect(tab.getByRole("button", { name: "Turn off Brown noise" })).toBeInTheDocument();
+      expect(
+        tab.getByText("Loaded the shared mix. 1 of its sounds no longer exists."),
+      ).toBeInTheDocument();
+
+      await user.click(tab.getByRole("button", { name: "Undo" }));
+      expect(tab.getByRole("button", { name: "Turn off White noise" })).toBeInTheDocument();
+    });
+
+    it("says when the mix in a link can't be read", async () => {
+      const user = userEvent.setup();
+      window.history.replaceState(null, "", "/" + link("tone").slice(0, -6));
+      const tab = openTab();
+      expect(window.location.hash).toBe("");
+      expect(tab.getByText(/could not be read/)).toBeInTheDocument();
+      expect(tab.queryByRole("button", { name: "Load it" })).not.toBeInTheDocument();
+
+      await user.click(tab.getByRole("button", { name: "Dismiss" }));
+      expect(tab.queryByText(/could not be read/)).not.toBeInTheDocument();
+
+      await follow("#mix=%%%");
+      expect(tab.getByText(/could not be read/)).toBeInTheDocument();
     });
   });
 
