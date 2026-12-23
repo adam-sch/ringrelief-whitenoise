@@ -33,6 +33,22 @@ Owner tags: **[You]** = Adam · **[Claude]** = Claude Code · **[Both]** = needs
 
 ## Now
 
+- [ ] **[You]** Choose among the five design concepts, or name the parts to combine (decision 37)
+- [ ] **[You]** Try on the phone: the new sliders, the drift controls, a call or alarm interrupting playback, and whether levels sound as before
+- [ ] **[You]** Listen first to these loops, which measurements flagged (nobody has listened): `crickets-montenegro-beach` (sudden wave jumps), `fan-airplane-beijing-moscow` (probable voices), `wind-basement` (buzzer-like bursts), `heartbeat-61` (one beat repeated)
+- [ ] **[You]** Then these, which have events that could wake a sleeper: `thunder-storm`, `purr-loud`, `claude-fireplace`, `ocean-almeria`, `thunder-distant-storm`, `wind-cactus`, `thunder-country`
+- [x] **[Claude]** Full-width sliders with fine steps, dimmer theme (decision 32)
+- [x] **[Claude]** Service worker never mixes two versions of the app; sounds have versioned addresses (ADR 0006)
+- [x] **[Claude]** Protect saved mixes: several tabs, undo, backup and restore (decision 35)
+- [x] **[Claude]** Errors, double taps, pitch finder and search in the dark (decision 36)
+- [ ] **[Claude]** Build the chosen design
+- [ ] **[Claude]** Less scrolling: saved mixes nearer the top, balance and filter folded (wait for the chosen design)
+- [ ] **[Claude]** Update dependencies: pnpm first, then Vitest, jsdom and Vite, then Next on its own
+- [ ] **[Claude]** CI: pin actions to commit SHAs, cancel superseded runs
+- [ ] **[Both]** Ideas, not decided: quieter playback instead of a stop after the sleep timer; slow swelling of a sound's level; releasing the app to others
+
+## Earlier
+
 - [x] **[You]** Review the noise filter PR (`feat/noise-filter`)
 - [x] **[Claude]** Left/right balance per sound and on the master (ADR 0002)
 - [x] **[You]** Review the balance PR (`feat/balance`)
