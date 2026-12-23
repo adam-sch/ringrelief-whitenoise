@@ -1,9 +1,11 @@
-import { act, render, within } from "@testing-library/react";
+import { act, fireEvent, render, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import Mixer from "./Mixer";
+import { STORAGE_KEY } from "./mixer-storage";
 import { loadSavedMixes, MIXES_STORAGE_KEY } from "./saved-mixes";
 import { loadStars, STARS_STORAGE_KEY } from "./sound-browser";
+import { SAVE_DELAY_MS } from "./use-persisted-mix";
 
 /** What happens to the user's saved data: mixes, stars and the current mix. */
 describe("saved data", () => {
@@ -54,6 +56,71 @@ describe("saved data", () => {
       expect(a.getByRole("button", { name: "Pink noise" })).toBeInTheDocument();
       tellTabs(STARS_STORAGE_KEY);
       expect(a.queryByRole("button", { name: "Pink noise" })).not.toBeInTheDocument();
+    });
+  });
+
+  describe("the current mix", () => {
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => vi.useRealTimers());
+
+    const setVolume = (tab, percent) =>
+      fireEvent.change(tab.getByRole("slider", { name: "Master volume" }), {
+        target: { value: String(percent) },
+      });
+    const storedVolume = () => JSON.parse(localStorage.getItem(STORAGE_KEY))?.masterVolume;
+
+    it("is not rewritten just because the page opened", () => {
+      const text = JSON.stringify({ sounds: { gone: { enabled: true, volume: 0.4 } } });
+      localStorage.setItem(STORAGE_KEY, text);
+      openTab();
+      vi.advanceTimersByTime(SAVE_DELAY_MS * 2);
+      fireEvent(window, new Event("pagehide"));
+      expect(localStorage.getItem(STORAGE_KEY)).toBe(text);
+    });
+
+    it("is written once, after a drag has stopped", () => {
+      const tab = openTab();
+      const setItem = vi.spyOn(Storage.prototype, "setItem");
+      for (const percent of [10, 20, 30]) {
+        setVolume(tab, percent);
+        vi.advanceTimersByTime(SAVE_DELAY_MS - 1);
+      }
+      expect(setItem).not.toHaveBeenCalled();
+
+      vi.advanceTimersByTime(1);
+      expect(setItem).toHaveBeenCalledTimes(1);
+      expect(storedVolume()).toBe(0.3);
+    });
+
+    it("is written at once when the page is left or hidden", () => {
+      const tab = openTab();
+      setVolume(tab, 10);
+      fireEvent(window, new Event("pagehide"));
+      expect(storedVolume()).toBe(0.1);
+
+      setVolume(tab, 20);
+      const visibility = vi.spyOn(document, "visibilityState", "get");
+      fireEvent(document, new Event("visibilitychange"));
+      expect(storedVolume()).toBe(0.1);
+      visibility.mockReturnValue("hidden");
+      fireEvent(document, new Event("visibilitychange"));
+      expect(storedVolume()).toBe(0.2);
+    });
+
+    it("says when it could not be saved, until it is", () => {
+      const tab = openTab();
+      const setItem = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+        throw new Error("full");
+      });
+      setVolume(tab, 10);
+      act(() => vi.advanceTimersByTime(SAVE_DELAY_MS));
+      expect(tab.getByRole("alert")).toHaveTextContent(/^Not saved/);
+
+      setItem.mockRestore();
+      setVolume(tab, 20);
+      act(() => vi.advanceTimersByTime(SAVE_DELAY_MS));
+      expect(tab.queryByRole("alert")).not.toBeInTheDocument();
+      expect(storedVolume()).toBe(0.2);
     });
   });
 

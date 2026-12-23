@@ -3,10 +3,11 @@ import { SOUNDS } from "@/data/sounds";
 import { createAudioEngine } from "@/lib/audio/engine";
 import { mixerReducer } from "./mixer-state";
 import { syncMediaSession } from "./media-session";
-import { loadMixerState, parseMix, saveMixerState, toMix } from "./mixer-storage";
+import { loadMixerState, parseMix, toMix } from "./mixer-storage";
 import { withMix, withoutMix } from "./saved-mixes";
 import { decodeMixFragment } from "./share-link";
 import { syncEngine } from "./sync-engine";
+import { usePersistedMix } from "./use-persisted-mix";
 import { useSavedData } from "./use-saved-data";
 
 /** The sleep timer fades out over its last minute. */
@@ -24,7 +25,7 @@ export const SLEEP_FADE_SECONDS = 60;
  * (see ClientMixer).
  */
 export function useMixer() {
-  const { storage, savedMixes, changeSavedMixes, stars, changeStars, savingFailed } =
+  const { storage, savedMixes, changeSavedMixes, stars, changeStars, reportSaved, savingFailed } =
     useSavedData();
   const [state, dispatch] = useReducer(mixerReducer, undefined, () => loadMixerState(storage));
   const [error, setError] = useState(/** @type {string | null} */ (null));
@@ -37,9 +38,7 @@ export function useMixer() {
   /** Name of the saved mix last loaded, shown on the lock screen. */
   const [mixName, setMixName] = useState(/** @type {string | null} */ (null));
 
-  useEffect(() => {
-    saveMixerState(state, storage);
-  }, [state, storage]);
+  usePersistedMix(state, storage, (saved) => reportSaved("mixer", saved));
 
   useEffect(() => {
     const engine = engineRef.current;

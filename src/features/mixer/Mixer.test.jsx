@@ -208,6 +208,7 @@ describe("Mixer", () => {
       fireEvent.change(master, { target: { value: "45" } });
     });
     expect(master).toHaveAttribute("aria-valuetext", "45% right");
+    fireEvent(window, new Event("pagehide")); // saves at once
     expect(JSON.parse(localStorage.getItem(STORAGE_KEY)).masterBalance).toBe(0.45);
   });
 
@@ -394,6 +395,7 @@ describe("Mixer", () => {
 
       await user.click(screen.getByRole("checkbox", { name: "Gentle drift" }));
 
+      fireEvent(window, new Event("pagehide")); // saves at once
       expect(JSON.parse(localStorage.getItem(STORAGE_KEY)).drift).toBe(true);
     });
 
