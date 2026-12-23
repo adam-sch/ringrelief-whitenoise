@@ -1,8 +1,10 @@
+import { versionedUrl } from "@/data/file-versions";
+
 /** Name the noise processor registers under. Must match `public/worklets/noise-processor.js`. */
 export const NOISE_PROCESSOR_NAME = "noise-processor";
 
 /** URL the noise worklet module is served from (a static file in `public/`). */
-export const NOISE_WORKLET_URL = "/worklets/noise-processor.js";
+export const NOISE_WORKLET_URL = versionedUrl("/worklets/noise-processor.js");
 
 export const NOISE_COLORS = Object.freeze(["white", "pink", "brown"]);
 

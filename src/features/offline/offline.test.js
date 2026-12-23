@@ -1,25 +1,60 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SOUNDS } from "@/data/sounds";
-import { SOUND_URLS, loadedAppFiles, offlineLabel, startOffline } from "./offline";
+import { NOISE_WORKLET_URL } from "@/lib/audio/constants";
+import { SOUND_URLS, loadedAppFiles, offlineLabel, pageScripts, startOffline } from "./offline";
 
 const ORIGIN = "https://mixer.test";
+const MAIN = "/_next/static/chunks/main.js";
+const LAZY = "/_next/static/chunks/mixer.js";
 
 function fakePerformance(names) {
   return { getEntriesByType: () => names.map((name) => ({ name })) };
 }
 
+/** A window whose document names one script; loading the app adds another resource. */
+function fakeWindow() {
+  const resources = [ORIGIN + MAIN];
+  return Object.assign(new EventTarget(), {
+    resources,
+    performance: { getEntriesByType: () => resources.map((name) => ({ name })) },
+    document: Object.assign(new EventTarget(), {
+      scripts: [{ src: ORIGIN + MAIN }, { src: "" }],
+      visibilityState: "visible",
+    }),
+  });
+}
+
+/** A service worker that knows the protocol of public/sw.js. `broken` files never save. */
 function fakeServiceWorker() {
-  const listeners = new Set();
-  const worker = { postMessage: vi.fn() };
-  return {
-    worker,
-    register: vi.fn(() => Promise.resolve({})),
-    ready: Promise.resolve({ active: worker }),
-    startMessages: vi.fn(),
-    addEventListener: (type, listener) => listeners.add(listener),
-    removeEventListener: (type, listener) => listeners.delete(listener),
-    emit: (data) => listeners.forEach((listener) => listener({ data })),
+  const saved = new Set();
+  const broken = new Set();
+  const messages = [];
+  const container = Object.assign(new EventTarget(), {
+    saved,
+    broken,
+    messages,
+    answers: true,
+    current: true,
+    register: vi.fn(async () => ({})),
+    getRegistration: vi.fn(async () => undefined),
+  });
+  const worker = {
+    postMessage(message, [port]) {
+      messages.push(message);
+      if (!container.answers) return;
+      const { type, urls } = message;
+      if (type === "missing") {
+        port.postMessage({ missing: urls.filter((url) => !saved.has(url)) });
+      } else if (type === "save") {
+        urls.filter((url) => !broken.has(url)).forEach((url) => saved.add(url));
+        port.postMessage({ failed: urls.filter((url) => broken.has(url)) });
+      } else {
+        port.postMessage({ current: container.current });
+      }
+    },
   };
+  container.ready = Promise.resolve({ active: worker });
+  return container;
 }
 
 describe("SOUND_URLS", () => {
@@ -45,68 +80,142 @@ describe("loadedAppFiles", () => {
   });
 });
 
-describe("startOffline", () => {
-  it("registers the worker and asks it to save the app and every sound", async () => {
-    const serviceWorker = fakeServiceWorker();
-    startOffline({
-      serviceWorker,
-      performance: fakePerformance([`${ORIGIN}/_next/static/chunks/main.js`]),
-      origin: ORIGIN,
-      onProgress: () => {},
-    });
-    await vi.waitFor(() => expect(serviceWorker.worker.postMessage).toHaveBeenCalledTimes(2));
+describe("pageScripts", () => {
+  it("lists the build's scripts and skips inline ones", () => {
+    const document = { scripts: [{ src: ORIGIN + MAIN }, { src: "" }] };
+    expect(pageScripts(document, ORIGIN)).toEqual([MAIN]);
+  });
+});
 
-    expect(serviceWorker.register).toHaveBeenCalledWith("/sw.js");
-    expect(serviceWorker.startMessages).toHaveBeenCalled();
-    const [app, sounds] = serviceWorker.worker.postMessage.mock.calls.map(([message]) => message);
-    expect(app).toMatchObject({ type: "cache", group: "app" });
-    expect(app.urls).toEqual(
-      expect.arrayContaining(["/", "/worklets/noise-processor.js", "/_next/static/chunks/main.js"]),
-    );
-    expect(sounds).toEqual({ type: "cache", group: "sounds", urls: [...SOUND_URLS] });
+describe("startOffline", () => {
+  let window;
+  let serviceWorker;
+  let onProgress;
+  let stop;
+
+  beforeEach(() => {
+    window = fakeWindow();
+    serviceWorker = fakeServiceWorker();
+    onProgress = vi.fn();
   });
 
-  it("reports progress of the sounds until stopped", () => {
-    const serviceWorker = fakeServiceWorker();
-    const onProgress = vi.fn();
-    const stop = startOffline({
+  afterEach(() => stop?.());
+
+  function start(options = {}) {
+    stop = startOffline({
       serviceWorker,
-      performance: fakePerformance([]),
+      window,
       origin: ORIGIN,
+      loadApp: async () => window.resources.push(ORIGIN + LAZY),
       onProgress,
+      ...options,
     });
+  }
 
-    serviceWorker.emit({ type: "cache-progress", group: "app", saved: 1, failed: 0, total: 9 });
-    serviceWorker.emit({ type: "cache-progress", group: "sounds", saved: 2, failed: 0, total: 5 });
+  const lastProgress = () => onProgress.mock.lastCall?.[0];
+  const waitForStatus = (status) =>
+    vi.waitFor(() => expect(lastProgress()?.status).toBe(status), { timeout: 5000 });
+
+  it("saves the app, the parts that load later, and every sound, then adopts the page", async () => {
+    start();
+    await waitForStatus("ready");
+
+    for (const url of [MAIN, LAZY, NOISE_WORKLET_URL, "/icon.svg", ...SOUND_URLS]) {
+      expect(serviceWorker.saved).toContain(url);
+    }
+    const adopt = serviceWorker.messages.at(-1);
+    expect(adopt).toMatchObject({ type: "adopt", scripts: [MAIN], sounds: [...SOUND_URLS] });
+    expect(adopt.app).toEqual(expect.arrayContaining([MAIN, LAZY, NOISE_WORKLET_URL]));
+    expect(lastProgress().saved).toBe(lastProgress().total);
+  });
+
+  it("counts up while saving, and never says ready before everything is saved", async () => {
+    start();
+    await waitForStatus("ready");
+    const steps = onProgress.mock.calls.map(([progress]) => progress);
+    expect(steps[0]).toMatchObject({ status: "saving", saved: 0 });
+    expect(steps.slice(0, -1).every(({ status }) => status === "saving")).toBe(true);
+  });
+
+  it("goes straight to ready when nothing is missing", async () => {
+    start();
+    await waitForStatus("ready");
     stop();
-    serviceWorker.emit({ type: "cache-progress", group: "sounds", saved: 3, failed: 0, total: 5 });
+    onProgress.mockClear();
+    start();
+    await waitForStatus("ready");
+    expect(onProgress).toHaveBeenCalledTimes(1);
+  });
 
-    expect(onProgress.mock.calls).toEqual([[{ saved: 2, failed: 0, total: 5 }]]);
+  it("isn't ready while a file is missing, and tries again when the connection returns", async () => {
+    serviceWorker.broken.add(SOUND_URLS[0]);
+    start();
+    await waitForStatus("incomplete");
+    expect(lastProgress().saved).toBe(lastProgress().total - 1);
+    expect(serviceWorker.messages.some(({ type }) => type === "adopt")).toBe(false);
+
+    serviceWorker.broken.clear();
+    // The run that reported "incomplete" may still be finishing.
+    await vi.waitFor(() => {
+      window.dispatchEvent(new Event("online"));
+      expect(lastProgress().status).toBe("ready");
+    });
+  });
+
+  it("tries again when a new service worker takes over from one that doesn't answer", async () => {
+    vi.useFakeTimers();
+    try {
+      serviceWorker.answers = false;
+      start();
+      await vi.advanceTimersByTimeAsync(100);
+      expect(serviceWorker.messages.map(({ type }) => type)).toEqual(["missing"]);
+
+      serviceWorker.answers = true;
+      serviceWorker.dispatchEvent(new Event("controllerchange"));
+      await vi.advanceTimersByTimeAsync(10_000);
+    } finally {
+      vi.useRealTimers();
+    }
+    await waitForStatus("ready");
+  });
+
+  it("doesn't claim to work offline when another build is the one saved", async () => {
+    serviceWorker.current = false;
+    start();
+    await vi.waitFor(() => expect(serviceWorker.messages.at(-1)?.type).toBe("adopt"));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(lastProgress().status).toBe("saving");
+  });
+
+  it("uses the installed worker when registering fails", async () => {
+    serviceWorker.register.mockRejectedValue(new TypeError("offline"));
+    serviceWorker.getRegistration.mockResolvedValue({});
+    start();
+    await waitForStatus("ready");
+  });
+
+  it("stops reporting when stopped", async () => {
+    start();
+    await vi.waitFor(() => expect(onProgress).toHaveBeenCalled());
+    stop();
+    onProgress.mockClear();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(onProgress).not.toHaveBeenCalled();
   });
 
   it("asks for persistent storage", () => {
     const storage = { persist: vi.fn(() => Promise.resolve(true)) };
-    startOffline({
-      serviceWorker: fakeServiceWorker(),
-      performance: fakePerformance([]),
-      origin: ORIGIN,
-      onProgress: () => {},
-      storage,
-    });
+    start({ storage });
     expect(storage.persist).toHaveBeenCalled();
   });
 });
 
 describe("offlineLabel", () => {
-  it("counts up while saving", () => {
-    expect(offlineLabel({ saved: 12, failed: 0, total: 43 })).toBe("Saving for offline: 12 of 43");
-  });
-
-  it("says when everything is saved", () => {
-    expect(offlineLabel({ saved: 43, failed: 0, total: 43 })).toBe("Works offline");
-  });
-
-  it("says how many were saved when some failed", () => {
-    expect(offlineLabel({ saved: 40, failed: 3, total: 43 })).toBe("Offline: 40 of 43 saved");
+  it.each([
+    ["saving", "Saving for offline: 12 of 43"],
+    ["incomplete", "Offline: 12 of 43 saved"],
+    ["ready", "Works offline"],
+  ])("%s", (status, label) => {
+    expect(offlineLabel({ status, saved: 12, total: 43 })).toBe(label);
   });
 });

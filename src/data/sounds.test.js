@@ -28,7 +28,7 @@ describe("sound catalog", () => {
 
   it("has a file and a credit for every recording", () => {
     for (const sound of SOUNDS.filter((s) => s.kind === "recording")) {
-      expect(existsSync(join("public", sound.url)), sound.url).toBe(true);
+      expect(existsSync(join("public", sound.url.split("?")[0])), sound.url).toBe(true);
       expect(sound.credit.url).toMatch(/^https:\/\/freesound\.org\//);
     }
   });

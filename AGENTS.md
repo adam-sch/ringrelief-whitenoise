@@ -25,6 +25,8 @@ Plan and decisions: `docs/PLAN.md`. Task list: `TODO.md` — keep it updated as 
   reuses the last build; add `--trace on` to debug a failure
 - `pnpm build` — production build
 - `pnpm format` — apply Prettier
+- `pnpm versions` — after changing a file in `public/sounds/` or `public/worklets/`:
+  updates the content hashes in their addresses (a test fails until it has run)
 
 ## Conventions
 

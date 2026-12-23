@@ -1,3 +1,5 @@
+import { versionedUrl } from "./file-versions";
+
 /**
  * The sounds the mixer offers. Labels are factual names only: a recording's label is a
  * short form of its uploader's own title, and its `credit` keeps the full title.
@@ -52,7 +54,7 @@ export const CATEGORIES = Object.freeze([
 ]);
 
 /** @type {readonly Sound[]} */
-export const SOUNDS = Object.freeze([
+const CATALOG = [
   { id: "white-noise", label: "White noise", category: "noise", kind: "noise", color: "white" },
   { id: "pink-noise", label: "Pink noise", category: "noise", kind: "noise", color: "pink" },
   { id: "brown-noise", label: "Brown noise", category: "noise", kind: "noise", color: "brown" },
@@ -1306,4 +1308,15 @@ export const SOUNDS = Object.freeze([
       license: "CC0-1.0",
     },
   },
-]);
+];
+
+/**
+ * Every sound, with the version of its file in its address (see `file-versions.js`).
+ *
+ * @type {readonly Sound[]}
+ */
+export const SOUNDS = Object.freeze(
+  CATALOG.map((sound) =>
+    sound.kind === "recording" ? { ...sound, url: versionedUrl(sound.url) } : sound,
+  ),
+);
