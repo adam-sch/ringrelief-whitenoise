@@ -110,6 +110,18 @@ describe("syncEngine", () => {
     expect(engine.isPlaying).toBe(false);
   });
 
+  it("pauses a start that hasn't finished, and doesn't start it twice", async () => {
+    const playing = apply(createInitialState(), { type: "play" });
+    const started = syncEngine(engine, playing);
+    syncEngine(engine, apply(playing, { type: "setMasterVolume", volume: 0.4 }));
+    expect(context.resume).toHaveBeenCalledTimes(1);
+
+    syncEngine(engine, apply(playing, { type: "pause" }));
+    await started;
+
+    expect(engine.isPlaying).toBe(false);
+  });
+
   it("adds recordings by URL and applies their filter", async () => {
     const sounds = [{ id: "rain", label: "Rain", kind: "recording", url: "/sounds/rain.ogg" }];
     const fetchArrayBuffer = vi.fn(async () => new ArrayBuffer(8));

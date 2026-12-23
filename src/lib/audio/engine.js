@@ -86,7 +86,15 @@ export function createAudioEngine({
   let initPromise = null;
   let masterVolume = 1;
   let masterBalanceValue = 0;
+  /**
+   * What the caller last asked for. `playing` follows it once the browser has really
+   * started, which can take a while; until then a `pause()` only changes this.
+   */
+  let playWanted = false;
   let playing = false;
+  /** The start in progress, shared by every `play()` until it finishes. */
+  /** @type {Promise<void> | null} */
+  let starting = null;
   /** @type {ReturnType<typeof setTimeout> | null} */
   let suspendTimer = null;
   /** @type {Map<string, Channel>} */
@@ -177,6 +185,7 @@ export function createAudioEngine({
    * paused so `play()` can start it again, and tell the caller.
    */
   function handleInterruption() {
+    playWanted = false;
     setPlaying(false);
     sleepFadeSchedule = null;
     cancelPendingSuspend();
@@ -203,26 +212,58 @@ export function createAudioEngine({
     drift.setPlaying(value);
   }
 
-  /** Resumes output and fades the master volume in. */
-  async function play() {
+  /**
+   * Resumes output and fades the master volume in. Calling it again while it is starting
+   * joins that start; `pause()` meanwhile calls it off.
+   *
+   * @returns {Promise<void>} settles once playback has started, or was called off
+   */
+  function play() {
     const ctx = requireContext();
-    cancelPendingSuspend();
-    await ctx.resume();
-    if (mediaOutput) {
-      try {
-        await mediaOutput.play();
-      } catch (error) {
-        // Still play, just without OS media controls.
-        console.warn("Media element playback failed; using direct output", error);
-        switchToDirectOutput(ctx);
-      }
+    playWanted = true;
+    if (starting) {
+      // The browser may be holding the first resume() back until a user gesture, and this
+      // call can be that gesture.
+      if (ctx.state !== "running") ctx.resume().catch(() => {}); // `starting` reports it
+    } else if (!playing) {
+      starting = start(ctx);
     }
-    // The master gain is silent here, so restoring a finished sleep fade can't click.
-    sleepFade.gain.cancelScheduledValues(0);
-    sleepFade.gain.setValueAtTime(1, ctx.currentTime);
-    applySleepFade(ctx);
-    rampParam(ctx, master.gain, volumeToGain(masterVolume), FADE_TIME_CONSTANT);
-    setPlaying(true);
+    return starting ?? Promise.resolve();
+  }
+
+  /** @param {AudioContext} ctx */
+  async function start(ctx) {
+    /** Whether to stop here: paused, or disposed, while waiting for the browser. */
+    const isCalledOff = () => {
+      if (ctx !== context) return true;
+      if (!playWanted) suspendAfterFade(ctx);
+      return !playWanted;
+    };
+    try {
+      cancelPendingSuspend();
+      await ctx.resume();
+      if (isCalledOff()) return;
+      if (mediaOutput) {
+        try {
+          await mediaOutput.play();
+        } catch (error) {
+          if (isCalledOff()) return;
+          // Still play, just without OS media controls.
+          console.warn("Media element playback failed; using direct output", error);
+          switchToDirectOutput(ctx);
+        }
+        if (isCalledOff()) return;
+      }
+      applySleepFade(ctx);
+      rampParam(ctx, master.gain, volumeToGain(masterVolume), FADE_TIME_CONSTANT);
+      setPlaying(true);
+    } catch (error) {
+      if (ctx === context) playWanted = false; // so the caller can try again
+      throw error;
+    } finally {
+      // Here rather than in a then(), so no play() can join a start that has finished.
+      if (ctx === context) starting = null;
+    }
   }
 
   /**
@@ -231,12 +272,18 @@ export function createAudioEngine({
    */
   function pause() {
     const ctx = requireContext();
+    playWanted = false;
+    sleepFadeSchedule = null; // play() starts again at full level
     if (!playing) {
-      return;
+      return; // a start in progress sees that it was called off
     }
     setPlaying(false);
-    sleepFadeSchedule = null; // play() starts again at full level
     rampParam(ctx, master.gain, 0, FADE_TIME_CONSTANT);
+    suspendAfterFade(ctx);
+  }
+
+  /** @param {AudioContext} ctx */
+  function suspendAfterFade(ctx) {
     cancelPendingSuspend();
     suspendTimer = setTimeout(() => {
       suspendTimer = null;
@@ -261,21 +308,31 @@ export function createAudioEngine({
     applySleepFade(ctx);
   }
 
-  /** @param {BaseAudioContext} ctx */
+  /**
+   * Glides back to full level from wherever an earlier sleep fade left it (after a quick
+   * pause and play the output is still audible, so a jump would be too), then applies
+   * the scheduled fade, if there is one.
+   *
+   * @param {BaseAudioContext} ctx
+   */
   function applySleepFade(ctx) {
-    if (!sleepFadeSchedule) return;
-    const { at, seconds } = sleepFadeSchedule;
     sleepFade.gain.cancelScheduledValues(ctx.currentTime);
-    sleepFade.gain.setTargetAtTime(0, Math.max(at, ctx.currentTime), seconds / 5);
+    rampParam(ctx, sleepFade.gain, 1, FADE_TIME_CONSTANT);
+    if (sleepFadeSchedule) {
+      const { at, seconds } = sleepFadeSchedule;
+      sleepFade.gain.setTargetAtTime(
+        0,
+        Math.max(at, ctx.currentTime),
+        Math.max(seconds / 5, FADE_TIME_CONSTANT),
+      );
+    }
   }
 
 
   /** Cancels a scheduled sleep fade, bringing the output back to full level if it had begun. */
   function cancelSleepFade() {
-    const ctx = requireContext();
     sleepFadeSchedule = null;
-    sleepFade.gain.cancelScheduledValues(ctx.currentTime);
-    rampParam(ctx, sleepFade.gain, 1);
+    applySleepFade(requireContext());
   }
 
   /** @param {number} volume 0–1 */
@@ -468,6 +525,8 @@ export function createAudioEngine({
     masterBalance = null;
     limiter = null;
     initPromise = null;
+    starting = null;
+    playWanted = false;
     playing = false;
     await ctx?.close();
   }
@@ -498,6 +557,10 @@ export function createAudioEngine({
     },
     get isPlaying() {
       return playing;
+    },
+    /** Whether it is playing or about to: true from `play()` until something stops it. */
+    get isPlayWanted() {
+      return playWanted;
     },
     /** Whether output goes through a media element, so the OS can show media controls. */
     get hasMediaOutput() {

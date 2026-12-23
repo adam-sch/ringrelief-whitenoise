@@ -119,6 +119,76 @@ describe("createAudioEngine", () => {
       expect(context.suspend).not.toHaveBeenCalled();
     });
 
+    it("honours a pause pressed while playback is still starting", async () => {
+      let resumed;
+      context.resume.mockReturnValueOnce(new Promise((resolve) => (resumed = resolve)));
+
+      const starting = engine.play();
+      expect(engine.isPlayWanted).toBe(true);
+      expect(engine.isPlaying).toBe(false);
+      engine.pause();
+      resumed();
+      await starting;
+
+      expect(engine.isPlaying).toBe(false);
+      expect(engine.isPlayWanted).toBe(false);
+      expect(masterGain().gain.value).toBe(0);
+      vi.advanceTimersByTime(FADE_DURATION_MS);
+      expect(context.suspend).toHaveBeenCalledTimes(1);
+    });
+
+    it("plays when play follows a pause during the same start", async () => {
+      const starting = engine.play();
+      engine.pause();
+      engine.play();
+      await starting;
+
+      expect(engine.isPlaying).toBe(true);
+      vi.advanceTimersByTime(FADE_DURATION_MS);
+      expect(context.suspend).not.toHaveBeenCalled();
+    });
+
+    it("shares one start between simultaneous plays", async () => {
+      const first = engine.play();
+      const second = engine.play();
+      expect(second).toBe(first);
+      await first;
+
+      await engine.play(); // already playing: nothing to do
+      expect(context.resume).toHaveBeenCalledTimes(1);
+    });
+
+    it("nudges a start the browser is holding back when play is pressed again", async () => {
+      let resumed;
+      context.state = "suspended";
+      context.resume.mockReturnValueOnce(new Promise((resolve) => (resumed = resolve)));
+      const starting = engine.play();
+
+      engine.play();
+      expect(context.resume).toHaveBeenCalledTimes(2);
+
+      resumed();
+      await starting;
+      expect(engine.isPlaying).toBe(true);
+    });
+
+    it("can be started again after a start fails", async () => {
+      context.resume.mockRejectedValueOnce(new Error("not allowed"));
+      await expect(engine.play()).rejects.toThrow("not allowed");
+      expect(engine.isPlayWanted).toBe(false);
+
+      await engine.play();
+      expect(engine.isPlaying).toBe(true);
+    });
+
+    it("gives up quietly when disposed while starting", async () => {
+      const starting = engine.play();
+      await engine.dispose();
+      await starting;
+
+      expect(engine.isPlaying).toBe(false);
+    });
+
     it("stores the master volume while paused without changing the output", async () => {
       engine.setMasterVolume(0.5);
 
@@ -140,6 +210,31 @@ describe("createAudioEngine", () => {
       expect(masterGain().gain.value).toBeCloseTo(0.125);
     });
 
+    it("glides back to full level when played again during a fade, without a jump", async () => {
+      await engine.play();
+      engine.scheduleSleepFade(0, 60);
+      const { gain } = sleepFadeGain();
+      gain.setValueAtTime.mockClear();
+      gain.setTargetAtTime.mockClear();
+
+      engine.pause();
+      vi.advanceTimersByTime(FADE_DURATION_MS / 4); // the master is still audible
+      await engine.play();
+
+      expect(gain.setValueAtTime).not.toHaveBeenCalled();
+      expect(gain.setTargetAtTime.mock.calls).toEqual([[1, 0, 0.075]]);
+    });
+
+    it("forgets the fade when paused while starting", async () => {
+      const starting = engine.play();
+      engine.scheduleSleepFade(300, 60);
+      engine.pause();
+      await starting;
+
+      await engine.play();
+      expect(sleepFadeGain().gain.value).toBe(1);
+    });
+
     it("restores full level when cancelled or when playing again", async () => {
       await engine.play();
       engine.scheduleSleepFade(0, 60);
@@ -149,7 +244,6 @@ describe("createAudioEngine", () => {
       engine.scheduleSleepFade(0, 60);
       engine.pause();
       await engine.play();
-      expect(sleepFadeGain().gain.setValueAtTime).toHaveBeenLastCalledWith(1, 0);
       expect(sleepFadeGain().gain.value).toBe(1);
     });
 
@@ -245,6 +339,21 @@ describe("createAudioEngine", () => {
 
       expect(engine.isPlaying).toBe(false);
       expect(onInterruption).toHaveBeenCalledTimes(1);
+    });
+
+    it("honours a pause pressed while the element is still starting", async () => {
+      const starting = engine.play();
+      element.play.mockImplementationOnce(() => {
+        element.paused = false;
+        engine.pause();
+        return Promise.reject(new DOMException("interrupted by pause()", "AbortError"));
+      });
+      await starting;
+
+      expect(engine.isPlaying).toBe(false);
+      expect(engine.hasMediaOutput).toBe(true); // not mistaken for a broken element
+      vi.advanceTimersByTime(FADE_DURATION_MS);
+      expect(element.paused).toBe(true);
     });
 
     it("falls back to direct output when the element won't play", async () => {

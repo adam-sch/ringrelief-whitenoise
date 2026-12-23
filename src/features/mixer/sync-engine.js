@@ -74,10 +74,12 @@ export function syncEngine(engine, state, sounds = SOUNDS) {
   engine.setMasterBalance(state.masterBalance);
   engine.setDrift(state.drift);
 
-  if (state.playing && !engine.isPlaying) {
+  // Compared with what the engine was last asked for, not with whether it is audible yet:
+  // starting takes a moment, and a pause during it must not be lost.
+  if (state.playing && !engine.isPlayWanted) {
     return engine.play();
   }
-  if (!state.playing && engine.isPlaying) {
+  if (!state.playing && engine.isPlayWanted) {
     engine.pause();
   }
 }
