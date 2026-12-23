@@ -32,8 +32,10 @@ export function PitchFinder({ frequency, onFrequencyChange, playing }) {
   const done = search !== null && isPitchSearchDone(search);
 
   return (
-    <details className="rounded-md border px-3 py-2">
-      <summary className="cursor-pointer text-sm font-medium">Find my pitch</summary>
+    <details className="border-t pt-1">
+      <summary className="flex min-h-11 cursor-pointer items-center text-sm font-medium">
+        Find my pitch
+      </summary>
       <div className="mt-3 flex flex-col gap-3 text-sm">
         {!playing && <p className="opacity-75">Press Play first, then listen to the tone.</p>}
         {search === null && (

@@ -1,5 +1,8 @@
 import { useId } from "react";
 import { ControlRow, nudgeButtonClass } from "./ControlRow";
+import { Slider } from "./Slider";
+import { roundToStep } from "./slider-drag";
+import { describePercent } from "./VolumeSlider";
 
 /** Within this many percent of center, the slider snaps to center. */
 export const CENTER_SNAP_PERCENT = 5;
@@ -13,7 +16,7 @@ export const NUDGE_PERCENT = 10;
  */
 export function describeBalance(percent) {
   if (percent === 0) return "Center";
-  return `${Math.abs(percent)}% ${percent < 0 ? "left" : "right"}`;
+  return `${describePercent(Math.abs(percent))} ${percent < 0 ? "left" : "right"}`;
 }
 
 /**
@@ -42,7 +45,7 @@ export function nudge(percent, direction) {
 }
 
 /**
- * Left/right balance. The slider snaps to center and shows a center tick; ‹ / › move
+ * Left/right balance. The slider snaps to center unless it is moved finely; ‹ / › move
  * in 10% steps; Center resets.
  *
  * @param {{ label: string, value: number, onChange: (balance: number) => void }} props
@@ -50,62 +53,60 @@ export function nudge(percent, direction) {
  */
 export function BalanceSlider({ label, value, onChange }) {
   const id = useId();
-  const ticksId = useId();
-  const percent = Math.round(value * 100);
+  const percent = roundToStep(value * 100, 0.1);
   const description = describeBalance(percent);
   const name = label.toLowerCase();
 
   return (
-    <ControlRow htmlFor={id} label={label} value={description}>
-      <div className="flex items-center gap-2">
-        <button
-          type="button"
-          aria-label={`Move ${name} left`}
-          disabled={percent <= -100}
-          onClick={() => onChange(nudge(percent, -1) / 100)}
-          className={nudgeButtonClass}
-        >
-          <span aria-hidden="true" className="text-xl leading-none">
-            ‹
-          </span>
-        </button>
-        <input
-          id={id}
-          type="range"
-          min={-100}
-          max={100}
-          step={1}
-          list={ticksId}
-          value={percent}
-          aria-valuetext={description}
-          onChange={(event) => onChange(snapToCenter(event.target.valueAsNumber) / 100)}
-          className="min-w-0 flex-1"
-        />
-        {/* Draws a tick at center on the slider track. */}
-        <datalist id={ticksId}>
-          <option value={0} />
-        </datalist>
-        <button
-          type="button"
-          aria-label={`Move ${name} right`}
-          disabled={percent >= 100}
-          onClick={() => onChange(nudge(percent, 1) / 100)}
-          className={nudgeButtonClass}
-        >
-          <span aria-hidden="true" className="text-xl leading-none">
-            ›
-          </span>
-        </button>
-        <button
-          type="button"
-          onClick={() => onChange(0)}
-          disabled={percent === 0}
-          aria-label={`Center ${name}`}
-          className="h-9 shrink-0 rounded-md border px-2 text-sm disabled:opacity-40"
-        >
-          Center
-        </button>
-      </div>
+    <ControlRow
+      htmlFor={id}
+      label={label}
+      value={description}
+      actions={
+        <>
+          <button
+            type="button"
+            aria-label={`Move ${name} left`}
+            disabled={percent <= -100}
+            onClick={() => onChange(nudge(percent, -1) / 100)}
+            className={nudgeButtonClass}
+          >
+            <span aria-hidden="true">‹</span>
+          </button>
+          <button
+            type="button"
+            aria-label={`Move ${name} right`}
+            disabled={percent >= 100}
+            onClick={() => onChange(nudge(percent, 1) / 100)}
+            className={nudgeButtonClass}
+          >
+            <span aria-hidden="true">›</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => onChange(0)}
+            disabled={percent === 0}
+            aria-label={`Center ${name}`}
+            className="h-11 shrink-0 rounded-md border px-2 text-sm disabled:opacity-40"
+          >
+            Center
+          </button>
+        </>
+      }
+    >
+      <Slider
+        id={id}
+        min={-100}
+        max={100}
+        step={1}
+        fineStep={0.1}
+        tick={1}
+        origin={0}
+        snap={snapToCenter}
+        value={percent}
+        valueText={description}
+        onChange={(next) => onChange(next / 100)}
+      />
     </ControlRow>
   );
 }

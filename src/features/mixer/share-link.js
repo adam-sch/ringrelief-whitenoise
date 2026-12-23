@@ -5,6 +5,13 @@ import { isMixData } from "./mixer-storage";
 const PREFIX = "#mix=";
 
 /**
+ * What a sound's volume was when a link doesn't say. Links used to leave out a volume of
+ * 0.5, the default at the time. They always carry it now, so this must never change, even
+ * if the default does.
+ */
+const UNSTATED_VOLUME = 0.5;
+
+/**
  * Encodes a mix for a link. Only what differs from the defaults is kept, so links stay
  * short: sounds that are off are dropped, along with their settings.
  *
@@ -18,7 +25,9 @@ export function encodeMixFragment(mix) {
       .filter(([, settings]) => settings.enabled)
       .map(([id, settings]) => {
         const base = defaults.sounds[id];
-        const changed = Object.entries(settings).filter(([key, value]) => base?.[key] !== value);
+        const changed = Object.entries(settings).filter(
+          ([key, value]) => key === "volume" || base?.[key] !== value,
+        );
         return [id, Object.fromEntries(changed)];
       }),
   );
@@ -51,7 +60,14 @@ export function decodeMixFragment(hash) {
     const base64 = hash.slice(PREFIX.length).replaceAll("-", "+").replaceAll("_", "/");
     const bytes = Uint8Array.from(atob(base64), (char) => char.charCodeAt(0));
     const mix = JSON.parse(new TextDecoder().decode(bytes));
-    return isMixData(mix) ? mix : null;
+    if (!isMixData(mix)) {
+      return null;
+    }
+    const sounds = Object.entries(mix.sounds).map(([id, settings]) => [
+      id,
+      { volume: UNSTATED_VOLUME, ...settings },
+    ]);
+    return { ...mix, sounds: Object.fromEntries(sounds) };
   } catch {
     return null;
   }

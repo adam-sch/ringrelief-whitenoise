@@ -29,6 +29,17 @@ describe("share links", () => {
     expect(decodeMixFragment(onlyPink).sounds["pink-noise"].enabled).toBe(true);
   });
 
+  it("plays links from before volumes were always included at the volume they had", () => {
+    const old = { masterVolume: 0.5, sounds: { tone: { enabled: true } } };
+    expect(decodeMixFragment(`#mix=${btoa(JSON.stringify(old))}`).sounds.tone.volume).toBe(0.5);
+  });
+
+  it("always says the volume, so a changed default can't change what a link plays", () => {
+    const state = mixerReducer(createInitialState(), { type: "toggleSound", id: "tone" });
+    const data = JSON.parse(atob(encodeMixFragment(toMix(state)).slice("#mix=".length)));
+    expect(data.sounds.tone.volume).toBe(state.sounds.tone.volume);
+  });
+
   it("ignores fragments that aren't mixes or don't decode", () => {
     expect(decodeMixFragment("")).toBeNull();
     expect(decodeMixFragment("#credits")).toBeNull();

@@ -85,7 +85,7 @@ export function SoundBrowser({
           <button
             type="button"
             onClick={() => dialogRef.current.close()}
-            className="min-h-10 rounded-full bg-accent px-5 text-sm font-semibold text-accent-ink"
+            className="min-h-11 rounded-full bg-chip-on px-5 text-sm font-semibold text-chip-on-ink"
           >
             Done
           </button>

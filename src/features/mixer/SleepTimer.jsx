@@ -37,7 +37,7 @@ export function SleepTimer({ endsAt, onStart, onCancel }) {
               type="button"
               onClick={() => onStart(minutes)}
               aria-label={`Stop after ${minutes} minutes`}
-              className="rounded-full border px-3 py-1.5 text-sm"
+              className="min-h-11 rounded-full border px-4 text-sm"
             >
               {minutes} min
             </button>
@@ -49,7 +49,7 @@ export function SleepTimer({ endsAt, onStart, onCancel }) {
           <button
             type="button"
             onClick={onCancel}
-            className="rounded-md border px-3 py-1.5 text-sm"
+            className="min-h-11 rounded-md border px-3 text-sm"
           >
             Cancel timer
           </button>

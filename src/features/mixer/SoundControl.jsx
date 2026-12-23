@@ -49,14 +49,14 @@ export function SoundControl({
   );
 
   return (
-    <section aria-label={sound.label} className="card flex flex-col gap-3 p-4">
-      <div className="flex items-start justify-between gap-3">
+    <section aria-label={sound.label} className="card card-wide flex flex-col gap-3 p-4">
+      <div className="flex items-center justify-between gap-3">
         <h3 className="font-semibold">{sound.label}</h3>
         <button
           type="button"
           onClick={onToggle}
           aria-label={`Turn off ${sound.label}`}
-          className="shrink-0 rounded-md border px-2 py-1 text-sm"
+          className="min-h-11 shrink-0 rounded-md border px-3 text-sm"
         >
           Turn off
         </button>
@@ -75,7 +75,7 @@ export function SoundControl({
             <button
               type="button"
               onClick={onNotchOthers}
-              className="self-start rounded-md border px-3 py-1.5 text-sm"
+              className="min-h-11 self-start rounded-md border px-3 text-sm"
             >
               Notch other sounds at {Math.round(settings.frequency)} Hz
             </button>
