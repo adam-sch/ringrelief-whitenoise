@@ -136,6 +136,25 @@ describe("syncEngine", () => {
     expect(filter.frequency.value).toBe(6000);
   });
 
+  it("passes a recording's own level trim from the catalog, if it has one", () => {
+    const recording = { label: "Rain", kind: "recording", url: "/sounds/rain.ogg" };
+    const sounds = [
+      { ...recording, id: "loud", gainDb: -7.5 },
+      { ...recording, id: "plain" },
+    ];
+    const addChannel = vi.spyOn(engine, "addChannel").mockImplementation(() => {});
+    const on = apply(
+      createInitialState(sounds),
+      { type: "toggleSound", id: "loud" },
+      { type: "toggleSound", id: "plain" },
+    );
+
+    syncEngine(engine, on, sounds);
+
+    expect(addChannel).toHaveBeenCalledWith("loud", expect.objectContaining({ gainDb: -7.5 }));
+    expect(addChannel.mock.calls[1][1].gainDb).toBeUndefined();
+  });
+
   it("applies tone and pitch shift to a playing recording", async () => {
     const sounds = [{ id: "rain", label: "Rain", kind: "recording", url: "/sounds/rain.ogg" }];
     engine = createAudioEngine({

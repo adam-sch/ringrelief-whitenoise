@@ -14,7 +14,7 @@ import { createToneSource } from "./sources/tone";
  *
  * @typedef {{ kind: "noise", color: NoiseColor, volume: number, balance?: number, filter?: FilterSettings, tone?: number }} NoiseChannelSpec
  * @typedef {{ kind: "tone", frequency: number, volume: number, balance?: number }} ToneChannelSpec
- * @typedef {{ kind: "recording", url: string, volume: number, balance?: number, filter?: FilterSettings, tone?: number, shift?: number }} RecordingChannelSpec
+ * @typedef {{ kind: "recording", url: string, volume: number, balance?: number, filter?: FilterSettings, tone?: number, shift?: number, gainDb?: number }} RecordingChannelSpec
  * @typedef {NoiseChannelSpec | ToneChannelSpec | RecordingChannelSpec} ChannelSpec
  *
  * @typedef {object} Channel
@@ -339,6 +339,7 @@ export function createAudioEngine({
         const source = createRecordingSource(ctx, buffer, {
           filter: spec.filter,
           shift: spec.shift,
+          gainDb: spec.gainDb,
           onError: (error) => onChannelError?.(id, error),
         });
         return {

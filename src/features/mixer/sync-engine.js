@@ -31,6 +31,7 @@ function toChannelSpec(sound, settings) {
         filter: toFilter(settings),
         tone: settings.tone,
         shift: settings.shift,
+        gainDb: sound.gainDb,
       };
   }
 }
