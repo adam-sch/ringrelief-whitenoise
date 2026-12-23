@@ -28,12 +28,12 @@ export function usePersistedMix(state, storage, onSaved) {
     onSaved(saved);
   });
 
-  const { masterVolume, masterBalance, drift, sounds } = state;
+  const { masterVolume, masterBalance, drift, driftShape, sounds } = state;
   useEffect(() => {
     // Every change restarts the wait: React runs the cleanup before the next effect.
     const timer = setTimeout(() => save(), SAVE_DELAY_MS);
     return () => clearTimeout(timer);
-  }, [masterVolume, masterBalance, drift, sounds]);
+  }, [masterVolume, masterBalance, drift, driftShape, sounds]);
 
   useEffect(() => {
     const saveNow = () => save();
@@ -61,6 +61,7 @@ function isSameMix(a, b) {
     a.masterVolume === b.masterVolume &&
     a.masterBalance === b.masterBalance &&
     a.drift === b.drift &&
+    a.driftShape === b.driftShape &&
     a.sounds === b.sounds
   );
 }

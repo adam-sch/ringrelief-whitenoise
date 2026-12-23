@@ -19,6 +19,7 @@ describe("createInitialState", () => {
     expect(state.masterBalance).toBe(0);
     expect(state.sounds["white-noise"]).toEqual({
       enabled: false,
+      steady: false,
       volume: 0.5,
       balance: 0,
       frequency: DEFAULT_FREQUENCY,
@@ -28,6 +29,7 @@ describe("createInitialState", () => {
     });
     expect(state.sounds.tone).toEqual({
       enabled: false,
+      steady: false,
       volume: 0.33, // lower than the rest: a pure tone is hotter
       balance: 0,
       frequency: DEFAULT_FREQUENCY,

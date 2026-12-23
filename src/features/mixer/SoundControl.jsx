@@ -21,8 +21,9 @@ import { VolumeSlider } from "./VolumeSlider";
  * @param {(width: import("@/lib/audio/sources/types").FilterWidth) => void} [props.onWidthChange]
  * @param {(tone: number) => void} [props.onToneChange]
  * @param {(shift: number) => void} [props.onShiftChange]
- * @param {() => void} [props.onNotchOthers]
- * @param {boolean} [props.playing] whether the mixer is playing (for the pitch finder) tone only: notch the other sounds at its pitch
+ * @param {() => void} [props.onNotchOthers] tone only: notch the other sounds at its pitch
+ * @param {(steady: boolean) => void} [props.onSteadyChange] given while gentle drift is on
+ * @param {boolean} [props.playing] whether the mixer is playing (for the pitch finder)
  */
 export function SoundControl({
   sound,
@@ -36,6 +37,7 @@ export function SoundControl({
   onToneChange,
   onShiftChange,
   onNotchOthers,
+  onSteadyChange,
   playing = false,
 }) {
   const pitchControl = (label) => (
@@ -63,6 +65,17 @@ export function SoundControl({
       </div>
       <VolumeSlider label="Volume" value={settings.volume} onChange={onVolumeChange} />
       <BalanceSlider label="Balance" value={settings.balance} onChange={onBalanceChange} />
+      {onSteadyChange && (
+        <label className="flex min-h-11 items-center gap-3 text-sm">
+          <input
+            type="checkbox"
+            checked={settings.steady}
+            onChange={(event) => onSteadyChange(event.target.checked)}
+            className="size-5 accent-fill"
+          />
+          Keep steady while the others drift
+        </label>
+      )}
       {sound.kind === "tone" && (
         <>
           {pitchControl("Pitch")}

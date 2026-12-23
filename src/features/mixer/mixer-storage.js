@@ -1,5 +1,10 @@
 import { SOUNDS } from "@/data/sounds";
-import { FILTER_TYPES, FILTER_WIDTHS, MAX_SHIFT_SEMITONES } from "@/lib/audio/constants";
+import {
+  DRIFT_LIMITS,
+  FILTER_TYPES,
+  FILTER_WIDTHS,
+  MAX_SHIFT_SEMITONES,
+} from "@/lib/audio/constants";
 import { createInitialState, FREQUENCY_RANGE } from "./mixer-state";
 import { createSafeStorage, readJson, writeJson } from "./safe-storage";
 
@@ -60,6 +65,14 @@ export function parseMix(saved) {
   if (typeof saved.drift === "boolean") {
     state.drift = saved.drift;
   }
+  // Mixes from before the drift could be shaped have none, and keep the original drift.
+  state.driftShape = Object.fromEntries(
+    Object.entries(DRIFT_LIMITS).map(([part, { min, max }]) => {
+      const value = saved.driftShape?.[part];
+      const valid = Number.isFinite(value) && value >= min && value <= max;
+      return [part, valid ? value : state.driftShape[part]];
+    }),
+  );
   for (const [id, defaults] of Object.entries(state.sounds)) {
     const sound = saved.sounds?.[id];
     if (!sound) continue;
@@ -68,6 +81,7 @@ export function parseMix(saved) {
       ...(typeof sound.enabled === "boolean" && { enabled: sound.enabled }),
       ...(isVolume(sound.volume) && { volume: sound.volume }),
       ...(isBalance(sound.balance) && { balance: sound.balance }),
+      ...(typeof sound.steady === "boolean" && { steady: sound.steady }),
       ...(isFrequency(sound.frequency) && { frequency: sound.frequency }),
       ...("filter" in defaults && FILTER_TYPES.includes(sound.filter) && { filter: sound.filter }),
       ...("width" in defaults && isWidth(sound.width) && { width: sound.width }),
@@ -93,8 +107,8 @@ export function countMissingSounds(saved) {
  * @param {import("./mixer-state").MixerState} state
  * @returns {import("./mixer-state").Mix}
  */
-export function toMix({ masterVolume, masterBalance, drift, sounds }) {
-  return { masterVolume, masterBalance, drift, sounds };
+export function toMix({ masterVolume, masterBalance, drift, driftShape, sounds }) {
+  return { masterVolume, masterBalance, drift, driftShape, sounds };
 }
 
 /**

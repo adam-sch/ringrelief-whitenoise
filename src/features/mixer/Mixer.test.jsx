@@ -399,6 +399,7 @@ describe("Mixer", () => {
       fireEvent(window, new Event("pagehide")); // saves at once
       expect(Object.keys(JSON.parse(localStorage.getItem(STORAGE_KEY))).sort()).toEqual([
         "drift",
+        "driftShape",
         "masterBalance",
         "masterVolume",
         "sounds",
@@ -655,6 +656,45 @@ describe("Mixer", () => {
 
       fireEvent(window, new Event("pagehide")); // saves at once
       expect(JSON.parse(localStorage.getItem(STORAGE_KEY)).drift).toBe(true);
+    });
+
+    it("shapes the drift only while it is on, and goes back to the original", async () => {
+      const user = userEvent.setup();
+      render(<Mixer />);
+      const drift = within(screen.getByRole("region", { name: "Gentle drift" }));
+      expect(drift.queryByRole("slider")).not.toBeInTheDocument();
+
+      await user.click(drift.getByRole("checkbox", { name: "Gentle drift" }));
+      const depth = drift.getByRole("slider", { name: "How far" });
+      const pace = drift.getByRole("slider", { name: "How often" });
+      const sides = drift.getByRole("slider", { name: "Side to side" });
+      const values = () => [depth, pace, sides].map((s) => s.getAttribute("aria-valuetext"));
+      const original = ["−4 to +1 dB", "Every 8 s", "Off"];
+      expect(values()).toEqual(original);
+
+      fireEvent.change(depth, { target: { value: "150" } });
+      fireEvent.change(pace, { target: { value: "20" } });
+      fireEvent.change(sides, { target: { value: "30" } });
+      expect(values()).toEqual(["−6 to +1.5 dB", "Every 20 s", "Up to 30%"]);
+
+      await user.click(drift.getByRole("button", { name: "Back to the original drift" }));
+      expect(values()).toEqual(original);
+    });
+
+    it("can keep a sound steady while the others drift", async () => {
+      const user = userEvent.setup();
+      render(<Mixer />);
+      await user.click(screen.getByRole("button", { name: "Pink noise" }));
+      const name = "Keep steady while the others drift";
+      expect(screen.queryByRole("checkbox", { name })).not.toBeInTheDocument();
+
+      await user.click(screen.getByRole("checkbox", { name: "Gentle drift" }));
+      await user.click(screen.getByRole("checkbox", { name }));
+
+      fireEvent(window, new Event("pagehide")); // saves at once
+      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+      expect(saved.sounds["pink-noise"].steady).toBe(true);
+      expect(saved.sounds["white-noise"].steady).toBe(false);
     });
 
     it("fades out and pauses when the sleep timer ends", async () => {

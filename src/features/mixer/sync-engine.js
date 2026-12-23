@@ -9,16 +9,17 @@ const toFilter = ({ filter, frequency, width }) => ({ type: filter, frequency, w
  * @returns {import("@/lib/audio/engine").ChannelSpec}
  */
 function toChannelSpec(sound, settings) {
-  const { volume, balance } = settings;
+  const { volume, balance, steady } = settings;
   switch (sound.kind) {
     case "tone":
-      return { kind: "tone", frequency: settings.frequency, volume, balance };
+      return { kind: "tone", frequency: settings.frequency, volume, balance, steady };
     case "noise":
       return {
         kind: "noise",
         color: sound.color,
         volume,
         balance,
+        steady,
         filter: toFilter(settings),
         tone: settings.tone,
       };
@@ -28,6 +29,7 @@ function toChannelSpec(sound, settings) {
         url: sound.url,
         volume,
         balance,
+        steady,
         filter: toFilter(settings),
         tone: settings.tone,
         shift: settings.shift,
@@ -65,6 +67,7 @@ export function syncEngine(engine, state, sounds = SOUNDS) {
     } else {
       engine.setChannelVolume(sound.id, settings.volume);
       engine.setChannelBalance(sound.id, settings.balance);
+      engine.setChannelSteady(sound.id, settings.steady);
       if (sound.kind === "tone") {
         engine.setChannelFrequency(sound.id, settings.frequency);
       } else {
@@ -79,6 +82,7 @@ export function syncEngine(engine, state, sounds = SOUNDS) {
 
   engine.setMasterVolume(state.masterVolume);
   engine.setMasterBalance(state.masterBalance);
+  engine.setDriftShape(state.driftShape);
   engine.setDrift(state.drift);
 
   if (shouldStart) {
