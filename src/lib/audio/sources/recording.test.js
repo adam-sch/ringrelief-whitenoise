@@ -19,6 +19,7 @@ describe("createRecordingSource", () => {
 
     const [player] = context.bufferSources;
     expect(player.loop).toBe(true);
+    expect(player.loopEnd).toBe(80);
     expect(player.isConnectedTo(fade)).toBe(true);
     expect(player.start).toHaveBeenCalledWith(0, 20);
     expect(fade.gain.value).toBe(1);

@@ -1,7 +1,7 @@
 # 0003 — Recorded sounds as prepared Opus loops
 
 - **Status:** Accepted
-- **Date:** 2026-12-10
+- **Date:** 2026-12-10, revised 2026-12-23 (smoothing the join)
 
 ## Context
 
@@ -26,10 +26,19 @@ distinctive events (a car, a bird, a thump) that the ear learns to wait for.
 - **Playback:** fetch and decode into an `AudioBuffer`, cached per URL for the life of the
   `AudioContext`; play it with `AudioBufferSourceNode.loop = true`, starting at a random
   position and fading in (`src/lib/audio/sources/recording.js`).
+- **Smoothing the join, while loading** (`src/lib/audio/loop-seam.js`): the loop ends 20 to
+  50 ms early, and what would have played there is blended into the start. Opus encodes the
+  two ends without knowing about each other, so even a well-prepared file can tick once
+  per loop. Doing this in the player covers every file, present and future, without
+  encoding or downloading any of them again.
 
 ## Consequences
 
-- Loops are sample-accurate, with no seam at the loop point.
+- Loops are sample-accurate, with no gap at the loop point. Measured on all 93 loops
+  (bursts within 25 ms of the join, in four frequency bands, against what is usual inside
+  the same loop): six stood out by 13 to 38 dB before
+  smoothing; none does so audibly after it. The largest left is in `crickets-night-call`,
+  below 250 Hz and about 50 dB under the loop's own level. Measured, not listened to.
 - Decoded audio is uncompressed: about 23 MB per stereo minute at 48 kHz. Loops are kept
   near a minute, so several sounds at once stay well within a phone's memory.
 - A minute is long enough that a steady texture doesn't sound repetitive. Sounds with
