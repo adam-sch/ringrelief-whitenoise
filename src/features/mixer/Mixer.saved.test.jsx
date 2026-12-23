@@ -124,6 +124,78 @@ describe("saved data", () => {
     });
   });
 
+  describe("undo", () => {
+    const user = userEvent.setup();
+    const click = (tab, name) => user.click(tab.getByRole("button", { name }));
+    const isOn = (tab, name) =>
+      tab.getByRole("button", { name }).getAttribute("aria-pressed") === "true";
+    const store = (...mixes) => localStorage.setItem(MIXES_STORAGE_KEY, JSON.stringify(mixes));
+    const mixOf = (name, ...ids) => ({
+      name,
+      mix: { sounds: Object.fromEntries(ids.map((id) => [id, { enabled: true, volume: 0.4 }])) },
+    });
+
+    it("puts a deleted mix back, exactly as it was stored", async () => {
+      const mixes = [mixOf("A", "tone"), mixOf("B", "gone"), mixOf("C", "tone")];
+      store(...mixes);
+      const tab = openTab();
+      await click(tab, "Delete B");
+      expect(loadSavedMixes().map((mix) => mix.name)).toEqual(["A", "C"]);
+      expect(tab.getByText(/Deleted B\./)).toBeInTheDocument();
+
+      await click(tab, "Undo");
+      expect(loadSavedMixes()).toEqual(mixes);
+      expect(tab.queryByRole("button", { name: "Undo" })).not.toBeInTheDocument();
+    });
+
+    it("offers it for the only mix too", async () => {
+      store(mixOf("A", "tone"));
+      const tab = openTab();
+      await click(tab, "Load A");
+      await click(tab, "Delete A");
+      await click(tab, "Undo");
+      expect(tab.getByRole("button", { name: "Load A" })).toHaveAttribute("aria-current", "true");
+    });
+
+    it("brings back the sounds a loaded mix replaced", async () => {
+      store(mixOf("A", "brown-noise"));
+      const tab = openTab();
+      await click(tab, "Load A");
+      // Nothing was on, so there is nothing to bring back.
+      expect(tab.queryByRole("button", { name: "Undo" })).not.toBeInTheDocument();
+
+      await click(tab, "Turn off Brown noise");
+      await click(tab, "White noise");
+      await click(tab, "Load A");
+      expect(isOn(tab, "White noise")).toBe(false);
+      await click(tab, "Undo");
+      expect(isOn(tab, "White noise")).toBe(true);
+      expect(isOn(tab, "Brown noise")).toBe(false);
+    });
+
+    it("goes away on the next change", async () => {
+      store(mixOf("A", "brown-noise"), mixOf("B", "tone"));
+      const tab = openTab();
+      await click(tab, "Delete A");
+      await click(tab, "White noise");
+      expect(tab.queryByRole("button", { name: "Undo" })).not.toBeInTheDocument();
+
+      await click(tab, "Load B");
+      expect(tab.getByRole("button", { name: "Undo" })).toBeInTheDocument();
+      await saveMix(tab, "C");
+      expect(tab.queryByRole("button", { name: "Undo" })).not.toBeInTheDocument();
+    });
+
+    it("says how many sounds of a loaded mix no longer exist", async () => {
+      store(mixOf("A", "tone", "gone", "gone-too"), mixOf("B", "tone", "gone"));
+      const tab = openTab();
+      await click(tab, "Load A");
+      expect(tab.getByText(/2 of its sounds no longer exist\./)).toBeInTheDocument();
+      await click(tab, "Load B");
+      expect(tab.getByText(/1 of its sounds no longer exists\./)).toBeInTheDocument();
+    });
+  });
+
   it("keeps mixes for the visit and says so when storage is blocked", async () => {
     vi.spyOn(globalThis, "localStorage", "get").mockImplementation(() => {
       throw new Error("blocked");

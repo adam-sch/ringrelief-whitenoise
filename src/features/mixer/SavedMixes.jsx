@@ -1,4 +1,5 @@
-import { useId, useState } from "react";
+import { Fragment, useId, useState } from "react";
+import { RecentChange } from "./RecentChange";
 import { MAX_MIX_NAME_LENGTH, normalizeMixName } from "./saved-mixes";
 
 /**
@@ -11,8 +12,19 @@ import { MAX_MIX_NAME_LENGTH, normalizeMixName } from "./saved-mixes";
  * @param {string | null} [props.current] the mix last loaded
  * @param {string} [props.shareUrl] a link that opens the app with the current mix
  * @param {(name: string) => void} props.onDelete
+ * @param {import("./RecentChange").Recent | null} [props.recent] the last load or delete
+ * @param {() => void} props.onUndo
  */
-export function SavedMixes({ mixes, onSave, onLoad, onDelete, current = null, shareUrl }) {
+export function SavedMixes({
+  mixes,
+  onSave,
+  onLoad,
+  onDelete,
+  recent = null,
+  onUndo,
+  current = null,
+  shareUrl,
+}) {
   const [copyStatus, setCopyStatus] = useState(
     /** @type {"idle" | "copied" | "failed"} */ ("idle"),
   );
@@ -25,6 +37,13 @@ export function SavedMixes({ mixes, onSave, onLoad, onDelete, current = null, sh
       setCopyStatus("failed");
     }
   }
+
+  const deletedAt = recent?.kind === "deleted" ? Math.min(recent.undo.index, mixes.length) : -1;
+  const recentRow = recent && (
+    <li>
+      <RecentChange recent={recent} onUndo={onUndo} />
+    </li>
+  );
 
   const inputId = useId();
   const [name, setName] = useState("");
@@ -55,13 +74,13 @@ export function SavedMixes({ mixes, onSave, onLoad, onDelete, current = null, sh
             value={name}
             maxLength={MAX_MIX_NAME_LENGTH}
             onChange={(event) => setName(event.target.value)}
-            className="h-9 rounded-md border bg-transparent px-2"
+            className="h-11 rounded-md border bg-transparent px-2"
           />
         </div>
         <button
           type="submit"
           disabled={!normalizeMixName(name)}
-          className="h-9 shrink-0 rounded-md border px-3 text-sm disabled:opacity-40"
+          className="h-11 shrink-0 rounded-md border px-3 text-sm disabled:opacity-40"
         >
           {willReplace ? "Replace" : "Save current mix"}
         </button>
@@ -71,7 +90,7 @@ export function SavedMixes({ mixes, onSave, onLoad, onDelete, current = null, sh
           <button
             type="button"
             onClick={copyShareUrl}
-            className="self-start rounded-md border px-3 py-1.5 text-sm"
+            className="min-h-11 self-start rounded-md border px-3 text-sm"
           >
             Copy link to current mix
           </button>
@@ -86,7 +105,7 @@ export function SavedMixes({ mixes, onSave, onLoad, onDelete, current = null, sh
                 readOnly
                 value={shareUrl}
                 onFocus={(event) => event.target.select()}
-                className="h-9 rounded-md border bg-transparent px-2"
+                className="h-11 rounded-md border bg-transparent px-2"
               />
             </label>
           )}
@@ -97,30 +116,38 @@ export function SavedMixes({ mixes, onSave, onLoad, onDelete, current = null, sh
           The lock screen&apos;s previous / next buttons step through these mixes.
         </p>
       )}
-      {mixes.length > 0 && (
+      {(mixes.length > 0 || deletedAt !== -1) && (
         <ul className="flex flex-col gap-2">
-          {mixes.map(({ name: mixName }) => (
-            <li key={mixName} className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => onLoad(mixName)}
-                aria-label={`Load ${mixName}`}
-                aria-current={mixName === current ? "true" : undefined}
-                className="min-w-0 flex-1 truncate rounded-md border px-3 py-1.5 text-left aria-current:border-accent"
-              >
-                {mixName}
-                {mixName === current && <span className="text-sm opacity-75"> · loaded</span>}
-              </button>
-              <button
-                type="button"
-                onClick={() => onDelete(mixName)}
-                aria-label={`Delete ${mixName}`}
-                className="shrink-0 rounded-md border px-3 py-1.5 text-sm"
-              >
-                Delete
-              </button>
-            </li>
+          {mixes.map(({ name: mixName }, index) => (
+            <Fragment key={mixName}>
+              {index === deletedAt && recentRow}
+              <li className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => onLoad(mixName)}
+                  aria-label={`Load ${mixName}`}
+                  aria-current={mixName === current ? "true" : undefined}
+                  className="min-h-11 min-w-0 flex-1 truncate rounded-md border px-3 text-left aria-current:border-accent"
+                >
+                  {mixName}
+                  {mixName === current && <span className="text-sm opacity-75"> · loaded</span>}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onDelete(mixName)}
+                  aria-label={`Delete ${mixName}`}
+                  className="min-h-11 shrink-0 rounded-md border px-3 text-sm"
+                >
+                  Delete
+                </button>
+              </li>
+              {recent?.kind === "loaded" &&
+                recent.source === "saved" &&
+                recent.name === mixName &&
+                recentRow}
+            </Fragment>
           ))}
+          {deletedAt === mixes.length && recentRow}
         </ul>
       )}
     </section>

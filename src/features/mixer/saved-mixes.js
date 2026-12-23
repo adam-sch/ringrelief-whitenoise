@@ -75,6 +75,23 @@ export function withMix(mixes, name, mix) {
 }
 
 /**
+ * Puts a deleted mix back where it was. If its name has been used again since, the list
+ * stays as it is.
+ *
+ * @param {SavedMix[]} mixes
+ * @param {number} index
+ * @param {SavedMix} entry
+ * @returns {SavedMix[]}
+ */
+export function withMixAt(mixes, index, entry) {
+  const key = entry.name.toLowerCase();
+  if (mixes.some((saved) => saved.name.toLowerCase() === key)) {
+    return mixes;
+  }
+  return mixes.toSpliced(index, 0, entry);
+}
+
+/**
  * @param {SavedMix[]} mixes
  * @param {string} name
  * @returns {SavedMix[]}

@@ -4,6 +4,7 @@ import { SOUNDS } from "@/data/sounds";
 import { useEffect, useEffectEvent } from "react";
 import { BalanceSlider } from "./BalanceSlider";
 import { toMix } from "./mixer-storage";
+import { RecentChange } from "./RecentChange";
 import { SavedMixes } from "./SavedMixes";
 import { encodeMixFragment } from "./share-link";
 import { SleepTimer } from "./SleepTimer";
@@ -43,6 +44,8 @@ export default function Mixer() {
     saveMix,
     loadMix,
     deleteMix,
+    recent,
+    undoRecent,
     mixName,
     sharedMix,
     acceptSharedMix,
@@ -98,19 +101,21 @@ export default function Mixer() {
           <button
             type="button"
             onClick={acceptSharedMix}
-            className="rounded-md bg-accent px-3 py-1.5 text-sm text-accent-ink"
+            className="min-h-11 rounded-md bg-accent px-3 text-sm text-accent-ink"
           >
             Load it
           </button>
           <button
             type="button"
             onClick={dismissSharedMix}
-            className="rounded-md border px-3 py-1.5 text-sm"
+            className="min-h-11 rounded-md border px-3 text-sm"
           >
             Not now
           </button>
         </section>
       )}
+
+      {recent?.source === "link" && <RecentChange recent={recent} onUndo={undoRecent} />}
 
       {savingFailed && (
         <p role="alert" className="text-danger">
@@ -184,6 +189,8 @@ export default function Mixer() {
         onSave={saveMix}
         onLoad={loadMix}
         onDelete={deleteMix}
+        recent={recent}
+        onUndo={undoRecent}
         current={mixName}
         shareUrl={shareUrl}
       />

@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { createInitialState } from "./mixer-state";
-import { loadMixerState, parseMix, saveMixerState, STORAGE_KEY } from "./mixer-storage";
+import {
+  countMissingSounds,
+  loadMixerState,
+  parseMix,
+  saveMixerState,
+  STORAGE_KEY,
+} from "./mixer-storage";
 
 describe("mixer storage", () => {
   it("returns defaults when nothing is saved", () => {
@@ -68,6 +74,18 @@ describe("mixer storage", () => {
     expect(widthOf("toString")).toBe("medium");
     expect(widthOf(["narrow"])).toBe("medium");
     expect(widthOf({ toString: 1, valueOf: 1 })).toBe("medium");
+  });
+
+  it("counts the sounds a mix had on that no longer exist", () => {
+    const sounds = {
+      gone: { enabled: true },
+      "gone-too": { enabled: true },
+      "gone-but-off": { enabled: false },
+      "pink-noise": { enabled: true },
+    };
+    expect(countMissingSounds({ sounds })).toBe(2);
+    expect(countMissingSounds({ sounds: "junk" })).toBe(0);
+    expect(countMissingSounds(null)).toBe(0);
   });
 
   it("fills in settings added since the data was saved", () => {

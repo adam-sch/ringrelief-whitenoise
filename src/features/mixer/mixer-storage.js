@@ -67,6 +67,17 @@ export function parseMix(saved) {
 }
 
 /**
+ * @param {unknown} saved a mix as stored
+ * @returns {number} how many sounds it had on that this version doesn't have
+ */
+export function countMissingSounds(saved) {
+  const ids = new Set(SOUNDS.map((sound) => sound.id));
+  return Object.entries(saved?.sounds ?? {}).filter(
+    ([id, sound]) => sound?.enabled === true && !ids.has(id),
+  ).length;
+}
+
+/**
  * @param {import("./mixer-state").MixerState} state
  * @returns {import("./mixer-state").Mix}
  */

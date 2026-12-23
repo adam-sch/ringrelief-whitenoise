@@ -7,6 +7,7 @@ import {
   normalizeMixName,
   updateSavedMixes,
   withMix,
+  withMixAt,
   withoutMix,
 } from "./saved-mixes";
 
@@ -72,6 +73,15 @@ describe("saved mixes", () => {
       { name: "Focus", mix: b },
     ]);
     expect(withoutMix(mixes, "Focus")).toEqual([{ name: "night", mix: c }]);
+  });
+
+  it("puts a deleted mix back in its place, unless the name is taken again", () => {
+    const [a, b, c] = ["A", "B", "C"].map((name) => ({ name, mix: mixWith({}) }));
+    expect(withMixAt([a, c], 1, b)).toEqual([a, b, c]);
+    expect(withMixAt([], 4, b)).toEqual([b]);
+
+    const newer = { name: "b", mix: mixWith({ masterVolume: 0.9 }) };
+    expect(withMixAt([a, newer], 1, b)).toEqual([a, newer]);
   });
 
   it("requires a name and tidies it", () => {
