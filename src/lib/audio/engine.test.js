@@ -299,15 +299,18 @@ describe("createAudioEngine", () => {
     /** @type {FakeMediaElement} */
     let element;
     const onInterruption = vi.fn();
+    const onInterruptionEnd = vi.fn();
 
     beforeEach(async () => {
       onInterruption.mockClear();
+      onInterruptionEnd.mockClear();
       element = new FakeMediaElement();
       withMediaStream(context);
       engine = createAudioEngine({
         createContext: () => context,
         createMediaElement: () => element,
         onInterruption,
+        onInterruptionEnd,
       });
       await engine.init();
     });
@@ -339,6 +342,74 @@ describe("createAudioEngine", () => {
 
       expect(engine.isPlaying).toBe(false);
       expect(onInterruption).toHaveBeenCalledTimes(1);
+    });
+
+    it("fades to silence and suspends the context after an interruption", async () => {
+      await engine.play();
+      masterGain().gain.setTargetAtTime.mockClear();
+
+      element.simulateExternalPause();
+
+      expect(masterGain().gain.setTargetAtTime.mock.calls).toEqual([[0, 0, 0.075]]);
+      expect(context.suspend).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(FADE_DURATION_MS);
+      expect(context.suspend).toHaveBeenCalledTimes(1);
+      expect(element.pause).not.toHaveBeenCalled(); // it is the OS that will resume it
+    });
+
+    it("reports when the OS starts the element again, and plays on request", async () => {
+      await engine.play();
+      element.simulateExternalPause();
+      vi.advanceTimersByTime(FADE_DURATION_MS);
+
+      element.simulateExternalPlay();
+      expect(onInterruptionEnd).toHaveBeenCalledTimes(1);
+
+      await engine.play();
+      await Promise.resolve();
+      expect(engine.isPlaying).toBe(true);
+      expect(context.state).toBe("running");
+      expect(onInterruptionEnd).toHaveBeenCalledTimes(1); // not for its own play()
+    });
+
+    it("stays paused if pause was called during the interruption", async () => {
+      await engine.play();
+      element.simulateExternalPause();
+      engine.pause();
+
+      element.simulateExternalPlay();
+
+      expect(onInterruptionEnd).not.toHaveBeenCalled();
+      expect(element.paused).toBe(true);
+    });
+
+    it("ignores the element starting when play was already requested", async () => {
+      await engine.play();
+      element.simulateExternalPause();
+
+      const starting = engine.play(); // the lock-screen button's own handler
+      element.simulateExternalPlay();
+      await starting;
+
+      expect(onInterruptionEnd).not.toHaveBeenCalled();
+      expect(engine.isPlaying).toBe(true);
+    });
+
+    it("treats an interruption while starting like any other", async () => {
+      element.play.mockImplementationOnce(() => {
+        queueMicrotask(() => element.simulateExternalPause());
+        return new Promise((_, reject) =>
+          setTimeout(() => reject(new DOMException("interrupted", "AbortError")), 1),
+        );
+      });
+
+      const starting = engine.play();
+      await vi.advanceTimersByTimeAsync(1);
+      await starting;
+
+      expect(onInterruption).toHaveBeenCalledTimes(1);
+      expect(engine.isPlaying).toBe(false);
+      expect(engine.hasMediaOutput).toBe(true);
     });
 
     it("honours a pause pressed while the element is still starting", async () => {

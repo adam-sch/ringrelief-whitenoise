@@ -37,6 +37,45 @@ describe("createMediaOutput", () => {
     expect(onExternalPause).toHaveBeenCalledTimes(1);
   });
 
+  it("reports a play it didn't ask for, but not its own", async () => {
+    const onExternalPlay = vi.fn();
+    const element = new FakeMediaElement();
+    const output = createMediaOutput(withMediaStream(new FakeAudioContext()), {
+      createElement: () => element,
+      onExternalPlay,
+    });
+
+    await output.play();
+    await Promise.resolve();
+    expect(onExternalPlay).not.toHaveBeenCalled();
+
+    element.simulateExternalPause();
+    element.simulateExternalPlay();
+    expect(onExternalPlay).toHaveBeenCalledTimes(1);
+  });
+
+  it("isn't confused by late events when play and pause follow each other closely", async () => {
+    const onExternalPlay = vi.fn();
+    const onExternalPause = vi.fn();
+    const element = new FakeMediaElement();
+    const output = createMediaOutput(withMediaStream(new FakeAudioContext()), {
+      createElement: () => element,
+      onExternalPlay,
+      onExternalPause,
+    });
+
+    output.play();
+    output.pause(); // the play event now arrives while paused
+    await Promise.resolve();
+    await output.play();
+    output.pause();
+    output.play(); // and the pause event while playing
+    await Promise.resolve();
+
+    expect(onExternalPlay).not.toHaveBeenCalled();
+    expect(onExternalPause).not.toHaveBeenCalled();
+  });
+
   it("releases the stream on dispose", async () => {
     const element = new FakeMediaElement();
     const output = createMediaOutput(withMediaStream(new FakeAudioContext()), {

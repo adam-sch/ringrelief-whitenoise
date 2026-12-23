@@ -1,7 +1,13 @@
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { FakeAudioContext, FakeAudioWorkletNode } from "@/lib/audio/testing/fake-audio-context";
+import { FADE_DURATION_MS } from "@/lib/audio/constants";
+import {
+  FakeAudioContext,
+  FakeAudioWorkletNode,
+  FakeMediaElement,
+  withMediaStream,
+} from "@/lib/audio/testing/fake-audio-context";
 import Mixer from "./Mixer";
 import { createInitialState, mixerReducer } from "./mixer-state";
 import { STORAGE_KEY, toMix } from "./mixer-storage";
@@ -127,6 +133,128 @@ describe("Mixer", () => {
     });
 
     expect(screen.getByRole("button", { name: "Play" })).toBeInTheDocument();
+  });
+
+  describe("when a call interrupts playback", () => {
+    /** @type {FakeMediaElement} */
+    let element;
+    let user;
+
+    beforeEach(async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      element = new FakeMediaElement();
+      vi.stubGlobal(
+        "Audio",
+        class {
+          constructor() {
+            return element;
+          }
+        },
+      );
+      const PlainContext = globalThis.AudioContext;
+      vi.stubGlobal(
+        "AudioContext",
+        class extends PlainContext {
+          constructor() {
+            super();
+            withMediaStream(this);
+          }
+        },
+      );
+      user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+      render(<Mixer />);
+      await user.click(screen.getByRole("button", { name: "Play" }));
+      await user.click(screen.getByRole("button", { name: "Stop after 15 minutes" }));
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    /** Long enough for the fade-out and the suspend after it. */
+    const interrupt = () =>
+      act(async () => {
+        element.simulateExternalPause();
+        await vi.advanceTimersByTimeAsync(FADE_DURATION_MS);
+      });
+    const endInterruption = () => act(async () => element.simulateExternalPlay());
+
+    it("keeps the sleep timer and resumes by itself afterwards", async () => {
+      await interrupt();
+      expect(screen.getByRole("button", { name: "Play" })).toBeInTheDocument();
+      expect(screen.getByRole("timer")).toBeInTheDocument();
+      expect(contexts[0].state).toBe("suspended");
+
+      await act(() => vi.advanceTimersByTimeAsync(5 * 60_000));
+      await endInterruption();
+
+      expect(screen.getByRole("button", { name: "Pause" })).toBeInTheDocument();
+      expect(contexts[0].state).toBe("running");
+      // The fade is planned again for the same end time, now about 10 minutes away.
+      const fadeGain = contexts[0].gains[1].gain;
+      expect(fadeGain.setTargetAtTime).toHaveBeenLastCalledWith(0, expect.closeTo(540, -1), 12);
+    });
+
+    it("stays paused if the sleep timer ran out meanwhile", async () => {
+      await interrupt();
+      await act(() => vi.advanceTimersByTimeAsync(16 * 60_000));
+      expect(screen.queryByRole("timer")).not.toBeInTheDocument();
+
+      await endInterruption();
+
+      expect(screen.getByRole("button", { name: "Play" })).toBeInTheDocument();
+      expect(contexts[0].state).toBe("suspended");
+    });
+
+    it("goes by the clock when the page's timers were held back", async () => {
+      await interrupt();
+      vi.setSystemTime(Date.now() + 16 * 60_000); // the timer callback hasn't run
+
+      await endInterruption();
+      expect(screen.getByRole("button", { name: "Play" })).toBeInTheDocument();
+      expect(contexts[0].state).toBe("suspended");
+    });
+
+    it("plays on request even though the sleep timer has run out", async () => {
+      await interrupt();
+      vi.setSystemTime(Date.now() + 16 * 60_000);
+
+      await user.click(screen.getByRole("button", { name: "Play" }));
+      await act(() => vi.advanceTimersByTimeAsync(1000));
+
+      expect(screen.getByRole("button", { name: "Pause" })).toBeInTheDocument();
+      expect(screen.queryByRole("timer")).not.toBeInTheDocument();
+    });
+
+    it("stays paused after a deliberate pause", async () => {
+      await interrupt();
+      await user.click(screen.getByRole("button", { name: "Play" }));
+      await user.click(await screen.findByRole("button", { name: "Pause" }));
+      await act(() => vi.advanceTimersByTimeAsync(FADE_DURATION_MS));
+
+      await endInterruption();
+
+      expect(screen.getByRole("button", { name: "Play" })).toBeInTheDocument();
+      expect(element.paused).toBe(true);
+    });
+
+    it("lets a lock-screen pause during the interruption stop it from resuming", async () => {
+      cleanup();
+      const handlers = {};
+      vi.stubGlobal("navigator", {
+        mediaSession: { setActionHandler: (action, handler) => (handlers[action] = handler) },
+      });
+      render(<Mixer />);
+      await user.click(screen.getByRole("button", { name: "Play" }));
+      await screen.findByRole("button", { name: "Pause" });
+      await interrupt();
+      act(() => handlers.pause());
+
+      await endInterruption();
+
+      expect(screen.getByRole("button", { name: "Play" })).toBeInTheDocument();
+      expect(element.paused).toBe(true);
+    });
   });
 
   it("applies volume changes to the playing engine", async () => {

@@ -82,6 +82,15 @@ export function useMixer() {
     return () => clearTimeout(endTimer);
   }, [sleepEndsAt, state.playing]);
 
+  // The browser started the audio again after an interruption (a call ended): carry on,
+  // unless the sleep timer ran out meanwhile. The engine keeps one callback for its whole
+  // life, so it goes through a ref to an Effect Event, which sees the latest state.
+  const interruptionEndRef = useRef(() => {});
+  const onInterruptionEnd = useEffectEvent(() => (isSleepTimerOver() ? pause() : play()));
+  useEffect(() => {
+    interruptionEndRef.current = () => onInterruptionEnd();
+  }, []);
+
   // Lock-screen / notification controls. The handlers are Effect Events: they always see
   // the latest play(), but changing it doesn't re-run the effect. The effect re-runs only
   // when what the OS should display changes.
@@ -127,7 +136,15 @@ export function useMixer() {
     loadMix(savedMixes[next].name);
   }
 
+  /** Page timers can run late in the background, so check the clock, not the timer. */
+  function isSleepTimerOver() {
+    return sleepEndsAt !== null && Date.now() >= sleepEndsAt;
+  }
+
   function pause() {
+    // Told directly, because after an interruption `state.playing` is already false: this
+    // is what keeps the engine from resuming by itself.
+    if (engineRef.current?.isInitialized) engineRef.current.pause();
     setSleepEndsAt(null);
     dispatch({ type: "pause" });
   }
@@ -151,11 +168,14 @@ export function useMixer() {
   }
 
   async function play() {
+    if (isSleepTimerOver()) setSleepEndsAt(null); // or it would pause again at once
     try {
       engineRef.current ??= createAudioEngine({
         // The browser stopped the audio (a call, another app): show it as paused, so the
-        // button offers Play rather than a Pause that does nothing.
-        onInterruption: () => pause(),
+        // button offers Play rather than a Pause that does nothing. The sleep timer
+        // keeps its end time.
+        onInterruption: () => dispatch({ type: "pause" }),
+        onInterruptionEnd: () => interruptionEndRef.current(),
         onChannelError: (id, cause) => {
           const label = SOUNDS.find((sound) => sound.id === id)?.label ?? id;
           setError(`${label} could not be loaded: ${cause.message}`);

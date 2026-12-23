@@ -18,7 +18,11 @@ to play for hours with the phone locked.
 - `play()` starts the element inside the user's gesture. `pause()` pauses it only after
   the fade-out, so the fade isn't cut off.
 - If something else pauses the element (the OS during a call, the browser's controls),
-  the engine treats it as an interruption, like a suspended `AudioContext`.
+  the engine treats it as an interruption, like a suspended `AudioContext`: it fades to
+  silence and suspends the context, so nothing renders unheard all night.
+- If the element then starts again without the engine asking (the call is over), playback
+  resumes, unless the user paused or the sleep timer ran out in between. The sleep timer
+  keeps its end time through an interruption.
 - If the element refuses to play, the engine reconnects to `context.destination` and
   carries on without OS controls.
 - The mixer sets Media Session metadata (the names of the sounds that are on) and the

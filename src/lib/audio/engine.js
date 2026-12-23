@@ -45,6 +45,9 @@ const defaultCreateContext = () => new AudioContext({ latencyHint: "playback" })
  * @param {() => void} [options.onInterruption] called when the browser stops the audio
  *   while it is playing (a phone call, another app taking audio focus); the engine is
  *   then paused and `play()` resumes it
+ * @param {() => void} [options.onInterruptionEnd] called when the browser starts the audio
+ *   again after such an interruption; call `play()` to go along with it. Not called if
+ *   `pause()` was called in between.
  * @param {boolean} [options.useMediaElement] play through an `<audio>` element so the
  *   OS shows media controls and keeps playing with the screen off (default true)
  * @param {() => HTMLAudioElement} [options.createMediaElement] injectable for tests
@@ -56,6 +59,7 @@ const defaultCreateContext = () => new AudioContext({ latencyHint: "playback" })
 export function createAudioEngine({
   onChannelError,
   onInterruption,
+  onInterruptionEnd,
   useMediaElement = true,
   createMediaElement,
   createContext = defaultCreateContext,
@@ -92,6 +96,8 @@ export function createAudioEngine({
    */
   let playWanted = false;
   let playing = false;
+  /** Whether the last stop was an interruption that may resume by itself. */
+  let interrupted = false;
   /** The start in progress, shared by every `play()` until it finishes. */
   /** @type {Promise<void> | null} */
   let starting = null;
@@ -165,8 +171,9 @@ export function createAudioEngine({
         ? createMediaOutput(ctx, {
             createElement: createMediaElement,
             onExternalPause: () => {
-              if (playing) handleInterruption();
+              if (playWanted) handleInterruption();
             },
+            onExternalPlay: handleExternalPlay,
           })
         : null;
       outputLimiter.output.connect(mediaOutput?.input ?? ctx.destination);
@@ -182,16 +189,33 @@ export function createAudioEngine({
 
   /**
    * The browser or OS stopped the audio (a phone call, another app): mark the engine
-   * paused so `play()` can start it again, and tell the caller.
+   * paused so `play()` can start it again, and tell the caller. The context is suspended
+   * too; left running, it would go on rendering silence for as long as nobody plays.
    */
   function handleInterruption() {
     playWanted = false;
+    interrupted = true;
     setPlaying(false);
     sleepFadeSchedule = null;
-    cancelPendingSuspend();
-    master.gain.cancelScheduledValues(0);
-    master.gain.value = 0; // nothing is audible now, so no click; play() fades in from here
+    if (context.state === "running") {
+      rampParam(context, master.gain, 0, FADE_TIME_CONSTANT);
+    } else {
+      // The audio clock stands still, so a ramp would only play out after resuming.
+      master.gain.cancelScheduledValues(0);
+      master.gain.value = 0;
+    }
+    suspendAfterFade(context);
     onInterruption?.();
+  }
+
+  /** Something other than `play()` started the media element. */
+  function handleExternalPlay() {
+    if (playWanted) return; // play() is already on its way, e.g. from a lock-screen button
+    if (interrupted) {
+      onInterruptionEnd?.();
+    } else {
+      mediaOutput.pause(); // paused on purpose: stay paused
+    }
   }
 
   /**
@@ -221,6 +245,7 @@ export function createAudioEngine({
   function play() {
     const ctx = requireContext();
     playWanted = true;
+    interrupted = false;
     if (starting) {
       // The browser may be holding the first resume() back until a user gesture, and this
       // call can be that gesture.
@@ -268,11 +293,13 @@ export function createAudioEngine({
 
   /**
    * Fades the master volume out, then suspends the context. Suspending stops audio
-   * processing entirely, which saves battery on mobile.
+   * processing entirely, which saves battery on mobile. After an interruption, this
+   * keeps playback from resuming by itself.
    */
   function pause() {
     const ctx = requireContext();
     playWanted = false;
+    interrupted = false;
     sleepFadeSchedule = null; // play() starts again at full level
     if (!playing) {
       return; // a start in progress sees that it was called off
@@ -527,6 +554,7 @@ export function createAudioEngine({
     initPromise = null;
     starting = null;
     playWanted = false;
+    interrupted = false;
     playing = false;
     await ctx?.close();
   }

@@ -116,14 +116,15 @@ export class FakeAudioWorkletNode extends FakeAudioNode {
 }
 
 /**
- * Stands in for an `<audio>` element. `pause()` fires `pause` asynchronously, as browsers
- * do; `simulateExternalPause()` pauses it the way the OS would.
+ * Stands in for an `<audio>` element. `play()` and `pause()` fire their events
+ * asynchronously, as browsers do; the `simulateExternal…()` methods act as the OS would.
  */
 export class FakeMediaElement extends EventTarget {
   srcObject = null;
   paused = true;
   play = vi.fn(async () => {
     this.paused = false;
+    queueMicrotask(() => this.dispatchEvent(new Event("play")));
   });
   pause = vi.fn(() => {
     this.paused = true;
@@ -133,6 +134,11 @@ export class FakeMediaElement extends EventTarget {
   simulateExternalPause() {
     this.paused = true;
     this.dispatchEvent(new Event("pause"));
+  }
+
+  simulateExternalPlay() {
+    this.paused = false;
+    this.dispatchEvent(new Event("play"));
   }
 }
 
