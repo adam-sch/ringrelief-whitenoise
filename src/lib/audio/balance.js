@@ -52,11 +52,14 @@ export function createBalance(context, initialBalance = 0) {
   return {
     input,
     output: merger,
-    /** @param {number} balance −1 to 1 */
-    setBalance(balance) {
+    /**
+     * @param {number} balance −1 to 1
+     * @param {number} [timeConstant] seconds
+     */
+    setBalance(balance, timeConstant) {
       const gains = balanceToGains(balance);
-      rampParam(context, left.gain, gains.left);
-      rampParam(context, right.gain, gains.right);
+      rampParam(context, left.gain, gains.left, timeConstant);
+      rampParam(context, right.gain, gains.right, timeConstant);
     },
     disconnect() {
       [input, splitter, left, right, merger].forEach((node) => node.disconnect());

@@ -28,6 +28,7 @@ describe("mixer storage", () => {
     expect(loaded.masterBalance).toBe(-0.2);
     expect(loaded.sounds.tone).toEqual({
       enabled: true,
+      steady: false,
       volume: 0.3,
       balance: 0.6,
       frequency: 6000,
@@ -97,6 +98,7 @@ describe("mixer storage", () => {
 
     expect(loadMixerState().sounds["brown-noise"]).toEqual({
       enabled: true,
+      steady: false,
       volume: 0.7,
       balance: 0,
       frequency: 1000,
@@ -125,5 +127,18 @@ describe("mixer storage", () => {
     expect(loadMixerState(broken)).toEqual(createInitialState());
     expect(saveMixerState(createInitialState(), broken)).toBe(false);
     expect(saveMixerState(createInitialState())).toBe(true);
+  });
+
+  it("keeps the shape of the drift, and gives older mixes the original one", () => {
+    const original = { depth: 1, seconds: 8, sides: 0 };
+    expect(parseMix({ drift: true, sounds: {} }).driftShape).toEqual(original);
+
+    const shape = { depth: 2, seconds: 30, sides: 0.25 };
+    expect(parseMix({ driftShape: shape, sounds: {} }).driftShape).toEqual(shape);
+    const damaged = { depth: 99, seconds: "8", sides: 0.25 };
+    expect(parseMix({ driftShape: damaged, sounds: {} }).driftShape).toEqual({
+      ...original,
+      sides: 0.25,
+    });
   });
 });

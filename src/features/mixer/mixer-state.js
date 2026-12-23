@@ -1,5 +1,11 @@
 import { SOUNDS } from "@/data/sounds";
-import { FILTER_TYPES, FILTER_WIDTHS, MAX_SHIFT_SEMITONES } from "@/lib/audio/constants";
+import {
+  DRIFT_LIMITS,
+  DRIFT_SHAPE,
+  FILTER_TYPES,
+  FILTER_WIDTHS,
+  MAX_SHIFT_SEMITONES,
+} from "@/lib/audio/constants";
 import { clamp } from "@/lib/audio/params";
 
 export const DEFAULT_MASTER_VOLUME = 0.5;
@@ -27,6 +33,7 @@ export const FREQUENCY_RANGE = Object.freeze({ min: 125, max: 16_000 });
  * @property {number} volume 0–1
  * @property {number} balance −1 (left) to 1 (right)
  * @property {number} frequency Hz: the tone's pitch, or the filter's frequency
+ * @property {boolean} steady left out of gentle drift
  * @property {import("@/lib/audio/sources/types").FilterType} [filter] every sound except the tone
  * @property {import("@/lib/audio/sources/types").FilterWidth} [width] filter width; every sound except the tone
  * @property {number} [tone] −1 (darker) to 1 (brighter); every sound except the tone
@@ -37,6 +44,7 @@ export const FREQUENCY_RANGE = Object.freeze({ min: 125, max: 16_000 });
  * @property {number} masterVolume 0–1
  * @property {number} masterBalance −1 (left) to 1 (right)
  * @property {boolean} drift gentle drift: each sound's level wanders a little
+ * @property {import("@/lib/audio/drift").DriftShape} driftShape how it wanders
  * @property {Record<string, SoundSettings>} sounds settings per sound id; kept while a
  *   sound is off so turning it back on restores them
  *
@@ -53,6 +61,8 @@ export const FREQUENCY_RANGE = Object.freeze({ min: 125, max: 16_000 });
  *   | { type: "setSoundTone", id: string, tone: number }
  *   | { type: "setSoundShift", id: string, shift: number }
  *   | { type: "setDrift", drift: boolean }
+ *   | { type: "setDriftShape", shape: Partial<import("@/lib/audio/drift").DriftShape> }
+ *   | { type: "setSoundSteady", id: string, steady: boolean }
  *   | { type: "notchOthersAt", frequency: number }
  *   | { type: "loadMix", mix: Mix }} MixerAction
  *
@@ -70,6 +80,7 @@ export function defaultSoundSettings(sound) {
     volume: DEFAULT_SOUND_VOLUME,
     balance: DEFAULT_BALANCE,
     frequency: DEFAULT_FREQUENCY,
+    steady: false,
   };
   switch (sound.kind) {
     case "tone":
@@ -91,7 +102,21 @@ export function createInitialState(sounds = SOUNDS) {
     masterVolume: DEFAULT_MASTER_VOLUME,
     masterBalance: DEFAULT_BALANCE,
     drift: false,
+    driftShape: DRIFT_SHAPE,
     sounds: Object.fromEntries(sounds.map((sound) => [sound.id, defaultSoundSettings(sound)])),
+  };
+}
+
+/**
+ * @param {import("@/lib/audio/drift").DriftShape} shape
+ * @returns {import("@/lib/audio/drift").DriftShape}
+ */
+function clampDriftShape({ depth, seconds, sides }) {
+  const within = (value, { min, max }) => clamp(value, min, max);
+  return {
+    depth: within(depth, DRIFT_LIMITS.depth),
+    seconds: within(seconds, DRIFT_LIMITS.seconds),
+    sides: within(sides, DRIFT_LIMITS.sides),
   };
 }
 
@@ -180,6 +205,13 @@ export function mixerReducer(state, action) {
       });
     case "setDrift":
       return { ...state, drift: Boolean(action.drift) };
+    case "setDriftShape":
+      return { ...state, driftShape: clampDriftShape({ ...state.driftShape, ...action.shape }) };
+    case "setSoundSteady":
+      return updateSound(state, action.id, (sound) => ({
+        ...sound,
+        steady: Boolean(action.steady),
+      }));
     case "notchOthersAt": {
       // Every sound that is on and has a filter gets a notch at this frequency; the tone
       // (the sound used to find it) is left as it is.

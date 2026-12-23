@@ -19,6 +19,12 @@ describe("share links", () => {
     expect(parseMix(decodeMixFragment(hash))).toEqual(mix);
   });
 
+  it("carries a shaped drift", () => {
+    const shape = { depth: 1.5, seconds: 20, sides: 0.3 };
+    const state = mixerReducer(createInitialState(), { type: "setDriftShape", shape });
+    expect(parseMix(decodeMixFragment(encodeMixFragment(toMix(state)))).driftShape).toEqual(shape);
+  });
+
   it("leaves out sounds that are off, even when their settings were changed", () => {
     let state = createInitialState();
     state = mixerReducer(state, { type: "toggleSound", id: "pink-noise" });

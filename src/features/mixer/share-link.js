@@ -31,7 +31,11 @@ export function encodeMixFragment(mix) {
         return [id, Object.fromEntries(changed)];
       }),
   );
-  const compact = { ...mix, sounds };
+  const { driftShape, ...rest } = mix;
+  const shaped = Object.entries(driftShape).some(
+    ([part, value]) => value !== defaults.driftShape[part],
+  );
+  const compact = { ...rest, ...(shaped && { driftShape }), sounds };
   const bytes = new TextEncoder().encode(JSON.stringify(compact));
   const base64 = btoa(String.fromCharCode(...bytes));
   return PREFIX + base64.replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");

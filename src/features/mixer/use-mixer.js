@@ -401,5 +401,7 @@ export function useMixer() {
     },
     dismissSharedMix: () => setSharedLink(null),
     setDrift: (drift) => dispatch({ type: "setDrift", drift }),
+    setDriftShape: (shape) => dispatch({ type: "setDriftShape", shape }),
+    setSoundSteady: (id, steady) => dispatch({ type: "setSoundSteady", id, steady }),
   };
 }

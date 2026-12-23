@@ -19,9 +19,9 @@ import { createToneSource } from "./sources/tone";
  * @typedef {import("./sources/types").NoiseColor} NoiseColor
  * @typedef {import("./sources/types").FilterSettings} FilterSettings
  *
- * @typedef {{ kind: "noise", color: NoiseColor, volume: number, balance?: number, filter?: FilterSettings, tone?: number }} NoiseChannelSpec
- * @typedef {{ kind: "tone", frequency: number, volume: number, balance?: number }} ToneChannelSpec
- * @typedef {{ kind: "recording", url: string, volume: number, balance?: number, filter?: FilterSettings, tone?: number, shift?: number, gainDb?: number }} RecordingChannelSpec
+ * @typedef {{ kind: "noise", color: NoiseColor, volume: number, balance?: number, steady?: boolean, filter?: FilterSettings, tone?: number }} NoiseChannelSpec
+ * @typedef {{ kind: "tone", frequency: number, volume: number, balance?: number, steady?: boolean }} ToneChannelSpec
+ * @typedef {{ kind: "recording", url: string, volume: number, balance?: number, steady?: boolean, filter?: FilterSettings, tone?: number, shift?: number, gainDb?: number }} RecordingChannelSpec
  * @typedef {NoiseChannelSpec | ToneChannelSpec | RecordingChannelSpec} ChannelSpec
  *
  * @typedef {object} Channel
@@ -31,6 +31,8 @@ import { createToneSource } from "./sources/tone";
  * @property {ReturnType<typeof createBalance>} balance
  * @property {ReturnType<typeof createTiltStage> | null} tilt the tone control; null for tone channels
  * @property {GainNode} drift slow level changes for gentle drift; unity when drift is off
+ * @property {number} balanceValue the balance as set; gentle drift can add to it
+ * @property {import("./drift").DriftTarget} driftTarget
  * @property {boolean} failed its recording could not be loaded, so it is silent
  */
 
@@ -118,7 +120,7 @@ export function createAudioEngine({
   const channels = new Map();
   const drift = createDrift({
     getContext: requireContext,
-    getLevels: () => Array.from(channels.values(), (channel) => channel.drift.gain),
+    getTargets: () => Array.from(channels.values(), (channel) => channel.driftTarget),
     random,
   });
   /** Pending cleanups for channels that are fading out. */
@@ -457,6 +459,16 @@ export function createAudioEngine({
       balance,
       tilt,
       drift: driftGain,
+      balanceValue: spec.balance ?? 0,
+      driftTarget: {
+        level: driftGain.gain,
+        steady: spec.steady ?? false,
+        side: 0,
+        setSide(side, timeConstant) {
+          channel.driftTarget.side = side;
+          applyBalance(channel, timeConstant);
+        },
+      },
       failed: false,
     };
     channels.set(id, channel);
@@ -566,7 +578,31 @@ export function createAudioEngine({
    * @param {number} balance −1 (left) to 1 (right)
    */
   function setChannelBalance(id, balance) {
-    requireChannel(id).balance.setBalance(balance);
+    balanceToGains(balance); // validates
+    const channel = requireChannel(id);
+    // Repeating a setting must not hurry a slow side-to-side drift along.
+    if (balance === channel.balanceValue) return;
+    channel.balanceValue = balance;
+    applyBalance(channel);
+  }
+
+  /**
+   * @param {Channel} channel
+   * @param {number} [timeConstant] seconds
+   */
+  function applyBalance({ balance, balanceValue, driftTarget }, timeConstant) {
+    balance.setBalance(balanceValue + driftTarget.side, timeConstant); // which clamps it
+  }
+
+  /**
+   * @param {string} id
+   * @param {boolean} steady whether to leave the channel out of gentle drift
+   */
+  function setChannelSteady(id, steady) {
+    const { driftTarget } = requireChannel(id);
+    if (steady === driftTarget.steady) return;
+    driftTarget.steady = steady;
+    if (steady) drift.settle(driftTarget);
   }
 
   /**
@@ -630,6 +666,9 @@ export function createAudioEngine({
     cancelSleepFade,
     /** Gentle drift on or off (see `drift.js`). */
     setDrift: drift.setEnabled,
+    /** How far and how often it moves. */
+    setDriftShape: drift.setShape,
+    setChannelSteady,
     addChannel,
     removeChannel,
     removeFailedChannels,

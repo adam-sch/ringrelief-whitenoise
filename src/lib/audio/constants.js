@@ -42,11 +42,20 @@ export const IDLE_BUFFERS_KEPT = 2;
 /** Time constant (seconds) for pitch shifts: slow enough to glide rather than jump. */
 export const SHIFT_TIME_CONSTANT = 0.15;
 
-/** Gentle drift: how often each sound picks a new level, and how slowly it moves there. */
-export const DRIFT_STEP_MS = 8000;
-export const DRIFT_TIME_CONSTANT = 4;
+/**
+ * Gentle drift as it was first made, and still the default: a new level for each sound
+ * every 8 s. The glide's time constant is half of that.
+ */
+export const DRIFT_SHAPE = Object.freeze({ depth: 1, seconds: 8, sides: 0 });
 
-/** Gentle drift range, in dB relative to the sound's set volume. */
+/** What each part of the drift can be set to. */
+export const DRIFT_LIMITS = Object.freeze({
+  depth: Object.freeze({ min: 0.25, max: 2.5 }),
+  seconds: Object.freeze({ min: 4, max: 60 }),
+  sides: Object.freeze({ min: 0, max: 1 }),
+});
+
+/** How far gentle drift moves a sound at depth 1, in dB relative to its set volume. */
 export const DRIFT_RANGE_DB = Object.freeze({ min: -4, max: 1 });
 
 /** Output limiter settings, as `DynamicsCompressorNode` parameters (dB and seconds). */

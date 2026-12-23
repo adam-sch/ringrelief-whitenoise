@@ -5,6 +5,7 @@ import { useEffect, useEffectEvent } from "react";
 import { BalanceSlider } from "./BalanceSlider";
 import { toMix } from "./mixer-storage";
 import { RecentChange } from "./RecentChange";
+import { DriftControls } from "./DriftControls";
 import { SavedMixes } from "./SavedMixes";
 import { encodeMixFragment } from "./share-link";
 import { SleepTimer } from "./SleepTimer";
@@ -54,6 +55,8 @@ export default function Mixer() {
     acceptSharedMix,
     dismissSharedMix,
     setDrift,
+    setDriftShape,
+    setSoundSteady,
     volumeCap,
     setVolumeCap,
     removeVolumeCap,
@@ -156,21 +159,12 @@ export default function Mixer() {
 
       <SleepTimer endsAt={sleepEndsAt} onStart={startSleepTimer} onCancel={cancelSleepTimer} />
 
-      <div className="flex flex-col gap-0.5">
-        <label className="flex items-center gap-3 font-medium">
-          <input
-            type="checkbox"
-            checked={state.drift}
-            onChange={(event) => setDrift(event.target.checked)}
-            aria-describedby="drift-hint"
-            className="size-5 accent-fill"
-          />
-          Gentle drift
-        </label>
-        <p id="drift-hint" className="pl-8 text-sm opacity-75">
-          Each sound&apos;s level wanders a little, slowly, so the mix never sounds frozen.
-        </p>
-      </div>
+      <DriftControls
+        on={state.drift}
+        onToggle={setDrift}
+        shape={state.driftShape}
+        onShapeChange={setDriftShape}
+      />
 
       <section aria-labelledby="on-now-heading" className="flex flex-col gap-3">
         <h2 id="on-now-heading" className="text-lg font-semibold">
@@ -196,6 +190,7 @@ export default function Mixer() {
             onWidthChange={(width) => setSoundWidth(sound.id, width)}
             onToneChange={(tone) => setSoundTone(sound.id, tone)}
             onShiftChange={(shift) => setSoundShift(sound.id, shift)}
+            onSteadyChange={state.drift ? (steady) => setSoundSteady(sound.id, steady) : undefined}
             playing={state.playing}
             onNotchOthers={
               sound.kind === "tone" && activeSounds.length > 1

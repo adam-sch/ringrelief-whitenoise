@@ -56,6 +56,7 @@ Owner tags: **[You]** = Adam · **[Claude]** = Claude Code · **[Both]** = needs
 - [x] **[Both]** Choose a visual theme (Phase 5): Pine night + moonrise logo (decision 27)
 - [x] **[Claude]** Claude's corner: sleep timer with fade-out, saved mixes, notch other sounds at the tone's pitch (PLAN §7, decision 21)
 - [x] **[Claude]** Claude's corner 2: lock-screen previous/next through saved mixes, gentle drift, Space to play/pause (PLAN §7, decision 24)
+- [x] **[Claude]** Shape the drift: how far, how often, side to side, steady sounds (PLAN §7, decision 31)
 - [x] **[Claude]** Share a mix between devices with a link (decision 26)
 - [ ] **[You]** Try Claude's corner; keep, change, or drop each feature
 - [x] **[Claude]** Pitch shift for recordings, darker/brighter tone for every sound except the pure tone (ADR 0005)

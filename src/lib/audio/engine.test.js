@@ -597,6 +597,29 @@ describe("createAudioEngine", () => {
       expect(gains.right.setTargetAtTime).toHaveBeenLastCalledWith(0, 0, expect.any(Number));
     });
 
+    it("lets drift wander around the set balance, undisturbed by repeating a setting", async () => {
+      engine = createAudioEngine({
+        createContext: () => context,
+        useMediaElement: false,
+        random: () => 1,
+      });
+      await engine.init();
+      engine.addChannel("tone", { kind: "tone", frequency: 1000, volume: 1, balance: 0.25 });
+      const { left } = lastBalanceGains();
+      engine.setDriftShape({ depth: 1, seconds: 8, sides: 0.25 });
+      engine.setDrift(true);
+      await engine.play();
+      vi.advanceTimersByTime(8000);
+      expect(left.setTargetAtTime).toHaveBeenLastCalledWith(0.5, 0, 4); // 25% + 25% right
+
+      left.setTargetAtTime.mockClear();
+      engine.setChannelBalance("tone", 0.25);
+      expect(left.setTargetAtTime).not.toHaveBeenCalled();
+
+      engine.setChannelSteady("tone", true);
+      expect(left.setTargetAtTime).toHaveBeenLastCalledWith(0.75, 0, 1);
+    });
+
     it("releases a removed channel's balance stage", async () => {
       await engine.init();
       engine.addChannel("white", { kind: "noise", color: "white", volume: 1 });
