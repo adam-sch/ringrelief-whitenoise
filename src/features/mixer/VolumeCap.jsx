@@ -23,11 +23,7 @@ export function VolumeCap({ cap, volume, onSet, onRemove }) {
   return (
     <div className="flex flex-wrap items-center gap-3">
       <p className="text-sm tabular-nums">Maximum volume: {Math.round(cap * 100)}%</p>
-      <button
-        type="button"
-        onClick={onRemove}
-        className="min-h-11 rounded-md border px-3 text-sm"
-      >
+      <button type="button" onClick={onRemove} className="min-h-11 rounded-md border px-3 text-sm">
         Remove maximum
       </button>
     </div>

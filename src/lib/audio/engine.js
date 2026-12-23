@@ -367,7 +367,6 @@ export function createAudioEngine({
     }
   }
 
-
   /** Cancels a scheduled sleep fade, bringing the output back to full level if it had begun. */
   function cancelSleepFade() {
     sleepFadeSchedule = null;
