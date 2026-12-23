@@ -186,7 +186,14 @@ export function mixerReducer(state, action) {
       return { ...state, sounds };
     }
     case "loadMix":
-      return { ...action.mix, playing: state.playing };
+      // How loud it plays and which ear it favours belong to the listener and the device,
+      // not to the mix, so a mix can't suddenly play louder than what was set.
+      return {
+        ...action.mix,
+        playing: state.playing,
+        masterVolume: state.masterVolume,
+        masterBalance: state.masterBalance,
+      };
     default:
       throw new Error(`Unknown action type "${action.type}"`);
   }
