@@ -92,6 +92,21 @@ describe("SoundsSection", () => {
     expect(sheet.getByText("No sounds match “zzz”.")).toBeInTheDocument();
   });
 
+  it("searches every category, whichever one was open", async () => {
+    const user = userEvent.setup();
+    render(<Harness />);
+    await user.click(
+      within(nightGroup()).getByRole("button", { name: /more Crickets and night insects/ }),
+    );
+    const sheet = within(browser());
+
+    await user.type(sheet.getByRole("searchbox", { name: "Search sounds" }), "airplane");
+    expect(sheet.getAllByRole("switch")).toHaveLength(2);
+
+    await user.click(sheet.getByRole("button", { name: /^Night \d+$/ })); // narrows it again
+    expect(sheet.queryAllByRole("switch")).toHaveLength(0);
+  });
+
   it("closes on a tap outside the sheet, and starts the next search empty", async () => {
     const user = userEvent.setup();
     render(<Harness />);

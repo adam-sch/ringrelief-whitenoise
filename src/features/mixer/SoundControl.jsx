@@ -13,7 +13,7 @@ import { VolumeSlider } from "./VolumeSlider";
  * @param {object} props
  * @param {import("@/data/sounds").Sound} props.sound
  * @param {import("./mixer-state").SoundSettings} props.settings
- * @param {() => void} props.onToggle
+ * @param {() => void} props.onTurnOff
  * @param {(volume: number) => void} props.onVolumeChange
  * @param {(balance: number) => void} props.onBalanceChange
  * @param {(hz: number) => void} props.onFrequencyChange
@@ -28,7 +28,7 @@ import { VolumeSlider } from "./VolumeSlider";
 export function SoundControl({
   sound,
   settings,
-  onToggle,
+  onTurnOff,
   onVolumeChange,
   onBalanceChange,
   onFrequencyChange,
@@ -56,7 +56,9 @@ export function SoundControl({
         <h3 className="font-semibold">{sound.label}</h3>
         <button
           type="button"
-          onClick={onToggle}
+          // The next card moves up to where this one was, so the second tap of a double
+          // tap would turn off that sound too. `detail` counts the taps.
+          onClick={(event) => event.detail <= 1 && onTurnOff()}
           aria-label={`Turn off ${sound.label}`}
           className="min-h-11 shrink-0 rounded-md border px-3 text-sm"
         >

@@ -93,7 +93,11 @@ export function SoundBrowser({
         <input
           type="search"
           value={query}
-          onChange={(event) => setQuery(event.target.value)}
+          onChange={(event) => {
+            // A new search looks everywhere; a category can still narrow it afterwards.
+            if (!query && category) onCategoryChange(null);
+            setQuery(event.target.value);
+          }}
           aria-label="Search sounds"
           placeholder={`Search ${SOUNDS.length} sounds`}
           className="h-11 rounded-xl border bg-card px-3.5 text-sm placeholder:text-muted"

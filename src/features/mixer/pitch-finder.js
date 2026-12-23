@@ -13,6 +13,7 @@ export const PITCH_FINDER_STEPS = 8;
  * @property {number} low Hz
  * @property {number} high Hz
  * @property {number} step answers given so far
+ * @property {PitchSearch} [previous] the search before the last answer
  */
 
 /** @returns {PitchSearch} */
@@ -36,8 +37,8 @@ export function currentGuess({ low, high }) {
 export function answerPitchSearch(search, answer) {
   const guess = Math.sqrt(search.low * search.high);
   return answer === "higher"
-    ? { ...search, low: guess, step: search.step + 1 }
-    : { ...search, high: guess, step: search.step + 1 };
+    ? { ...search, low: guess, step: search.step + 1, previous: search }
+    : { ...search, high: guess, step: search.step + 1, previous: search };
 }
 
 /** @param {PitchSearch} search */

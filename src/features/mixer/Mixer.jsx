@@ -1,7 +1,7 @@
 "use client";
 
 import { SOUNDS } from "@/data/sounds";
-import { useEffect, useEffectEvent } from "react";
+import { useEffect, useEffectEvent, useRef } from "react";
 import { BalanceSlider } from "./BalanceSlider";
 import { toMix } from "./mixer-storage";
 import { RecentChange } from "./RecentChange";
@@ -24,6 +24,8 @@ export default function Mixer() {
   const {
     state,
     error,
+    dismissError,
+    reloadFailedSounds,
     stars,
     changeStars,
     savingFailed,
@@ -80,13 +82,36 @@ export default function Mixer() {
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, []);
+  const onNowRef = useRef(/** @type {HTMLHeadingElement | null} */ (null));
+
+  /**
+   * Turning a sound off removes its card, and the button that had focus with it. Focus
+   * goes to the heading above, or a keyboard or screen reader would start over at the top.
+   *
+   * @param {string} id
+   */
+  function turnOff(id) {
+    toggleSound(id);
+    onNowRef.current.focus({ preventScroll: true });
+  }
+
+  const playbackRef = useRef(/** @type {HTMLElement | null} */ (null));
+
+  /** The error takes its buttons with it, so focus moves to the bar. @param {() => void} act */
+  function closeError(act) {
+    act();
+    playbackRef.current.focus({ preventScroll: true });
+  }
+
   const activeSounds = SOUNDS.filter((sound) => state.sounds[sound.id].enabled);
 
   return (
     <div className="flex flex-col gap-6">
       <section
+        ref={playbackRef}
+        tabIndex={-1}
         aria-label="Playback"
-        className="pinned -mx-4 flex flex-col gap-2 border-b bg-background px-4 pt-3"
+        className="pinned -mx-4 flex flex-col gap-2 border-b bg-background px-4 pt-3 outline-none"
       >
         <button
           type="button"
@@ -101,6 +126,30 @@ export default function Mixer() {
           max={volumeCap ?? 1}
           onChange={setMasterVolume}
         />
+        {/* In the pinned bar, so it is seen however far down the page is scrolled. */}
+        {error && (
+          <div className="flex flex-wrap items-center gap-2 pb-2">
+            <p role="alert" className="min-w-0 flex-1 basis-48 text-sm text-danger">
+              {error}
+            </p>
+            {reloadFailedSounds && (
+              <button
+                type="button"
+                onClick={() => closeError(reloadFailedSounds)}
+                className="min-h-11 rounded-md border px-3 text-sm"
+              >
+                Try again
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => closeError(dismissError)}
+              className="min-h-11 rounded-md border px-3 text-sm"
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
       </section>
 
       {sharedLink && (
@@ -138,12 +187,6 @@ export default function Mixer() {
         </p>
       )}
 
-      {error && (
-        <p role="alert" className="text-danger">
-          {error}
-        </p>
-      )}
-
       <BalanceSlider
         label="Master balance"
         value={state.masterBalance}
@@ -167,7 +210,12 @@ export default function Mixer() {
       />
 
       <section aria-labelledby="on-now-heading" className="flex flex-col gap-3">
-        <h2 id="on-now-heading" className="text-lg font-semibold">
+        <h2
+          ref={onNowRef}
+          id="on-now-heading"
+          tabIndex={-1}
+          className="text-lg font-semibold outline-none"
+        >
           On now ({activeSounds.length})
         </h2>
         {activeSounds.length === 0 ? (
@@ -182,7 +230,7 @@ export default function Mixer() {
             key={sound.id}
             sound={sound}
             settings={state.sounds[sound.id]}
-            onToggle={() => toggleSound(sound.id)}
+            onTurnOff={() => turnOff(sound.id)}
             onVolumeChange={(volume) => setSoundVolume(sound.id, volume)}
             onBalanceChange={(balance) => setSoundBalance(sound.id, balance)}
             onFrequencyChange={(hz) => setSoundFrequency(sound.id, hz)}
