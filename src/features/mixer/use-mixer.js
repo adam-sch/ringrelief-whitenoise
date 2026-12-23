@@ -7,6 +7,7 @@ import { loadMixerState, saveMixerState, toMix } from "./mixer-storage";
 import { loadSavedMixes, storeSavedMixes, withMix, withoutMix } from "./saved-mixes";
 import { decodeMixFragment } from "./share-link";
 import { syncEngine } from "./sync-engine";
+import { loadVolumeCap, storeVolumeCap } from "./volume-cap";
 
 /** The sleep timer fades out over its last minute. */
 export const SLEEP_FADE_SECONDS = 60;
@@ -50,6 +51,8 @@ export function useMixer() {
   const [sharedMix, setSharedMix] = useState(() => decodeMixFragment(window.location.hash));
   /** Name of the saved mix last loaded, shown on the lock screen. */
   const [mixName, setMixName] = useState(/** @type {string | null} */ (null));
+  /** The most the master volume can be set to on this device, or null for no limit. */
+  const [volumeCap, setVolumeCap] = useState(() => loadVolumeCap());
 
   useEffect(() => {
     saveMixerState(state);
@@ -60,8 +63,9 @@ export function useMixer() {
     if (!engine?.isInitialized) {
       return;
     }
+    engine.setVolumeCap(volumeCap ?? 1); // before syncing, which may start playback
     applyState(engine, state, setError);
-  }, [state]);
+  }, [state, volumeCap]);
 
   // Back online: try the recordings that could not be loaded again.
   const onOnline = useEffectEvent(() => {
@@ -196,6 +200,17 @@ export function useMixer() {
     setSavedMixes(next);
   }
 
+  /** @param {number | null} cap */
+  function changeVolumeCap(cap) {
+    storeVolumeCap(cap);
+    setVolumeCap(cap);
+  }
+
+  /** @param {number} volume */
+  function setMasterVolume(volume) {
+    dispatch({ type: "setMasterVolume", volume: Math.min(volume, volumeCap ?? 1) });
+  }
+
   async function play() {
     if (isSleepTimerOver()) setSleepEndsAt(null); // or it would pause again at once
     try {
@@ -226,7 +241,13 @@ export function useMixer() {
     state,
     error,
     togglePlayback,
-    setMasterVolume: (volume) => dispatch({ type: "setMasterVolume", volume }),
+    setMasterVolume,
+    volumeCap,
+    setVolumeCap: () => changeVolumeCap(state.masterVolume),
+    removeVolumeCap: () => {
+      setMasterVolume(state.masterVolume); // so that removing the cap can't make it louder
+      changeVolumeCap(null);
+    },
     setMasterBalance: (balance) => dispatch({ type: "setMasterBalance", balance }),
     toggleSound: (id) => dispatch({ type: "toggleSound", id }),
     setSoundVolume: (id, volume) => dispatch({ type: "setSoundVolume", id, volume }),

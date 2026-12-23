@@ -361,6 +361,69 @@ describe("Mixer", () => {
     );
   });
 
+  describe("maximum volume", () => {
+    const masterSlider = () => screen.getByRole("slider", { name: "Master volume" });
+    const setMaster = (percent) =>
+      act(() => {
+        fireEvent.change(masterSlider(), { target: { value: String(percent) } });
+      });
+
+    it("is off by default; once set, the master slider can't go above it", async () => {
+      const user = userEvent.setup();
+      render(<Mixer />);
+      expect(masterSlider()).toHaveAttribute("max", "100");
+      setMaster(40);
+
+      await user.click(screen.getByRole("button", { name: "Set 40% as maximum volume" }));
+
+      expect(screen.getByText("Maximum volume: 40%")).toBeInTheDocument();
+      expect(masterSlider()).toHaveAttribute("max", "40");
+      setMaster(90);
+      expect(masterSlider()).toHaveAttribute("aria-valuetext", "40%");
+      setMaster(30);
+      expect(masterSlider()).toHaveAttribute("aria-valuetext", "30%");
+
+      await user.click(screen.getByRole("button", { name: "Remove maximum" }));
+      expect(masterSlider()).toHaveAttribute("aria-valuetext", "30%");
+      setMaster(90);
+      expect(masterSlider()).toHaveAttribute("aria-valuetext", "90%");
+    });
+
+    it("is remembered on the device but never saved with the mix", async () => {
+      const user = userEvent.setup();
+      const { unmount } = render(<Mixer />);
+      await user.click(screen.getByRole("button", { name: "Set 50% as maximum volume" }));
+      expect(localStorage.getItem("ringrelief:volume-cap:v1")).toBe("0.5");
+      expect(Object.keys(JSON.parse(localStorage.getItem(STORAGE_KEY))).sort()).toEqual([
+        "drift",
+        "masterBalance",
+        "masterVolume",
+        "sounds",
+      ]);
+
+      unmount();
+      render(<Mixer />);
+      expect(screen.getByText("Maximum volume: 50%")).toBeInTheDocument();
+    });
+
+    it("holds playback to the maximum, and removing it doesn't make it louder", async () => {
+      localStorage.setItem("ringrelief:volume-cap:v1", "0.2");
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({ masterVolume: 1 }));
+      const user = userEvent.setup();
+      render(<Mixer />);
+      expect(masterSlider()).toHaveAttribute("aria-valuetext", "20%");
+      await user.click(screen.getByRole("button", { name: "Play" }));
+      await screen.findByRole("button", { name: "Pause" });
+      const master = contexts[0].gains[0].gain;
+      expect(master.value).toBeCloseTo(0.2 ** 3);
+
+      await user.click(screen.getByRole("button", { name: "Remove maximum" }));
+
+      expect(master.value).toBeCloseTo(0.2 ** 3);
+      expect(masterSlider()).toHaveAttribute("aria-valuetext", "20%");
+    });
+  });
+
   it("shows an error if audio can't start", async () => {
     vi.stubGlobal(
       "AudioContext",
