@@ -466,6 +466,28 @@ describe("Mixer", () => {
     expect(fetch).toHaveBeenCalledTimes(2);
   });
 
+  it("plays a tone at its stored volume, however new tones start", async () => {
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({ sounds: { tone: { enabled: true, volume: 0.5 } } }),
+    );
+    const user = userEvent.setup();
+    render(<Mixer />);
+    expect(
+      within(soundSection("Pure tone")).getByRole("slider", { name: "Volume" }),
+    ).toHaveAttribute("aria-valuetext", "50%");
+
+    await user.click(screen.getByRole("button", { name: "Play" }));
+    await screen.findByRole("button", { name: "Pause" });
+
+    // oscillator → drift → channel gain, with no level change of its own on the way
+    const [oscillator] = contexts[0].oscillators;
+    const [drift] = oscillator.connections;
+    const [channelGain] = drift.connections;
+    expect(drift.gain.value).toBe(1);
+    expect(channelGain.gain.value).toBeCloseTo(0.125);
+  });
+
   it("shows an error thrown while the engine is being updated", async () => {
     const user = userEvent.setup();
     render(<Mixer />);

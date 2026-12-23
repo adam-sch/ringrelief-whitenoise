@@ -28,7 +28,7 @@ describe("createInitialState", () => {
     });
     expect(state.sounds.tone).toEqual({
       enabled: false,
-      volume: 0.5,
+      volume: 0.33, // lower than the rest: a pure tone is hotter
       balance: 0,
       frequency: DEFAULT_FREQUENCY,
     });

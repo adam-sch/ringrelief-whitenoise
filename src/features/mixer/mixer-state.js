@@ -5,6 +5,13 @@ import { clamp } from "@/lib/audio/params";
 export const DEFAULT_MASTER_VOLUME = 0.5;
 export const DEFAULT_SOUND_VOLUME = 0.5;
 
+/**
+ * A pure tone starts lower: at the same volume setting it is about 11 dB hotter than the
+ * noises and recordings, and 0.33 is about 11 dB below 0.5 on the volume curve. Only a
+ * starting point: a tone that already has a stored volume keeps it.
+ */
+export const DEFAULT_TONE_VOLUME = 0.33;
+
 /** −1 (left only) to 1 (right only); 0 is centred. */
 export const DEFAULT_BALANCE = 0;
 
@@ -66,7 +73,7 @@ export function defaultSoundSettings(sound) {
   };
   switch (sound.kind) {
     case "tone":
-      return settings;
+      return { ...settings, volume: DEFAULT_TONE_VOLUME };
     case "recording":
       return { ...settings, filter: "none", width: "medium", tone: 0, shift: 0 };
     default:
