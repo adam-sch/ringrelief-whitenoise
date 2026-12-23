@@ -82,6 +82,14 @@ class FakeBiquadFilterNode extends FakeAudioNode {
   gain = new FakeAudioParam(0);
 }
 
+class FakeDynamicsCompressorNode extends FakeAudioNode {
+  threshold = new FakeAudioParam(-24);
+  knee = new FakeAudioParam(30);
+  ratio = new FakeAudioParam(12);
+  attack = new FakeAudioParam(0.003);
+  release = new FakeAudioParam(0.25);
+}
+
 class FakeChannelSplitterNode extends FakeAudioNode {
   constructor(context, numberOfOutputs) {
     super(context);
@@ -158,6 +166,7 @@ export class FakeAudioContext extends EventTarget {
   bufferSources = [];
   splitters = [];
   mergers = [];
+  compressors = [];
 
   resume = vi.fn(async () => {
     this.state = "running";
@@ -203,6 +212,12 @@ export class FakeAudioContext extends EventTarget {
   createChannelMerger(numberOfInputs = 6) {
     const node = new FakeChannelMergerNode(this, numberOfInputs);
     this.mergers.push(node);
+    return node;
+  }
+
+  createDynamicsCompressor() {
+    const node = new FakeDynamicsCompressorNode(this);
+    this.compressors.push(node);
     return node;
   }
 

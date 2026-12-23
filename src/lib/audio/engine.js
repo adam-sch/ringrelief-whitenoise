@@ -1,6 +1,7 @@
 import { balanceToGains, createBalance } from "./balance";
 import { FADE_DURATION_MS, FADE_TIME_CONSTANT, NOISE_WORKLET_URL } from "./constants";
 import { createDrift } from "./drift";
+import { createLimiter } from "./limiter";
 import { createMediaOutput } from "./media-output";
 import { rampParam, volumeToGain } from "./params";
 import { createNoiseSource } from "./sources/noise";
@@ -34,7 +35,7 @@ const defaultCreateContext = () => new AudioContext({ latencyHint: "playback" })
  * independently controlled channels.
  *
  * Graph: channel source → tone (tilt, except pure tones) → drift → channel gain → channel balance → master gain → sleep fade →
- * master balance → destination.
+ * master balance → limiter → destination.
  *
  * Framework-free on purpose — React reaches it only through the mixer hook.
  *
@@ -74,6 +75,9 @@ export function createAudioEngine({
   let sleepFadeSchedule = null;
   /** @type {ReturnType<typeof createBalance> | null} */
   let masterBalance = null;
+  /** Last in the chain, so nothing after it can raise the level again. */
+  /** @type {ReturnType<typeof createLimiter> | null} */
+  let limiter = null;
   /** @type {ReturnType<typeof createBufferCache> | null} */
   let buffers = null;
   /** @type {ReturnType<typeof createMediaOutput>} */
@@ -146,7 +150,9 @@ export function createAudioEngine({
       gain.gain.value = 0;
       const fade = ctx.createGain();
       const balance = createBalance(ctx, masterBalanceValue);
+      const outputLimiter = createLimiter(ctx);
       gain.connect(fade).connect(balance.input);
+      balance.output.connect(outputLimiter.input);
       mediaOutput = useMediaElement
         ? createMediaOutput(ctx, {
             createElement: createMediaElement,
@@ -155,12 +161,13 @@ export function createAudioEngine({
             },
           })
         : null;
-      balance.output.connect(mediaOutput?.input ?? ctx.destination);
+      outputLimiter.output.connect(mediaOutput?.input ?? ctx.destination);
       context = ctx;
       buffers = createBufferCache(ctx, fetchArrayBuffer);
       master = gain;
       sleepFade = fade;
       masterBalance = balance;
+      limiter = outputLimiter;
     })();
     return initPromise;
   }
@@ -184,8 +191,8 @@ export function createAudioEngine({
    * @param {AudioContext} ctx
    */
   function switchToDirectOutput(ctx) {
-    masterBalance.output.disconnect();
-    masterBalance.output.connect(ctx.destination);
+    limiter.output.disconnect();
+    limiter.output.connect(ctx.destination);
     mediaOutput.dispose();
     mediaOutput = null;
   }
@@ -459,6 +466,7 @@ export function createAudioEngine({
     sleepFade = null;
     sleepFadeSchedule = null;
     masterBalance = null;
+    limiter = null;
     initPromise = null;
     playing = false;
     await ctx?.close();

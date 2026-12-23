@@ -27,6 +27,8 @@ describe("createAudioEngine", () => {
   // init creates the master gain first, then the sleep fade that feeds the master balance.
   const masterGain = () => context.gains[0];
   const sleepFadeGain = () => context.gains[1];
+  /** The gain after the limiter: the last node before the output. */
+  const limiterTrim = () => [...context.compressors[0].connections][0];
   const lastChannelGain = () => context.gains.filter(feedsBalance).at(-1);
   /** The last channel's band-pass / notch filter (not one of its tone shelves). */
   const stageFilter = () => context.filters.filter((node) => !node.type.endsWith("shelf")).at(-1);
@@ -220,10 +222,8 @@ describe("createAudioEngine", () => {
       await engine.play();
 
       const [stream] = context.streamDestinations;
-      expect(context.mergers.some((merger) => merger.isConnectedTo(stream))).toBe(true);
-      expect(context.mergers.some((merger) => merger.isConnectedTo(context.destination))).toBe(
-        false,
-      );
+      expect(limiterTrim().isConnectedTo(stream)).toBe(true);
+      expect(limiterTrim().isConnectedTo(context.destination)).toBe(false);
       expect(element.play).toHaveBeenCalled();
       expect(engine.hasMediaOutput).toBe(true);
     });
@@ -255,9 +255,9 @@ describe("createAudioEngine", () => {
 
       expect(engine.isPlaying).toBe(true);
       expect(engine.hasMediaOutput).toBe(false);
-      expect(context.mergers.some((merger) => merger.isConnectedTo(context.destination))).toBe(
-        true,
-      );
+      // Still through the limiter, and only to the speakers.
+      expect(context.mergers[0].isConnectedTo(context.compressors[0])).toBe(true);
+      expect([...limiterTrim().connections]).toEqual([context.destination]);
     });
   });
 
@@ -330,7 +330,7 @@ describe("createAudioEngine", () => {
     it("routes the master output through a centred balance stage", async () => {
       await engine.init();
 
-      expect(context.mergers[0].isConnectedTo(context.destination)).toBe(true);
+      expect(context.mergers[0].isConnectedTo(context.compressors[0])).toBe(true);
       expect(lastBalanceGains().left.value).toBe(1);
       expect(lastBalanceGains().right.value).toBe(1);
     });
@@ -371,6 +371,21 @@ describe("createAudioEngine", () => {
       vi.advanceTimersByTime(FADE_DURATION_MS);
 
       expect(merger.connections.size).toBe(0);
+    });
+  });
+
+  describe("limiter", () => {
+    it("is the last stage before the output, with the browser's make-up gain undone", async () => {
+      await engine.init();
+
+      const [limiter] = context.compressors;
+      expect(limiter.threshold.value).toBe(-6);
+      expect(limiter.knee.value).toBe(0);
+      expect(limiter.ratio.value).toBe(20);
+      expect(limiter.attack.value).toBe(0.003);
+      expect(limiter.release.value).toBe(0.25);
+      expect(limiterTrim().gain.value).toBeCloseTo(10 ** ((-0.6 * 5.7) / 20));
+      expect(limiterTrim().isConnectedTo(context.destination)).toBe(true);
     });
   });
 
