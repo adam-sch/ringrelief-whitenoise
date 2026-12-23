@@ -1,5 +1,11 @@
 import { balanceToGains, createBalance } from "./balance";
-import { FADE_DURATION_MS, FADE_TIME_CONSTANT, NOISE_WORKLET_URL } from "./constants";
+import {
+  FADE_DURATION_MS,
+  FADE_TIME_CONSTANT,
+  MASTER_RISE_TIME_CONSTANT,
+  NOISE_WORKLET_URL,
+  RAMP_TIME_CONSTANT,
+} from "./constants";
 import { createDrift } from "./drift";
 import { createLimiter } from "./limiter";
 import { createMediaOutput } from "./media-output";
@@ -90,6 +96,10 @@ export function createAudioEngine({
   /** @type {Promise<void> | null} */
   let initPromise = null;
   let masterVolume = 1;
+  /** The most the master volume is allowed to be, whatever it is set to. */
+  let volumeCap = 1;
+  /** The volume the master gain is at, or moving to, while playing. */
+  let appliedVolume = 0;
   let masterBalanceValue = 0;
   /**
    * What the caller last asked for. `playing` follows it once the browser has really
@@ -234,6 +244,7 @@ export function createAudioEngine({
   /** @param {boolean} value */
   function setPlaying(value) {
     playing = value;
+    appliedVolume = 0; // the output is silent, or on its way there, until play() raises it
     drift.setPlaying(value);
   }
 
@@ -281,8 +292,8 @@ export function createAudioEngine({
         if (isCalledOff()) return;
       }
       applySleepFade(ctx);
-      rampParam(ctx, master.gain, volumeToGain(masterVolume), FADE_TIME_CONSTANT);
       setPlaying(true);
+      applyMasterVolume(MASTER_RISE_TIME_CONSTANT);
     } catch (error) {
       if (ctx === context) playWanted = false; // so the caller can try again
       throw error;
@@ -363,13 +374,37 @@ export function createAudioEngine({
     applySleepFade(requireContext());
   }
 
+  /**
+   * Moves the master gain to the master volume or the cap, whichever is lower. Does
+   * nothing if it is already on its way there, so repeating a setting can't cut a slow
+   * rise short.
+   *
+   * @param {number} timeConstant seconds
+   */
+  function applyMasterVolume(timeConstant) {
+    const volume = Math.min(masterVolume, volumeCap);
+    if (!playing || volume === appliedVolume) return;
+    appliedVolume = volume;
+    rampParam(context, master.gain, volumeToGain(volume), timeConstant);
+  }
+
   /** @param {number} volume 0–1 */
   function setMasterVolume(volume) {
-    const gain = volumeToGain(volume);
+    volumeToGain(volume); // validates
     masterVolume = volume;
-    if (playing) {
-      rampParam(requireContext(), master.gain, gain);
-    }
+    applyMasterVolume(RAMP_TIME_CONSTANT);
+  }
+
+  /**
+   * Limits the master volume without changing its setting. Can be called before init().
+   *
+   * @param {number} cap 0–1; 1 is no limit
+   */
+  function setVolumeCap(cap) {
+    volumeToGain(cap); // validates
+    const isRaised = cap > volumeCap;
+    volumeCap = cap;
+    applyMasterVolume(isRaised ? MASTER_RISE_TIME_CONSTANT : RAMP_TIME_CONSTANT);
   }
 
   /**
@@ -590,6 +625,7 @@ export function createAudioEngine({
     play,
     pause,
     setMasterVolume,
+    setVolumeCap,
     setMasterBalance,
     scheduleSleepFade,
     cancelSleepFade,

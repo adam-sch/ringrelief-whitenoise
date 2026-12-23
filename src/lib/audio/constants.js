@@ -71,5 +71,11 @@ export const RAMP_TIME_CONSTANT = 0.02;
 /** Time constant (seconds) for fading channels and the master output in or out. */
 export const FADE_TIME_CONSTANT = 0.075;
 
+/**
+ * Time constant (seconds) for the master level coming up when it isn't following a finger
+ * on the slider: playback starting at the restored volume, or a volume cap being lifted.
+ */
+export const MASTER_RISE_TIME_CONSTANT = 0.3;
+
 /** How long a fade takes to become inaudible: 8 time constants ≈ −70 dB. */
 export const FADE_DURATION_MS = FADE_TIME_CONSTANT * 8 * 1000;

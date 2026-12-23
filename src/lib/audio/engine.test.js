@@ -196,6 +196,60 @@ describe("createAudioEngine", () => {
     });
   });
 
+  describe("master volume", () => {
+    beforeEach(() => engine.init());
+    const masterRamps = () => masterGain().gain.setTargetAtTime.mock.calls;
+
+    it("never applies more than the volume cap", async () => {
+      engine.setVolumeCap(0.5);
+      engine.setMasterVolume(1);
+      await engine.play();
+      expect(masterGain().gain.value).toBeCloseTo(0.125);
+
+      engine.setMasterVolume(0.8);
+      expect(masterGain().gain.value).toBeCloseTo(0.125);
+      engine.setMasterVolume(0.2);
+      expect(masterGain().gain.value).toBeCloseTo(0.008);
+    });
+
+    it("ramps down at once when the cap is lowered below the volume", async () => {
+      engine.setMasterVolume(1);
+      await engine.play();
+
+      engine.setVolumeCap(0.5);
+
+      expect(masterRamps().at(-1)).toEqual([0.125, 0, 0.02]);
+      expect(masterGain().gain.setValueAtTime).not.toHaveBeenCalled();
+    });
+
+    it("comes up slowly when playback starts or the cap is lifted, but follows the slider", async () => {
+      engine.setMasterVolume(1);
+      engine.setVolumeCap(0.5);
+      await engine.play();
+      expect(masterRamps().at(-1)).toEqual([0.125, 0, 0.3]);
+
+      engine.setVolumeCap(1);
+      expect(masterRamps().at(-1)).toEqual([1, 0, 0.3]);
+
+      engine.setMasterVolume(0.5);
+      expect(masterRamps().at(-1)).toEqual([0.125, 0, 0.02]);
+    });
+
+    it("doesn't cut a slow rise short when the same volume is set again", async () => {
+      engine.setMasterVolume(0.5);
+      await engine.play();
+      const ramps = masterRamps().length;
+
+      engine.setMasterVolume(0.5); // every sync after a state change does this
+
+      expect(masterRamps()).toHaveLength(ramps);
+    });
+
+    it("rejects an invalid cap", () => {
+      expect(() => engine.setVolumeCap(Number.NaN)).toThrow(RangeError);
+    });
+  });
+
   describe("sleep fade", () => {
     beforeEach(() => engine.init());
 
