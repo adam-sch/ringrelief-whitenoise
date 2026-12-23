@@ -29,6 +29,11 @@ export function PitchFinder({ frequency, onFrequencyChange, playing }) {
     onFrequencyChange(currentGuess(next));
   }
 
+  const backButton = search?.previous && (
+    <button type="button" onClick={() => goTo(search.previous)} className={buttonClass}>
+      Back
+    </button>
+  );
   const done = search !== null && isPitchSearchDone(search);
 
   return (
@@ -76,11 +81,12 @@ export function PitchFinder({ frequency, onFrequencyChange, playing }) {
               </button>
               <button
                 type="button"
-                onClick={() => setSearch({ ...search, step: PITCH_FINDER_STEPS })}
+                onClick={() => setSearch({ ...search, step: PITCH_FINDER_STEPS, previous: search })}
                 className={buttonClass}
               >
                 Sounds the same
               </button>
+              {backButton}
             </div>
           </>
         )}
@@ -107,6 +113,7 @@ export function PitchFinder({ frequency, onFrequencyChange, playing }) {
               >
                 Try an octave higher
               </button>
+              {backButton}
               <button type="button" onClick={() => setSearch(null)} className={buttonClass}>
                 Start over
               </button>

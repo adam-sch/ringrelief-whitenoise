@@ -455,6 +455,30 @@ describe("Mixer", () => {
     expect(screen.getByRole("button", { name: "Play" })).toBeInTheDocument();
   });
 
+  it("tries again on request after an error, and lets it be dismissed", async () => {
+    const fetch = vi.fn(async () => Promise.reject(new Error("no connection")));
+    vi.stubGlobal("fetch", fetch);
+    const user = userEvent.setup();
+    render(<Mixer />);
+    await user.click(screen.getByRole("button", { name: "Steady spring rain in a city" }));
+    await user.click(screen.getByRole("button", { name: "Play" }));
+    await screen.findByRole("alert");
+
+    await user.click(screen.getByRole("button", { name: "Dismiss" }));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Pause" }));
+    await user.click(screen.getByRole("button", { name: "Play" }));
+    await user.click(screen.getByRole("button", { name: "Steady spring rain in a city" }));
+    await user.click(screen.getByRole("button", { name: "Steady spring rain in a city" }));
+    await screen.findByRole("alert");
+    fetch.mockResolvedValue({ ok: true, arrayBuffer: async () => new ArrayBuffer(8) });
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    await waitFor(() => expect(contexts[0].bufferSources).toHaveLength(1));
+  });
+
   it("tries a recording that failed to load again once back online", async () => {
     const fetch = vi.fn(async () => Promise.reject(new Error("no connection")));
     vi.stubGlobal("fetch", fetch);
@@ -579,6 +603,39 @@ describe("Mixer", () => {
     expect(tone.getByText(/Closest match/)).toHaveTextContent("4757 Hz");
     await user.click(tone.getByRole("button", { name: "Try an octave lower" }));
     expect(pitch()).toHaveAttribute("aria-valuetext", "2379 Hz");
+  });
+
+  it("goes back to the tone before a wrong answer", async () => {
+    const user = userEvent.setup();
+    render(<Mixer />);
+    await user.click(screen.getByRole("button", { name: "Pure tone" }));
+    const tone = within(soundSection("Pure tone"));
+    const pitch = () => tone.getByRole("slider", { name: "Pitch" });
+    await user.click(tone.getByText("Find my pitch"));
+    await user.click(tone.getByRole("button", { name: "Start" }));
+    expect(tone.queryByRole("button", { name: "Back" })).not.toBeInTheDocument();
+
+    await user.click(tone.getByRole("button", { name: "Ringing is higher" }));
+    await user.click(tone.getByRole("button", { name: "Ringing is lower" }));
+    await user.click(tone.getByRole("button", { name: "Back" }));
+    expect(pitch()).toHaveAttribute("aria-valuetext", "4757 Hz");
+    await user.click(tone.getByRole("button", { name: "Back" }));
+    expect(pitch()).toHaveAttribute("aria-valuetext", "1414 Hz");
+    expect(tone.getByText(/^Step 1 of/)).toBeInTheDocument();
+  });
+
+  it("turns off one sound per double tap, and keeps focus nearby", async () => {
+    const user = userEvent.setup();
+    render(<Mixer />);
+    await user.click(screen.getByRole("button", { name: "Pink noise" }));
+    await user.click(screen.getByRole("button", { name: "White noise" }));
+
+    // The second tap lands on the card that moved up.
+    fireEvent.click(screen.getByRole("button", { name: "Turn off White noise" }), { detail: 1 });
+    fireEvent.click(screen.getByRole("button", { name: "Turn off Pink noise" }), { detail: 2 });
+
+    expect(screen.getByRole("heading", { name: "On now (1)" })).toHaveFocus();
+    expect(screen.getByRole("button", { name: "Turn off Pink noise" })).toBeInTheDocument();
   });
 
   it("offers a mix shared in the link, then clears it from the address", async () => {

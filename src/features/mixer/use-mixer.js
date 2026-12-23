@@ -102,15 +102,19 @@ export function useMixer() {
     applyState(engine, state, setError);
   }, [state, volumeCap]);
 
-  // Back online: try the recordings that could not be loaded again.
-  const onOnline = useEffectEvent(() => {
+  /** @returns {boolean} whether there were recordings that could not be loaded */
+  function reloadFailedSounds() {
     const engine = engineRef.current;
     if (!engine?.isInitialized || !engine.removeFailedChannels()) {
-      return;
+      return false;
     }
     setError(null); // it comes back if they fail again
     applyState(engine, state, setError);
-  });
+    return true;
+  }
+
+  // Back online: try the recordings that could not be loaded again.
+  const onOnline = useEffectEvent(() => reloadFailedSounds());
   useEffect(() => {
     const handleOnline = () => onOnline();
     window.addEventListener("online", handleOnline);
@@ -354,6 +358,11 @@ export function useMixer() {
   return {
     state,
     error,
+    dismissError: () => setError(null),
+    /** Loads the failed recordings again, or if that wasn't it, starts playback again. */
+    retry: () => {
+      if (!reloadFailedSounds()) play();
+    },
     stars,
     changeStars: (change) => {
       changeStars(change);

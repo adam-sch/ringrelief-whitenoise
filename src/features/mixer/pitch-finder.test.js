@@ -29,7 +29,8 @@ describe("pitch finder", () => {
   });
 
   it("halves the range, measured in octaves, with each answer", () => {
-    const after = answerPitchSearch(startPitchSearch(), "lower");
-    expect(after).toEqual({ low: 125, high: Math.sqrt(125 * 16_000), step: 1 });
+    const start = startPitchSearch();
+    const after = answerPitchSearch(start, "lower");
+    expect(after).toEqual({ low: 125, high: Math.sqrt(125 * 16_000), step: 1, previous: start });
   });
 });
