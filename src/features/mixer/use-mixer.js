@@ -1,11 +1,14 @@
 import { useEffect, useEffectEvent, useReducer, useRef, useState } from "react";
 import { SOUNDS } from "@/data/sounds";
 import { createAudioEngine } from "@/lib/audio/engine";
+import { createBackup, mergeMixes, parseBackup } from "./backup";
 import { mixerReducer } from "./mixer-state";
 import { syncMediaSession } from "./media-session";
 import { countMissingSounds, loadMixerState, parseMix, toMix } from "./mixer-storage";
-import { withMix, withMixAt, withoutMix } from "./saved-mixes";
+import { missingSoundsText } from "./RecentChange";
+import { loadSavedMixes, withMix, withMixAt, withoutMix } from "./saved-mixes";
 import { decodeMixFragment, isMixFragment } from "./share-link";
+import { loadStars } from "./sound-browser";
 import { syncEngine } from "./sync-engine";
 import { usePersistedMix } from "./use-persisted-mix";
 import { useSavedData } from "./use-saved-data";
@@ -177,6 +180,39 @@ export function useMixer() {
     if (name === mixName) setMixName(null);
   }
 
+  /** Reads storage rather than this tab's copy, so the file has every tab's changes. */
+  function backUp() {
+    return createBackup({
+      mixer: toMix(state),
+      mixes: loadSavedMixes(storage),
+      stars: loadStars(storage),
+    });
+  }
+
+  /**
+   * @param {string} text a backup file
+   * @returns {string} what was restored
+   * @throws {Error} if the file is no good; nothing has changed then
+   */
+  function restore(text) {
+    const backup = parseBackup(text);
+    const { added, replaced } = mergeMixes(loadSavedMixes(storage), backup.mixes);
+    changeSavedMixes((mixes) => mergeMixes(mixes, backup.mixes).mixes);
+    changeStars((current) => ({ ...current, ...backup.stars }));
+    setRecent(null);
+
+    const parts = [`Restored. Mixes: ${added} added, ${replaced} replaced.`];
+    if (backup.skipped > 0) parts.push(`${backup.skipped} damaged and left out.`);
+    // The sounds playing now are only replaced when there are none.
+    if (activeLabels.length === 0) {
+      dispatch({ type: "loadMix", mix: parseMix(backup.mixer) });
+      setMixName(null);
+      const missing = countMissingSounds(backup.mixer);
+      if (missing > 0) parts.push(`Current mix: ${missingSoundsText(missing)}`);
+    }
+    return parts.join(" ");
+  }
+
   function undoRecent() {
     if (!recent?.undo) return;
     const { mix, entry, index, mixName: previousName } = recent.undo;
@@ -267,6 +303,8 @@ export function useMixer() {
     deleteMix,
     recent,
     undoRecent,
+    backUp,
+    restore,
     loadMix,
     mixName,
     sharedLink,

@@ -46,6 +46,8 @@ export default function Mixer() {
     deleteMix,
     recent,
     undoRecent,
+    backUp,
+    restore,
     mixName,
     sharedLink,
     acceptSharedMix,
@@ -197,6 +199,8 @@ export default function Mixer() {
         onDelete={deleteMix}
         recent={recent}
         onUndo={undoRecent}
+        onBackup={backUp}
+        onRestore={restore}
         current={mixName}
         shareUrl={shareUrl}
       />

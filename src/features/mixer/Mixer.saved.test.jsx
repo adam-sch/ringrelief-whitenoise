@@ -1,6 +1,7 @@
 import { act, fireEvent, render, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createBackup } from "./backup";
 import Mixer from "./Mixer";
 import { STORAGE_KEY } from "./mixer-storage";
 import { loadSavedMixes, MIXES_STORAGE_KEY } from "./saved-mixes";
@@ -235,6 +236,91 @@ describe("saved data", () => {
 
       await follow("#mix=%%%");
       expect(tab.getByText(/could not be read/)).toBeInTheDocument();
+    });
+  });
+
+  describe("backup", () => {
+    const user = userEvent.setup();
+    const sounds = (...ids) => ({
+      sounds: Object.fromEntries(ids.map((id) => [id, { enabled: true, volume: 0.4 }])),
+    });
+    const storeMixes = (mixes) => localStorage.setItem(MIXES_STORAGE_KEY, JSON.stringify(mixes));
+    const restore = (tab, text) =>
+      user.upload(tab.getByLabelText("Backup file"), new File([text], "backup.json"));
+
+    /** Presses "Back up" and returns the text of the file the browser would download. */
+    async function backUp(tab) {
+      const createObjectURL = vi.fn(() => "blob:backup");
+      vi.stubGlobal(
+        "URL",
+        Object.assign(class extends URL {}, { createObjectURL, revokeObjectURL: vi.fn() }),
+      );
+      let fileName;
+      vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function click() {
+        fileName = this.download;
+      });
+      await user.click(tab.getByRole("button", { name: "Back up" }));
+      vi.unstubAllGlobals();
+      expect(fileName).toMatch(/^ringrelief-backup-.*\.json$/);
+      return createObjectURL.mock.calls[0][0].text();
+    }
+
+    it("brings everything back in an empty browser, sounds that are gone included", async () => {
+      const mixes = [{ name: "Night", mix: sounds("tone", "gone") }];
+      storeMixes(mixes);
+      localStorage.setItem(STARS_STORAGE_KEY, JSON.stringify({ gone: true, tone: false }));
+      const { container, unmount } = render(<Mixer />);
+      const old = within(container);
+      await user.click(old.getByRole("button", { name: "Brown noise" }));
+      const file = await backUp(old);
+      unmount();
+      localStorage.clear();
+
+      const tab = openTab();
+      await restore(tab, file);
+
+      expect(await tab.findByText("Restored. Mixes: 1 added, 0 replaced.")).toBeInTheDocument();
+      expect(loadSavedMixes()).toEqual(mixes);
+      expect(loadStars()).toEqual({ gone: true, tone: false });
+      expect(tab.getByRole("button", { name: "Load Night" })).toBeInTheDocument();
+      expect(tab.getByRole("button", { name: "Turn off Brown noise" })).toBeInTheDocument();
+    });
+
+    it("merges with what is there and leaves the sounds that are on alone", async () => {
+      storeMixes([
+        { name: "Night", mix: sounds("tone") },
+        { name: "Mine", mix: sounds("tone") },
+      ]);
+      localStorage.setItem(STARS_STORAGE_KEY, JSON.stringify({ "white-noise": false }));
+      const tab = openTab();
+      await user.click(tab.getByRole("button", { name: "Pink noise" }));
+
+      const night = { name: "night", mix: sounds("brown-noise") };
+      const rain = { name: "Rain", mix: sounds("rain-skylight") };
+      const file = createBackup({
+        mixer: sounds("brown-noise"),
+        mixes: [night, rain],
+        stars: { tone: false },
+      });
+      await restore(tab, file);
+
+      expect(await tab.findByText("Restored. Mixes: 1 added, 1 replaced.")).toBeInTheDocument();
+      expect(loadSavedMixes()).toEqual([night, { name: "Mine", mix: sounds("tone") }, rain]);
+      expect(loadStars()).toEqual({ "white-noise": false, tone: false });
+      expect(tab.getByRole("button", { name: "Turn off Pink noise" })).toBeInTheDocument();
+      expect(tab.queryByRole("button", { name: "Turn off Brown noise" })).not.toBeInTheDocument();
+    });
+
+    it("changes nothing for a bad file, and says why", async () => {
+      storeMixes([{ name: "Night", mix: sounds("tone") }]);
+      const before = { ...localStorage };
+      const tab = openTab();
+      await restore(tab, "not a backup");
+
+      expect(await tab.findByRole("alert")).toHaveTextContent(
+        "Nothing restored. This file is not a ringrelief backup.",
+      );
+      expect({ ...localStorage }).toEqual(before);
     });
   });
 

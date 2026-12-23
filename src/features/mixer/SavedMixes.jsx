@@ -1,4 +1,5 @@
 import { Fragment, useId, useState } from "react";
+import { BackupControls } from "./BackupControls";
 import { RecentChange } from "./RecentChange";
 import { MAX_MIX_NAME_LENGTH, normalizeMixName } from "./saved-mixes";
 
@@ -14,6 +15,8 @@ import { MAX_MIX_NAME_LENGTH, normalizeMixName } from "./saved-mixes";
  * @param {(name: string) => void} props.onDelete
  * @param {import("./RecentChange").Recent | null} [props.recent] the last load or delete
  * @param {() => void} props.onUndo
+ * @param {() => string} props.onBackup see BackupControls
+ * @param {(text: string) => string} props.onRestore see BackupControls
  */
 export function SavedMixes({
   mixes,
@@ -22,6 +25,8 @@ export function SavedMixes({
   onDelete,
   recent = null,
   onUndo,
+  onBackup,
+  onRestore,
   current = null,
   shareUrl,
 }) {
@@ -150,6 +155,7 @@ export function SavedMixes({
           {deletedAt === mixes.length && recentRow}
         </ul>
       )}
+      <BackupControls onBackup={onBackup} onRestore={onRestore} />
     </section>
   );
 }
