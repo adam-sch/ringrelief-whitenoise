@@ -747,6 +747,24 @@ describe("createAudioEngine", () => {
       expect(onChannelError).toHaveBeenCalledWith("rain", error);
     });
 
+    it("removes only the channels that failed to load, so they can be added again", async () => {
+      fetchArrayBuffer.mockRejectedValueOnce(new Error("offline"));
+      const rain = { kind: "recording", url: "/sounds/rain.ogg", volume: 1 };
+      engine.addChannel("rain", rain);
+      engine.addChannel("white", { kind: "noise", color: "white", volume: 1 });
+      await settle();
+      expect(engine.hasChannel("rain")).toBe(true);
+
+      expect(engine.removeFailedChannels()).toBe(true);
+      expect(engine.hasChannel("rain")).toBe(false);
+      expect(engine.hasChannel("white")).toBe(true);
+
+      engine.addChannel("rain", rain);
+      await settle();
+      expect(context.bufferSources).toHaveLength(1);
+      expect(engine.removeFailedChannels()).toBe(false);
+    });
+
     it("can be band-passed or notched like noise", () => {
       engine.addChannel("rain", {
         kind: "recording",

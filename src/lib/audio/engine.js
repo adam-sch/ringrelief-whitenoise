@@ -25,6 +25,7 @@ import { createToneSource } from "./sources/tone";
  * @property {ReturnType<typeof createBalance>} balance
  * @property {ReturnType<typeof createTiltStage> | null} tilt the tone control; null for tone channels
  * @property {GainNode} drift slow level changes for gentle drift; unity when drift is off
+ * @property {boolean} failed its recording could not be loaded, so it is silent
  */
 
 /** `latencyHint: "playback"` favours stable, power-efficient output over low latency. */
@@ -394,7 +395,10 @@ export function createAudioEngine({
       throw new Error(`A channel with id "${id}" already exists`);
     }
 
-    const source = createSource(ctx, id, spec);
+    const source = createSource(ctx, spec, (error) => {
+      channel.failed = true;
+      onChannelError?.(id, error);
+    });
     const gain = ctx.createGain();
     gain.gain.value = 0;
     const balance = createBalance(ctx, spec.balance);
@@ -411,15 +415,25 @@ export function createAudioEngine({
     balance.output.connect(master);
     rampParam(ctx, gain.gain, volumeToGain(spec.volume), FADE_TIME_CONSTANT);
 
-    channels.set(id, { kind: spec.kind, source, gain, balance, tilt, drift: driftGain });
+    /** @type {Channel} */
+    const channel = {
+      kind: spec.kind,
+      source,
+      gain,
+      balance,
+      tilt,
+      drift: driftGain,
+      failed: false,
+    };
+    channels.set(id, channel);
   }
 
   /**
    * @param {AudioContext} ctx
-   * @param {string} id
    * @param {ChannelSpec} spec
+   * @param {(error: unknown) => void} onError called later, never during this call
    */
-  function createSource(ctx, id, spec) {
+  function createSource(ctx, spec, onError) {
     switch (spec.kind) {
       case "tone":
         return createToneSource(ctx, spec);
@@ -431,7 +445,7 @@ export function createAudioEngine({
           filter: spec.filter,
           shift: spec.shift,
           gainDb: spec.gainDb,
-          onError: (error) => onChannelError?.(id, error),
+          onError,
         });
         return {
           ...source,
@@ -465,6 +479,18 @@ export function createAudioEngine({
       balance.disconnect();
     }, FADE_DURATION_MS);
     removalTimers.add(timer);
+  }
+
+  /**
+   * Removes the channels whose recording could not be loaded, so that adding them again
+   * retries the load.
+   *
+   * @returns {boolean} whether there were any
+   */
+  function removeFailedChannels() {
+    const failed = [...channels].filter(([, channel]) => channel.failed);
+    failed.forEach(([id]) => removeChannel(id));
+    return failed.length > 0;
   }
 
   /**
@@ -571,6 +597,7 @@ export function createAudioEngine({
     setDrift: drift.setEnabled,
     addChannel,
     removeChannel,
+    removeFailedChannels,
     setChannelVolume,
     setChannelBalance,
     setChannelFrequency,

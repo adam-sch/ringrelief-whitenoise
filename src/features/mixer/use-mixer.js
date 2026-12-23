@@ -12,6 +12,22 @@ import { syncEngine } from "./sync-engine";
 export const SLEEP_FADE_SECONDS = 60;
 
 /**
+ * Runs `syncEngine` and reports both ways it can fail: by throwing, or by returning a
+ * `play()` that fails later.
+ *
+ * @param {ReturnType<typeof createAudioEngine>} engine
+ * @param {import("./mixer-state").MixerState} state
+ * @param {(message: string) => void} onError
+ */
+async function applyState(engine, state, onError) {
+  try {
+    await syncEngine(engine, state);
+  } catch (cause) {
+    onError(`Audio playback failed: ${cause.message}`);
+  }
+}
+
+/**
  * Mixer state plus the bridge to the audio engine.
  *
  * State lives in a reducer; an effect keeps the engine in sync with it (the engine
@@ -44,10 +60,23 @@ export function useMixer() {
     if (!engine?.isInitialized) {
       return;
     }
-    Promise.resolve(syncEngine(engine, state)).catch((cause) => {
-      setError(`Audio playback failed: ${cause.message}`);
-    });
+    applyState(engine, state, setError);
   }, [state]);
+
+  // Back online: try the recordings that could not be loaded again.
+  const onOnline = useEffectEvent(() => {
+    const engine = engineRef.current;
+    if (!engine?.isInitialized || !engine.removeFailedChannels()) {
+      return;
+    }
+    setError(null); // it comes back if they fail again
+    applyState(engine, state, setError);
+  });
+  useEffect(() => {
+    const handleOnline = () => onOnline();
+    window.addEventListener("online", handleOnline);
+    return () => window.removeEventListener("online", handleOnline);
+  }, []);
 
   useEffect(() => {
     return () => {

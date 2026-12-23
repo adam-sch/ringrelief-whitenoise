@@ -148,6 +148,29 @@ describe("syncEngine", () => {
     expect(filter.frequency.value).toBe(6000);
   });
 
+  it("retries a failed recording on the next Play, not on every change", async () => {
+    const sounds = [{ id: "rain", label: "Rain", kind: "recording", url: "/sounds/rain.ogg" }];
+    const fetchArrayBuffer = vi.fn(async () => Promise.reject(new Error("offline")));
+    engine = createAudioEngine({ createContext: () => context, fetchArrayBuffer });
+    await engine.init();
+    const playing = apply(
+      createInitialState(sounds),
+      { type: "toggleSound", id: "rain" },
+      { type: "play" },
+    );
+    await syncEngine(engine, playing, sounds);
+    await vi.advanceTimersByTimeAsync(0);
+
+    syncEngine(engine, apply(playing, { type: "setMasterVolume", volume: 0.4 }), sounds);
+    const paused = apply(playing, { type: "pause" });
+    syncEngine(engine, paused, sounds);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(fetchArrayBuffer).toHaveBeenCalledTimes(1);
+
+    await syncEngine(engine, apply(paused, { type: "play" }), sounds);
+    expect(fetchArrayBuffer).toHaveBeenCalledTimes(2);
+  });
+
   it("passes a recording's own level trim from the catalog, if it has one", () => {
     const recording = { label: "Rain", kind: "recording", url: "/sounds/rain.ogg" };
     const sounds = [

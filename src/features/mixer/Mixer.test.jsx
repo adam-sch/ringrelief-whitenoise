@@ -376,6 +376,49 @@ describe("Mixer", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("Audio could not start: blocked");
     expect(screen.getByRole("button", { name: "Play" })).toBeInTheDocument();
   });
+
+  it("tries a recording that failed to load again once back online", async () => {
+    const fetch = vi.fn(async () => Promise.reject(new Error("no connection")));
+    vi.stubGlobal("fetch", fetch);
+    const user = userEvent.setup();
+    render(<Mixer />);
+    await user.click(screen.getByRole("button", { name: "Steady spring rain in a city" }));
+    await user.click(screen.getByRole("button", { name: "Play" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Steady spring rain in a city could not be loaded: no connection",
+    );
+    expect(contexts[0].bufferSources).toHaveLength(0);
+
+    fetch.mockResolvedValue({ ok: true, arrayBuffer: async () => new ArrayBuffer(8) });
+    act(() => {
+      window.dispatchEvent(new Event("online"));
+    });
+
+    await waitFor(() => expect(contexts[0].bufferSources).toHaveLength(1));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+
+    act(() => {
+      window.dispatchEvent(new Event("online")); // nothing left to retry
+    });
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it("shows an error thrown while the engine is being updated", async () => {
+    const user = userEvent.setup();
+    render(<Mixer />);
+    await user.click(screen.getByRole("button", { name: "Play" }));
+    contexts[0].createOscillator = () => {
+      throw new Error("no more nodes");
+    };
+
+    await user.click(screen.getByRole("button", { name: "Pure tone" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Audio playback failed: no more nodes",
+    );
+    expect(screen.getByRole("button", { name: "Pause" })).toBeInTheDocument();
+  });
+
   it("shifts a recording's pitch and tilts its tone", async () => {
     const user = userEvent.setup();
     render(<Mixer />);
