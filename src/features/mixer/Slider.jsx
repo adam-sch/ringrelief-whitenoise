@@ -67,6 +67,7 @@ export function Slider({
   /** @param {import("react").PointerEvent<HTMLDivElement>} event */
   function handlePointerDown(event) {
     if (!event.isPrimary || event.button !== 0) return;
+    endDrag(); // in case the end of the last one never arrived
     const travel = event.currentTarget.getBoundingClientRect().width - 2 * INSET_PX;
     drag.current = {
       pointerId: event.pointerId,

@@ -144,6 +144,17 @@ describe("Slider", () => {
       expect(screen.queryByText(/finer/)).not.toBeInTheDocument();
     });
 
+    it("works again after a drag whose end never arrived", () => {
+      slider.move(210, 0);
+      wait(300);
+      slider.down(200, 0);
+      slider.move(210, 0);
+      wait(400); // the first drag's wait would be over
+      expect(screen.queryByText(/finer/)).not.toBeInTheDocument();
+      wait(200);
+      expect(screen.getByText("10× finer")).toBeInTheDocument();
+    });
+
     it("is forgotten once the finger is lifted", () => {
       slider.move(210, 0);
       slider.up();
