@@ -33,6 +33,15 @@ describe("createRecordingSource", () => {
     expect(context.gains[0].gain.value).toBeCloseTo(0.501, 3);
   });
 
+  it("never boosts a recording", async () => {
+    const context = new FakeAudioContext();
+    createRecordingSource(context, Promise.resolve(new FakeAudioBuffer(80)), { gainDb: 6 });
+
+    await flush();
+
+    expect(context.gains[0].gain.value).toBe(1);
+  });
+
   it("never starts if stopped before the buffer arrives", async () => {
     const context = new FakeAudioContext();
     const source = createRecordingSource(context, Promise.resolve(new FakeAudioBuffer(60)));

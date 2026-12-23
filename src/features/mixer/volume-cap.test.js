@@ -35,6 +35,6 @@ describe("volume cap storage", () => {
       },
     };
     expect(loadVolumeCap(blocked)).toBeNull();
-    expect(() => storeVolumeCap(0.5, blocked)).not.toThrow();
+    expect(storeVolumeCap(0.5, blocked)).toBe(false);
   });
 });

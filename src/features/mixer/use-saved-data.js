@@ -36,7 +36,7 @@ export function useSavedData(onOtherTabChange) {
     return () => window.removeEventListener("storage", handleStorage);
   }, [storage]);
 
-  /** @param {"mixer" | "mixes" | "stars"} what @param {boolean} ok */
+  /** @param {"mixer" | "mixes" | "stars" | "volumeCap"} what @param {boolean} ok */
   function reportSaved(what, ok) {
     setSaved((current) => (current[what] === ok ? current : { ...current, [what]: ok }));
   }

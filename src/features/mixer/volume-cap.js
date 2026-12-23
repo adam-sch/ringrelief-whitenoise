@@ -22,5 +22,5 @@ export function loadVolumeCap(storage = createSafeStorage()) {
  * @returns {boolean} false when it could not be saved; it then lasts only for this visit
  */
 export function storeVolumeCap(cap, storage = createSafeStorage()) {
-  return writeJson(storage, VOLUME_CAP_KEY, cap);
+  return writeJson(storage, VOLUME_CAP_KEY, cap ?? 0); // 0 stands for no cap
 }
