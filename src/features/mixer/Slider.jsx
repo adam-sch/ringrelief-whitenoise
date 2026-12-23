@@ -1,6 +1,6 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { clamp } from "@/lib/audio/params";
-import { dragValue, isDrag, precisionAt, roundToStep } from "./slider-drag";
+import { dragValue, HOLD, isDrag, precisionAt, roundToStep, valueBeforeLift } from "./slider-drag";
 
 /** Space the handle needs at each end of the rail, px. Matches `--slider-inset`. */
 const INSET_PX = 14;
@@ -11,7 +11,9 @@ const INSET_PX = 14;
  * - Touching it never changes the value; only a horizontal drag does, by the distance
  *   dragged. A page scroll that starts on it leaves the value alone.
  * - Moving the finger away from it while dragging makes the drag 5, then 20 times finer,
- *   and a ruler under the rail stretches to show the new scale.
+ *   and a ruler under the rail stretches to show the new scale. Holding it still during
+ *   a plain drag makes the rest of the drag 10 times finer.
+ * - The small roll of a finger as it lifts doesn't count.
  *
  * A native range input stays underneath for the keyboard and screen readers. It doesn't
  * take part in pointer input, because native sliders jump to wherever they are touched.
@@ -45,7 +47,7 @@ export function Slider({
 }) {
   /** The touch in progress. A ref: moving a finger shouldn't render by itself. */
   const drag = useRef(
-    /** @type {{ pointerId: number, x: number, startX: number, startY: number, startValue: number, value: number, travel: number, moving: boolean } | null} */ (
+    /** @type {{ pointerId: number, x: number, startX: number, startY: number, startValue: number, value: number, travel: number, moving: boolean, held: boolean, restX: number, restY: number, trail: import("./slider-drag").TrailPoint[] } | null} */ (
       null
     ),
   );
@@ -53,6 +55,9 @@ export function Slider({
   const [scale, setScale] = useState(
     /** @type {{ precision: number, pxPerUnit: number } | null} */ (null),
   );
+
+  const holdTimer = useRef(/** @type {ReturnType<typeof setTimeout> | undefined} */ (undefined));
+  useEffect(() => () => clearTimeout(holdTimer.current), []);
 
   /** @param {number} next */
   function change(next) {
@@ -72,7 +77,32 @@ export function Slider({
       value,
       travel: Math.max(travel, 1),
       moving: false,
+      held: false,
+      restX: event.clientX,
+      restY: event.clientY,
+      trail: [],
     };
+  }
+
+  /** @param {number} precision */
+  function showPrecision(precision) {
+    if (scale?.precision === precision) return;
+    setScale({ precision, pxPerUnit: (drag.current.travel / (max - min)) * precision });
+  }
+
+  /** Restarts the wait for a still finger whenever it moves on. @param {number} dy */
+  function watchForHold(event, dy) {
+    const current = drag.current;
+    const moved = Math.hypot(event.clientX - current.restX, event.clientY - current.restY);
+    if (holdTimer.current !== undefined && moved <= HOLD.within) return;
+    current.restX = event.clientX;
+    current.restY = event.clientY;
+    clearTimeout(holdTimer.current);
+    if (current.held || precisionAt(dy) > 1) return; // already fine
+    holdTimer.current = setTimeout(() => {
+      current.held = true;
+      showPrecision(HOLD.precision);
+    }, HOLD.ms);
   }
 
   /** @param {import("react").PointerEvent<HTMLDivElement>} event */
@@ -86,7 +116,8 @@ export function Slider({
       current.x = event.clientX; // start from here, so crossing the threshold is no jump
       event.currentTarget.setPointerCapture?.(event.pointerId);
     }
-    const precision = precisionAt(dy);
+    watchForHold(event, dy);
+    const precision = Math.max(precisionAt(dy), current.held ? HOLD.precision : 1);
     current.value = dragValue({
       ...current,
       dx: event.clientX - current.x,
@@ -95,25 +126,35 @@ export function Slider({
       precision,
     });
     current.x = event.clientX;
-    if (scale?.precision !== precision) {
-      setScale({ precision, pxPerUnit: (current.travel / (max - min)) * precision });
-    }
-    change(
+    showPrecision(precision);
+    const next =
       precision === 1
         ? snap(roundToStep(current.value, step))
-        : roundToStep(current.value, fineStep),
-    );
+        : roundToStep(current.value, fineStep);
+    current.trail.push({ time: event.timeStamp, x: event.clientX, value: next });
+    change(next);
   }
 
-  function handlePointerUp() {
+  function endDrag() {
+    clearTimeout(holdTimer.current);
+    holdTimer.current = undefined;
     drag.current = null;
     setScale(null);
+  }
+
+  /** @param {import("react").PointerEvent<HTMLDivElement>} event */
+  function handlePointerUp(event) {
+    if (drag.current?.pointerId !== event.pointerId) return;
+    if (drag.current.moving) {
+      change(valueBeforeLift(drag.current.trail, event.timeStamp) ?? value);
+    }
+    endDrag();
   }
 
   /** The browser took the touch over, to scroll the page: undo whatever it changed. */
   function handlePointerCancel() {
     if (drag.current?.moving) change(drag.current.startValue);
-    handlePointerUp();
+    endDrag();
   }
 
   /** @param {import("react").KeyboardEvent<HTMLInputElement>} event */

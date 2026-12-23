@@ -1,6 +1,6 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, createEvent, fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Slider } from "./Slider";
 
 /** Slider 428 px wide: 400 px of travel between the handle's end positions, 4 px per unit. */
@@ -30,14 +30,20 @@ function renderSlider(props = {}) {
   const input = screen.getByRole("slider");
   const track = input.parentElement;
   track.getBoundingClientRect = () => ({ width: 428 });
-  const at = (x, y) => ({ clientX: x, clientY: y, pointerId: 1, isPrimary: true, button: 0 });
+  /** @param {number} [time] ms, when it matters how long the finger took */
+  function send(type, x, y, time = 0) {
+    const at = { clientX: x, clientY: y, pointerId: 1, isPrimary: true, button: 0 };
+    const event = createEvent[type](track, at);
+    Object.defineProperty(event, "timeStamp", { value: time });
+    fireEvent(track, event);
+  }
   return {
     onChange,
     input,
-    down: (x, y) => fireEvent.pointerDown(track, at(x, y)),
-    move: (x, y) => fireEvent.pointerMove(track, at(x, y)),
-    up: () => fireEvent.pointerUp(track, at(0, 0)),
-    cancel: () => fireEvent.pointerCancel(track, at(0, 0)),
+    down: (x, y) => send("pointerDown", x, y),
+    move: (x, y, time) => send("pointerMove", x, y, time),
+    up: (time) => send("pointerUp", 0, 0, time),
+    cancel: () => send("pointerCancel", 0, 0),
   };
 }
 
@@ -100,6 +106,72 @@ describe("Slider", () => {
       slider.move(10, 0);
       slider.move(900, 0);
       expect(slider.input).toHaveValue("100");
+    });
+  });
+
+  describe("holding still during a drag", () => {
+    beforeEach(() => {
+      vi.useFakeTimers();
+      slider = renderSlider();
+      slider.down(200, 0);
+    });
+    afterEach(() => vi.useRealTimers());
+
+    const wait = (ms) => act(() => vi.advanceTimersByTime(ms));
+
+    it("makes the rest of the drag finer, without changing the value by itself", () => {
+      slider.move(210, 0);
+      slider.move(250, 0);
+      wait(300);
+      slider.move(252, 1); // a still finger trembles
+      wait(300);
+      expect(screen.getByText("10× finer")).toBeInTheDocument();
+      expect(slider.input).toHaveValue("61");
+
+      slider.move(292, 0); // 40 px: 1
+      expect(slider.input).toHaveValue("61.5");
+      slider.up();
+      expect(screen.queryByText(/finer/)).not.toBeInTheDocument();
+    });
+
+    it("doesn't happen while the finger keeps moving, or before it drags", () => {
+      wait(1000);
+      slider.move(210, 0);
+      for (let x = 220; x <= 260; x += 10) {
+        wait(500);
+        slider.move(x, 0);
+      }
+      expect(screen.queryByText(/finer/)).not.toBeInTheDocument();
+    });
+
+    it("is forgotten once the finger is lifted", () => {
+      slider.move(210, 0);
+      slider.up();
+      wait(1000);
+      expect(screen.queryByText(/finer/)).not.toBeInTheDocument();
+    });
+  });
+
+  describe("lifting the finger", () => {
+    beforeEach(() => {
+      slider = renderSlider();
+      slider.down(200, 0);
+      slider.move(210, 0, 0);
+      slider.move(250, 0, 100);
+      expect(slider.input).toHaveValue("60");
+    });
+
+    it("doesn't count the roll of the finger", () => {
+      slider.move(255, 2, 450);
+      expect(slider.input).toHaveValue("61");
+      slider.up(480);
+      expect(slider.input).toHaveValue("60");
+    });
+
+    it("keeps where a quick drag ended", () => {
+      slider.move(290, 0, 130);
+      slider.up(140);
+      expect(slider.input).toHaveValue("70");
     });
   });
 
