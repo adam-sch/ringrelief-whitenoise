@@ -3,7 +3,8 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createBackup } from "./backup";
 import Mixer from "./Mixer";
-import { STORAGE_KEY } from "./mixer-storage";
+import { createInitialState } from "./mixer-state";
+import { STORAGE_KEY, toMix } from "./mixer-storage";
 import { loadSavedMixes, MIXES_STORAGE_KEY } from "./saved-mixes";
 import { loadStars, STARS_STORAGE_KEY } from "./sound-browser";
 import { SAVE_DELAY_MS } from "./use-persisted-mix";
@@ -309,6 +310,69 @@ describe("saved data", () => {
       expect(loadStars()).toEqual({ "white-noise": false, tone: false });
       expect(tab.getByRole("button", { name: "Turn off Pink noise" })).toBeInTheDocument();
       expect(tab.queryByRole("button", { name: "Turn off Brown noise" })).not.toBeInTheDocument();
+    });
+
+    describe("undo", () => {
+      const oldMixes = [
+        { name: "Night", mix: sounds("tone", "gone") },
+        { name: "Mine", mix: sounds("tone") },
+      ];
+      const oldStars = { gone: true, tone: false };
+      const file = createBackup({
+        mixer: { masterVolume: 0.9, ...sounds("brown-noise") },
+        mixes: [
+          { name: "Night", mix: sounds("brown-noise") },
+          { name: "Rain", mix: sounds("rain-skylight") },
+        ],
+        stars: { tone: true, "pink-noise": false },
+      });
+      const undoButton = (tab) => tab.queryByRole("button", { name: "Undo" });
+
+      /** A tab with mixes and stars of its own, right after restoring `file`. */
+      async function restoredTab({ on } = {}) {
+        storeMixes(oldMixes);
+        localStorage.setItem(STARS_STORAGE_KEY, JSON.stringify(oldStars));
+        const tab = openTab();
+        if (on) await user.click(tab.getByRole("button", { name: on }));
+        await restore(tab, file);
+        await tab.findByText("Restored. Mixes: 1 added, 1 replaced.");
+        return tab;
+      }
+
+      it("puts mixes, stars and the current mix back as they were", async () => {
+        const tab = await restoredTab();
+        fireEvent(window, new Event("pagehide")); // the restored mix is saved
+        expect(loadSavedMixes()).not.toEqual(oldMixes);
+        expect(tab.getByRole("button", { name: "Turn off Brown noise" })).toBeInTheDocument();
+
+        await user.click(undoButton(tab));
+
+        expect(loadSavedMixes()).toEqual(oldMixes);
+        expect(loadStars()).toEqual(oldStars);
+        expect(tab.getByRole("heading", { name: "On now (0)" })).toBeInTheDocument();
+        fireEvent(window, new Event("pagehide"));
+        expect(JSON.parse(localStorage.getItem(STORAGE_KEY))).toEqual(toMix(createInitialState()));
+        expect(undoButton(tab)).not.toBeInTheDocument();
+        expect(tab.queryByText(/^Restored/)).not.toBeInTheDocument();
+      });
+
+      it("keeps the sounds that were on", async () => {
+        const tab = await restoredTab({ on: "White noise" });
+        await user.click(undoButton(tab));
+        expect(loadSavedMixes()).toEqual(oldMixes);
+        expect(tab.getByRole("button", { name: "Turn off White noise" })).toBeInTheDocument();
+      });
+
+      it("is no longer offered once a star or another tab's change would be lost", async () => {
+        const tab = await restoredTab();
+        await toggleStar(tab, "White noise");
+        expect(undoButton(tab)).not.toBeInTheDocument();
+
+        await restore(tab, file);
+        await waitFor(() => expect(undoButton(tab)).toBeInTheDocument());
+        tellTabs(MIXES_STORAGE_KEY);
+        expect(undoButton(tab)).not.toBeInTheDocument();
+      });
     });
 
     it("changes nothing for a bad file, and says why", async () => {

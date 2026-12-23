@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import { backupFileName } from "./backup";
+import { RecentChange } from "./RecentChange";
 
 /** How long the browser gets to start a download before its data is released. */
 const DOWNLOAD_GRACE_MS = 60_000;
@@ -9,14 +10,14 @@ const DOWNLOAD_GRACE_MS = 60_000;
  *
  * @param {object} props
  * @param {() => string} props.onBackup returns the text of the backup file
- * @param {(text: string) => string} props.onRestore restores it and says what it did;
- *   throws an Error with a message for the user, and changes nothing, if the file is bad
+ * @param {(text: string) => void} props.onRestore throws an Error with a message for the
+ *   user, and changes nothing, if the file is bad
+ * @param {import("./RecentChange").Recent | null} props.recent shown here after a restore
+ * @param {() => void} props.onUndo
  */
-export function BackupControls({ onBackup, onRestore }) {
+export function BackupControls({ onBackup, onRestore, recent, onUndo }) {
   const fileRef = useRef(/** @type {HTMLInputElement | null} */ (null));
-  const [result, setResult] = useState(
-    /** @type {{ text: string, failed: boolean } | null} */ (null),
-  );
+  const [error, setError] = useState(/** @type {string | null} */ (null));
 
   function handleBackup() {
     const url = URL.createObjectURL(new Blob([onBackup()], { type: "application/json" }));
@@ -25,7 +26,7 @@ export function BackupControls({ onBackup, onRestore }) {
     link.download = backupFileName();
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), DOWNLOAD_GRACE_MS);
-    setResult(null);
+    setError(null);
   }
 
   /** @param {import("react").ChangeEvent<HTMLInputElement>} event */
@@ -37,9 +38,10 @@ export function BackupControls({ onBackup, onRestore }) {
       const text = await file.text().catch(() => {
         throw new Error("This file could not be opened.");
       });
-      setResult({ text: onRestore(text), failed: false });
+      onRestore(text);
+      setError(null);
     } catch (cause) {
-      setResult({ text: `Nothing restored. ${cause.message}`, failed: true });
+      setError(`Nothing restored. ${cause.message}`);
     }
     input.value = ""; // so choosing the same file again counts as a change
   }
@@ -68,14 +70,12 @@ export function BackupControls({ onBackup, onRestore }) {
         onChange={handleFile}
         className="hidden"
       />
-      {result && (
-        <p
-          role={result.failed ? "alert" : "status"}
-          className={result.failed ? "text-danger" : undefined}
-        >
-          {result.text}
+      {error && (
+        <p role="alert" className="text-danger">
+          {error}
         </p>
       )}
+      {recent?.kind === "restored" && <RecentChange recent={recent} onUndo={onUndo} />}
     </div>
   );
 }

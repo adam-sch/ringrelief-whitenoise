@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 import { createSafeStorage } from "./safe-storage";
 import { loadSavedMixes, MIXES_STORAGE_KEY, updateSavedMixes } from "./saved-mixes";
 import { loadStars, STARS_STORAGE_KEY, updateStars } from "./sound-browser";
@@ -8,8 +8,10 @@ import { loadStars, STARS_STORAGE_KEY, updateStars } from "./sound-browser";
  * shares. A change is applied to what storage holds at that moment, not to this tab's
  * copy, so tabs don't undo each other's changes; and this tab's copy follows changes made
  * in other tabs through the browser's `storage` event (it fires only in the *other* tabs).
+ *
+ * @param {() => void} [onOtherTabChange] called after another tab changed mixes or stars
  */
-export function useSavedData() {
+export function useSavedData(onOtherTabChange) {
   // useState rather than a ref: the lazy initializer creates it once, before first use.
   const [storage] = useState(() => createSafeStorage());
   const [savedMixes, setSavedMixes] = useState(() => loadSavedMixes(storage));
@@ -19,16 +21,16 @@ export function useSavedData() {
     /** @type {{ mixer?: boolean, mixes?: boolean, stars?: boolean }} */ ({}),
   );
 
+  const handleOtherTabChange = useEffectEvent(() => onOtherTabChange?.());
   useEffect(() => {
     /** @param {StorageEvent} event */
     function handleStorage(event) {
       // A null key means the whole storage was cleared.
-      if (event.key === null || event.key === MIXES_STORAGE_KEY) {
-        setSavedMixes(loadSavedMixes(storage));
-      }
-      if (event.key === null || event.key === STARS_STORAGE_KEY) {
-        setStars(loadStars(storage));
-      }
+      const mixesChanged = event.key === null || event.key === MIXES_STORAGE_KEY;
+      const starsChanged = event.key === null || event.key === STARS_STORAGE_KEY;
+      if (mixesChanged) setSavedMixes(loadSavedMixes(storage));
+      if (starsChanged) setStars(loadStars(storage));
+      if (mixesChanged || starsChanged) handleOtherTabChange();
     }
     window.addEventListener("storage", handleStorage);
     return () => window.removeEventListener("storage", handleStorage);

@@ -13,10 +13,10 @@ import { MAX_MIX_NAME_LENGTH, normalizeMixName } from "./saved-mixes";
  * @param {string | null} [props.current] the mix last loaded
  * @param {string} [props.shareUrl] a link that opens the app with the current mix
  * @param {(name: string) => void} props.onDelete
- * @param {import("./RecentChange").Recent | null} [props.recent] the last load or delete
+ * @param {import("./RecentChange").Recent | null} [props.recent] the last load, delete or restore
  * @param {() => void} props.onUndo
  * @param {() => string} props.onBackup see BackupControls
- * @param {(text: string) => string} props.onRestore see BackupControls
+ * @param {(text: string) => void} props.onRestore see BackupControls
  */
 export function SavedMixes({
   mixes,
@@ -155,7 +155,7 @@ export function SavedMixes({
           {deletedAt === mixes.length && recentRow}
         </ul>
       )}
-      <BackupControls onBackup={onBackup} onRestore={onRestore} />
+      <BackupControls onBackup={onBackup} onRestore={onRestore} recent={recent} onUndo={onUndo} />
     </section>
   );
 }

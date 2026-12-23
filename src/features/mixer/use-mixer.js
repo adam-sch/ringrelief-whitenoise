@@ -37,8 +37,21 @@ function readSharedLink() {
  * (see ClientMixer).
  */
 export function useMixer() {
+  /** The last load, delete or restore, until something else changes. */
+  const [recent, setRecent] = useState(
+    /** @type {import("./RecentChange").Recent | null} */ (null),
+  );
+
+  /**
+   * Undoing a restore puts whole lists back, which would also undo anything done to them
+   * since. So a new star, or a change in another tab, ends that offer.
+   */
+  function forgetRestore() {
+    setRecent((current) => (current?.kind === "restored" ? null : current));
+  }
+
   const { storage, savedMixes, changeSavedMixes, stars, changeStars, reportSaved, savingFailed } =
-    useSavedData();
+    useSavedData(forgetRestore);
   const [state, dispatchAction] = useReducer(mixerReducer, undefined, () =>
     loadMixerState(storage),
   );
@@ -52,14 +65,9 @@ export function useMixer() {
   /** Name of the saved mix last loaded, shown on the lock screen. */
   const [mixName, setMixName] = useState(/** @type {string | null} */ (null));
 
-  /** The last load or delete, until something else changes. */
-  const [recent, setRecent] = useState(
-    /** @type {import("./RecentChange").Recent | null} */ (null),
-  );
-
   /** @param {import("./mixer-state").MixerAction} action */
   function dispatch(action) {
-    // Any change to the mix makes the offer to undo the last load or delete stale.
+    // Any change to the mix makes an open offer to undo stale.
     if (action.type !== "play" && action.type !== "pause") setRecent(null);
     dispatchAction(action);
   }
@@ -191,15 +199,17 @@ export function useMixer() {
 
   /**
    * @param {string} text a backup file
-   * @returns {string} what was restored
    * @throws {Error} if the file is no good; nothing has changed then
    */
   function restore(text) {
     const backup = parseBackup(text);
-    const { added, replaced } = mergeMixes(loadSavedMixes(storage), backup.mixes);
+    const mixesBefore = loadSavedMixes(storage);
+    const starsBefore = loadStars(storage);
+    /** @type {import("./RecentChange").RecentUndo} */
+    const undo = { mixes: mixesBefore, stars: starsBefore, mix: toMix(state), mixName };
+    const { added, replaced } = mergeMixes(mixesBefore, backup.mixes);
     changeSavedMixes((mixes) => mergeMixes(mixes, backup.mixes).mixes);
     changeStars((current) => ({ ...current, ...backup.stars }));
-    setRecent(null);
 
     const parts = [`Restored. Mixes: ${added} added, ${replaced} replaced.`];
     if (backup.skipped > 0) parts.push(`${backup.skipped} damaged and left out.`);
@@ -210,13 +220,16 @@ export function useMixer() {
       const missing = countMissingSounds(backup.mixer);
       if (missing > 0) parts.push(`Current mix: ${missingSoundsText(missing)}`);
     }
-    return parts.join(" ");
+    const summary = parts.join(" ");
+    setRecent({ kind: "restored", source: "backup", name: null, missing: 0, summary, undo });
   }
 
   function undoRecent() {
     if (!recent?.undo) return;
-    const { mix, entry, index, mixName: previousName } = recent.undo;
+    const { mix, entry, index, mixes, stars: oldStars, mixName: previousName } = recent.undo;
     if (entry) changeSavedMixes((mixes) => withMixAt(mixes, index, entry));
+    if (mixes) changeSavedMixes(() => mixes);
+    if (oldStars) changeStars(() => oldStars);
     if (mix) dispatch({ type: "loadMix", mix });
     setMixName(previousName);
     setRecent(null);
@@ -278,7 +291,10 @@ export function useMixer() {
     state,
     error,
     stars,
-    changeStars,
+    changeStars: (change) => {
+      changeStars(change);
+      forgetRestore();
+    },
     savingFailed,
     togglePlayback,
     setMasterVolume: (volume) => dispatch({ type: "setMasterVolume", volume }),
