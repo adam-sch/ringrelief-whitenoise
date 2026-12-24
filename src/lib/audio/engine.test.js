@@ -532,6 +532,18 @@ describe("createAudioEngine", () => {
       expect(gain.setTargetAtTime).toHaveBeenLastCalledWith(0.125, 0, expect.any(Number));
     });
 
+    it("does not hurry a sound that is still coming in when its volume is set again", async () => {
+      await engine.play();
+      engine.addChannel("white", { kind: "noise", color: "white", volume: 0.5 });
+      const { setTargetAtTime } = lastChannelGain().gain;
+      const before = setTargetAtTime.mock.calls.length;
+
+      engine.setChannelVolume("white", 0.5);
+      expect(setTargetAtTime).toHaveBeenCalledTimes(before);
+      engine.setChannelVolume("white", 0.6);
+      expect(setTargetAtTime).toHaveBeenCalledTimes(before + 1);
+    });
+
     it("brings a sound in slowly when it joins others that are playing", async () => {
       engine.addChannel("white", { kind: "noise", color: "white", volume: 1 });
       expect(lastChannelGain().gain.setTargetAtTime).toHaveBeenLastCalledWith(1, 0, 0.075);

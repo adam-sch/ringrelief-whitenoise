@@ -15,9 +15,8 @@ export function partThreads(home, one, id) {
   const threads = home.querySelectorAll("[data-thread]");
   const opened = [...threads].findIndex((thread) => thread.dataset.thread === id);
   threads.forEach((thread, index) => {
-    const isOpened = index === opened;
     const twin = one.querySelector(
-      isOpened ? ".rail-line" : `[data-beside="${thread.dataset.thread}"] .strand`,
+      index === opened ? ".rail-line" : `[data-beside="${thread.dataset.thread}"] .strand`,
     );
     /** @type {HTMLElement} */
     const strand = thread.querySelector(".strand");
@@ -27,6 +26,5 @@ export function partThreads(home, one, id) {
     if (id === null) go = 0;
     else if (twin) go = twin.getBoundingClientRect().top - from;
     thread.style.setProperty("--go", `${Math.round(go)}px`);
-    thread.toggleAttribute("data-opened", isOpened);
   });
 }

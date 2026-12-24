@@ -98,6 +98,8 @@ export default function Mixer({ status }) {
   // Before the browser paints, so that the threads set off in the same frame.
   const openId = place === "one" ? held.id : null;
   const threadsKey = order.join();
+  // Known before that: whatever measures first already starts the threads' transitions.
+  const openedId = place === "one" || place === "home" ? held.id : null;
   useLayoutEffect(() => {
     if (place !== "home") partThreads(homeRef.current, oneRef.current, openId);
   }, [place, openId, threadsKey]);
@@ -279,6 +281,7 @@ export default function Mixer({ status }) {
             <Field
               ids={activeIds}
               state={state}
+              openedId={openedId}
               onOpen={open}
               bind={bindLevel}
               onPick={() => setPlace("sounds")}
@@ -292,6 +295,7 @@ export default function Mixer({ status }) {
                 name="Master volume"
                 value={master.value}
                 max={master.max}
+                opened={openedId === MASTER}
                 onOpen={() => open(MASTER)}
                 {...bindLevel(MASTER)}
               />

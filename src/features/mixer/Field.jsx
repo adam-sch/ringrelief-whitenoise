@@ -15,11 +15,12 @@ const LEAVE_MS = 600;
  * @param {object} props
  * @param {string[]} props.ids the sounds that are on
  * @param {import("./mixer-state").MixerState} props.state
+ * @param {string | null} props.openedId the sound that is open, or was the last to be
  * @param {(id: string) => void} props.onOpen
  * @param {(id: string) => object} props.bind the drag and change handlers of a sound's level
  * @param {() => void} props.onPick opens the sounds
  */
-export function Field({ ids, state, onOpen, bind, onPick }) {
+export function Field({ ids, state, openedId, onOpen, bind, onPick }) {
   const listRef = useRef(/** @type {HTMLUListElement | null} */ (null));
   const rows = usePresence(ids, ORDER, LEAVE_MS);
 
@@ -66,6 +67,7 @@ export function Field({ ids, state, onOpen, bind, onPick }) {
               detail={sound.kind === "tone" ? `${Math.round(settings.frequency)} Hz` : undefined}
               value={Number((settings.volume * 100).toFixed(6))}
               steady={settings.steady}
+              opened={id === openedId}
               onOpen={() => onOpen(id)}
               {...bind(id)}
             />

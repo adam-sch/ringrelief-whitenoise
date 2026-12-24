@@ -17,6 +17,7 @@ import { useDrag } from "./use-drag";
  * @param {number} [props.max] percent
  * @param {string} [props.className]
  * @param {boolean} [props.steady] doesn't move with the drift
+ * @param {boolean} [props.opened] it is the one that is open, or was the last to be
  * @param {() => void} props.onOpen
  * @param {(dragging: "thread" | null) => void} props.onDragging
  * @param {(value: number) => void} props.onChange
@@ -32,6 +33,7 @@ export function Thread({
   max = SCALES.level.max,
   className = "",
   steady = false,
+  opened = false,
   onOpen,
   onDragging,
   onChange,
@@ -62,6 +64,7 @@ export function Thread({
     <div
       className={`thread ${className}`}
       data-thread={id}
+      data-opened={opened ? "" : undefined}
       onClick={onOpen}
       onKeyDown={(event) => event.key === "Enter" && onOpen()}
       {...drag}

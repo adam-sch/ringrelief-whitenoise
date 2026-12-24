@@ -38,9 +38,12 @@ Owner tags: **[You]** = Adam · **[Claude]** = Claude Code · **[Both]** = needs
 - [x] **[Claude]** Build it as version 1 (decisions 39 and 40, ADR 0008): also fits
       landscape and desktop; a mouse wheel moves the fine scale; a dimmed screen wakes on the
       first touch; a sound joins a playing mix slowly
-- [ ] **[Claude]** Overnight 2026-12-23: credits in a detail part, more space (decision 41); QA of
-      version 1; three designers with one revamped design each; build the best one and deploy it
-- [ ] **[You]** Use version 1 for a night on the phone and say what to change
+- [x] **[Claude]** Credits in a detail part, more space (decision 41); QA of version 1, and its
+      findings fixed
+- [x] **[Claude]** Three designers with one new design each; prototypes on the same private page
+- [x] **[Claude]** Build "One at a time" (decisions 42 and 43, ADR 0008)
+- [ ] **[You]** Look at the three designs and choose one, or parts to combine
+- [ ] **[You]** Use the new design for a night on the phone and say what to change
 - [ ] **[You]** Try on the phone: the new sliders, the drift controls, a call or alarm interrupting playback, and whether levels sound as before
 - [ ] **[You]** Listen first to these loops, which measurements flagged (nobody has listened): `crickets-montenegro-beach` (sudden wave jumps), `fan-airplane-beijing-moscow` (probable voices), `wind-basement` (buzzer-like bursts), `heartbeat-61` (one beat repeated)
 - [ ] **[You]** Then these, which have events that could wake a sleeper: `thunder-storm`, `purr-loud`, `claude-fireplace`, `ocean-almeria`, `thunder-distant-storm`, `wind-cactus`, `thunder-country`
@@ -51,6 +54,8 @@ Owner tags: **[You]** = Adam · **[Claude]** = Claude Code · **[Both]** = needs
 - [x] **[Claude]** Less scrolling: version 1 is one screen
 - [x] **[Claude]** Sliders: hold still for finer steps, ignore the roll of a lifting finger (decision 32)
 - [x] **[Claude]** Update dependencies; CI cancels superseded runs
+- [ ] **[You]** On the phone: Android's Back goes one step back, and the first touch on the dimmed screen only wakes it
+- [ ] **[Claude]** Two tabs at once: the one used last overwrites the current mix of the other, and the maximum volume is not shared until a reload (low)
 - [ ] **[Claude]** CI: pin actions to commit SHAs
 - [ ] **[Both]** Ideas, not decided: quieter playback instead of a stop after the sleep timer; slow swelling of a sound's level; releasing the app to others
 

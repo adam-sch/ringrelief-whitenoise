@@ -20,6 +20,9 @@ const CENTER_MS = 600;
 const REACH = 0.74;
 const FAN_LINES = 8;
 const MAX_PIXEL_RATIO = 3;
+/** The numbers on the fine scale, px; they grow with large text until they'd touch. */
+const LABEL_PX = 17;
+const LABEL_MOST = 1.2;
 
 const prefersStill = () =>
   document.hidden || (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? true);
@@ -113,6 +116,8 @@ export function createDialView(root) {
   let stopMotion = () => {};
   let centerTimer = /** @type {ReturnType<typeof setTimeout> | undefined} */ (undefined);
   const css = getComputedStyle(root);
+  const textSize = parseFloat(getComputedStyle(document.documentElement).fontSize) / 16 || 1;
+  const labelPx = LABEL_PX * clamp(textSize, 1, LABEL_MOST);
   const color = (name) => css.getPropertyValue(name).trim() || "#888";
 
   const width = () => root.clientWidth;
@@ -155,7 +160,7 @@ export function createDialView(root) {
     if (!context) return;
     const reach = (half + 60) / scale.px;
     context.textAlign = "center";
-    context.font = `400 17px ${css.fontFamily}`;
+    context.font = `400 ${labelPx}px ${css.fontFamily}`;
     context.fillStyle = color("--foreground");
     for (const { at, size, label } of scale.ticks(middle - reach, middle + reach)) {
       const x = xOnTape(at);

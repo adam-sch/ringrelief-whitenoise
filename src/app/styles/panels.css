@@ -547,6 +547,7 @@
 
   .exact {
     display: flex;
+    flex-wrap: wrap;
     gap: 4px;
     align-items: center;
     min-height: 48px;
@@ -558,7 +559,8 @@
   }
 
   .exact .panel-field {
-    width: 4.5rem;
+    width: 5.5ch;
+    min-width: 4.5rem;
     text-align: right;
     appearance: textfield;
     font-variant-numeric: tabular-nums;

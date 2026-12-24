@@ -57,7 +57,7 @@ rejected, and never leave either only in a chat.
   can't import from `src/`). See `docs/decisions/0001-noise-worklet-in-public.md`.
 - Record significant technical decisions as short ADRs in `docs/decisions/`.
 - Tailwind v4, configured in `src/app/globals.css` (`@theme`). No `tailwind.config.js`.
-  The theme is "Loom" (PLAN §7, decisions 39 and 40); each part of the screen has its
+  The theme is "Loom" (PLAN §7, decisions 39–43); each part of the screen has its
   own file in `src/app/styles/`. It is used in the dark while falling
   asleep: nothing bright, no flashes, slow transitions, sliders the full screen width.
 - Tests are colocated as `*.test.js` / `*.test.jsx` (Vitest + React Testing Library). Query by role/label,

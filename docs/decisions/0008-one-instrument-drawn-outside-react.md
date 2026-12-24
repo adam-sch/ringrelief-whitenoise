@@ -34,3 +34,21 @@ night sky. The phone runs this all night, on battery, while it plays audio.
 - A canvas or WebGL sky: a drawing loop all night.
 - Modal dialogs for the panels: the keys, and for some panels the instrument, must stay in use.
 - A simulated drift for show: it would not match what is heard.
+
+## Update, 2026-12-24: one thing at a time
+
+PLAN §7, decision 42 gives every value a screen of its own instead of one shared instrument
+below the threads. The decisions above stand; this is new:
+
+- **The home screen's thread is where the drag begins, and stays in use until it ends.** The
+  screen of the sound opens under the finger, so the pointer never changes hands.
+- **Threads move by CSS** from their row to where the slider or the neighbor will be.
+  `part-threads.js` measures both places once. Which thread is the opened one has to be in the
+  render, not set later: whatever measures first already starts the transitions.
+- **Escape and Android's Back** close only what is on top (`use-close-request.js`, with
+  `CloseWatcher` where there is one).
+- **Layout by container queries in `em`** on `.screens`: room lost to a message, to a small
+  phone and to large text is the same thing.
+- **The frame around a focused slider** shows after a key only (`use-keys-in-use.js`), since
+  opening a sound moves the focus there after a touch as well.
+- The timer and the drift are scales in `scales.js` like any other value.
