@@ -98,9 +98,12 @@
     transition-duration: var(--duration-calm);
   }
 
-  button:not(:disabled):hover,
-  summary:hover {
-    box-shadow: 0 0 0 4px rgb(157 187 152 / 0.12);
+  /* Touch screens keep "hover" on whatever was tapped last, so only for a mouse. */
+  @media (hover: hover) {
+    button:not(:disabled):hover,
+    summary:hover {
+      color: var(--ivory);
+    }
   }
 
   :focus-visible {

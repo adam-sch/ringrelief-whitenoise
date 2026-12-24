@@ -209,7 +209,10 @@ export function createDialView(root) {
     drawNumber();
     const x = xOf(shown) + slip;
     parts.knot.style.transform = `translateX(${x}px)`;
-    parts.lead.style.transform = `scaleX(${Math.max(0, x) / Math.max(width(), 1)})`;
+    // Balance and the like fill from their middle; a negative scale points it leftwards.
+    const origin = picture.scale.rest === undefined ? 0 : xOf(picture.scale.rest);
+    const length = (x - origin) / Math.max(width(), 1);
+    parts.lead.style.transform = `translateX(${origin}px) scaleX(${length})`;
     drawTape();
     drawFan();
   }
