@@ -377,6 +377,8 @@
     & .home-bar {
       opacity: 0;
       translate: 0 -24px;
+      /* Gone before the way back comes in the same place. */
+      transition-duration: 200ms, var(--duration-sheet);
     }
 
     & .field-empty {
@@ -433,8 +435,8 @@
     pointer-events: none;
   }
 
-  .thread:has(.range:focus-visible),
-  .tape:has(.range:focus-visible) {
+  /* Only for the keyboard (use-keys-in-use.js). */
+  [data-keys] :is(.thread, .tape):has(.range:focus-visible) {
     outline: 2px solid var(--accent);
     outline-offset: -3px;
     border-radius: 8px;
@@ -455,6 +457,12 @@
         opacity var(--duration-calm) var(--ease-calm) 160ms,
         visibility 0s;
     }
+  }
+
+  /* A finger is already moving it, so its number and scale come at once. */
+  .loom[data-dragging="thread"] .one[data-open] {
+    transition-duration: 180ms, 0s;
+    transition-delay: 0s;
   }
 
   .one-thing {

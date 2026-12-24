@@ -18,28 +18,25 @@ test.afterEach(() => {
   expect(problems).toEqual([]);
 });
 
-/** Opens a panel with its key at the bottom. */
+/** Opens a panel with its button on the home screen. */
 async function openPanel(page, key, title) {
-  await page
-    .getByRole("navigation", { name: "Controls" })
-    .getByRole("button", { name: key, exact: true })
-    .click();
+  await page.getByRole("button", { name: key, exact: true }).click();
   const panel = page.getByRole("dialog", { name: title });
   await expect(panel).toBeVisible();
   return panel;
 }
 
-/** Closes the open panel and waits until it is gone. */
+/** Goes back to the home screen and waits until the panel is gone. */
 async function closePanel(panel) {
-  await panel.getByRole("button", { name: "Close", exact: true }).click();
+  await panel.getByRole("button", { name: "Back to Mix" }).click();
   await expect(panel).toBeHidden();
 }
 
 /** Turns sounds on in the Sounds panel, then closes it. */
 async function turnOn(page, ...names) {
   const panel = await openPanel(page, "Sounds", "Sounds");
-  await panel.getByRole("button", { name: "All", exact: true }).click();
   for (const name of names) {
+    await panel.getByRole("searchbox", { name: "Search sounds" }).fill(name);
     const row = panel.getByRole("switch", { name, exact: true });
     await row.click();
     await expect(row).toBeChecked();
@@ -60,8 +57,10 @@ test("loads with the mixer, and credits a recording in its details", async ({ pa
   await expect(page.getByText("No sounds are on.")).toBeVisible();
 
   const sounds = await openPanel(page, "Sounds", "Sounds");
-  await sounds.getByRole("button", { name: "Details of Ocean waves" }).click();
-  await expect(sounds.getByRole("link", { name: /^CC/ })).toBeInViewport();
+  await sounds.getByRole("button", { name: "Ocean", exact: true }).click();
+  const ocean = page.getByRole("dialog", { name: "Ocean" });
+  await ocean.getByRole("button", { name: "Details of Calm seawash" }).click();
+  await expect(ocean.getByRole("link", { name: /^CC/ })).toBeInViewport();
 });
 
 test("plays generated noise and a recording", async ({ page }) => {
@@ -88,16 +87,23 @@ test("sliders move by the distance dragged, and swiping up over one leaves it al
   await turnOn(page, "Pink noise");
   const { width } = page.viewportSize();
   const instrument = page.getByRole("region", { name: "In hand" });
-  const level = page.getByRole("slider", { name: "Pink noise level", exact: true });
-  const thread = level.locator("..");
-  const rail = page.getByTestId("rail");
-  const fineScale = instrument
-    .getByRole("slider", { name: "Pink noise level, fine" })
-    .locator("..");
-  for (const track of [thread, rail, fineScale]) {
-    const box = await track.boundingBox();
-    expect(box.x).toBeCloseTo(0, 0);
-    expect(box.width).toBeCloseTo(width, 0);
+  // By its place in the page, as it can't be found by its role while another screen is open.
+  const thread = page.locator("[data-thread=pink-noise]");
+  const rail = instrument.locator(".rail");
+  const fineScale = instrument.getByRole("slider").locator("..");
+
+  /** Waits until it has come to its place, then checks that it is as wide as the screen. */
+  async function expectFullWidth(track) {
+    let last;
+    await expect
+      .poll(async () => {
+        const before = last;
+        last = await track.boundingBox();
+        return before !== undefined && before.y === last.y;
+      })
+      .toBe(true);
+    expect(last.x).toBeCloseTo(0, 0);
+    expect(last.width).toBeCloseTo(width, 0);
   }
 
   // Real touches, so the browser decides between scrolling and dragging as on a phone.
@@ -114,31 +120,45 @@ test("sliders move by the distance dragged, and swiping up over one leaves it al
     }
     await send("touchEnd", []);
   }
-  const value = async () => Number(await level.inputValue());
+  async function swipeUpAndDown(track) {
+    const before = await value();
+    await swipe(track, 12, -200);
+    await swipe(track, 12, 200);
+    await page.waitForTimeout(500); // long enough for a change to show
+    expect(await value()).toBe(before);
+  }
+  const value = async () => Number(await thread.locator("input").inputValue());
   const start = await value();
 
+  await expectFullWidth(thread);
+  await swipeUpAndDown(thread);
+  await expect(instrument).toBeHidden();
+
+  // One movement from the home screen: it opens the sound and sets it.
   await swipe(thread, width / 4, 0);
+  await expect(instrument).toBeVisible();
   await expect.poll(value).toBeGreaterThan(start + 15);
   const afterThread = await value();
   expect(afterThread).toBeLessThan(start + 30);
 
+  await expectFullWidth(rail);
   await swipe(rail, -width / 4, 0);
   await expect.poll(value).toBeLessThan(afterThread - 15);
   const afterRail = await value();
   expect(afterRail).toBeGreaterThan(afterThread - 30);
 
   // The same distance on the fine scale is a small part of that.
+  await expectFullWidth(fineScale);
   await swipe(fineScale, width / 4, 0);
   await expect.poll(value).not.toBe(afterRail);
   const afterFine = await value();
   expect(Math.abs(afterFine - afterRail)).toBeLessThan(8);
 
-  for (const track of [thread, rail, fineScale]) {
-    await swipe(track, 12, -200);
-    await swipe(track, 12, 200);
-  }
-  // Long enough for a change or a scroll to show.
-  await page.waitForTimeout(500);
+  await swipeUpAndDown(rail);
+  await swipeUpAndDown(fineScale);
+
+  await page.getByRole("button", { name: "Back to Mix" }).click();
+  await expect(instrument).toBeHidden();
   expect(await value()).toBe(afterFine);
 
   const screen = await page.evaluate(() => {
@@ -157,21 +177,25 @@ test("browses every sound in the panel", async ({ page }) => {
   const name = "Night insects (Lebanon)";
   await page.goto("/");
   const sounds = await openPanel(page, "Sounds", "Sounds");
-  const row = sounds.getByRole("switch", { name });
-  await expect(row).toBeHidden(); // it opens on the starred sounds
+  const row = page.getByRole("switch", { name });
+  await expect(row).toBeHidden(); // it opens on the categories
 
   await sounds.getByRole("searchbox", { name: "Search sounds" }).fill("lebanon");
   await row.click();
   await expect(row).toBeChecked();
+  await sounds.getByRole("button", { name: `Details of ${name}` }).click();
   await sounds.getByRole("button", { name: `Star ${name}` }).click();
   await closePanel(sounds);
   await expect(threads(page)).toHaveCount(1);
 
-  // Starred, so it is offered first after a reload even though it's off by then.
+  // Starred, so it is among those after a reload even though it's off by then.
+  await threads(page).locator("..").click();
+  await page.getByRole("button", { name: "Detail", exact: true }).click();
   await page.getByRole("button", { name: `Turn off ${name}` }).click();
   await page.reload();
   await expect(page.getByText("No sounds are on.")).toBeVisible();
   await openPanel(page, "Sounds", "Sounds");
+  await sounds.getByRole("button", { name: "Starred" }).click();
   await expect(row).toBeVisible();
   await expect(row).not.toBeChecked();
 });

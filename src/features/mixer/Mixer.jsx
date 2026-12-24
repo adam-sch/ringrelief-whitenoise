@@ -25,6 +25,7 @@ import { Thread } from "./Thread";
 import { useCloseRequest } from "./use-close-request";
 import { useDriftMotion } from "./use-drift-motion";
 import { useHistory } from "./use-history";
+import { useKeysInUse } from "./use-keys-in-use";
 import { useMixer } from "./use-mixer";
 import { useRest } from "./use-rest";
 import { useSpaceKey } from "./use-space-key";
@@ -62,6 +63,7 @@ export default function Mixer({ status }) {
   const [place, setPlace] = useState(/** @type {Place} */ ("home"));
   const [detail, setDetail] = useState(false);
   useRest(state.playing);
+  useKeysInUse();
   useSpaceKey(mixer.togglePlayback);
 
   const activeSounds = SOUNDS.filter((sound) => state.sounds[sound.id].enabled);
