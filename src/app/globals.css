@@ -1,41 +1,44 @@
 @import "tailwindcss";
+@import "./styles/loom.css";
+@import "./styles/panels.css";
+@import "./styles/sky.css";
 
 /*
- * Theme: "Pine night" (docs/PLAN.md §7, decision 27). A deep forest green rather than
- * the midnight blue of most sleep apps, linen text, soft sage accents, a faint linen
- * weave, and borders that shade from pine to moss. Everything changes slowly, since
- * the app is used while falling asleep. For the same reason nothing is bright: text stays
- * at 0.46 relative luminance or less, larger fills far below that. Tailwind v4 reads the tokens below (@theme).
+ * Theme: "Loom" (docs/PLAN.md §7, decision 39), a night sky over deep pine. Sounds are
+ * sage threads, words are linen, and amber marks only what is in hand. The app is used
+ * while falling asleep, so nothing is bright (0.42 relative luminance at most, and only
+ * in thin shapes and words), nothing flashes, and everything changes slowly. Tailwind v4
+ * reads the tokens below (@theme).
  */
 :root {
   color-scheme: dark;
-  --background: #161c18;
-  --foreground: #b9b5a6;
-  /* Secondary text; 5:1 on a card. */
-  --muted: #8f9486;
-  --card: #1d2520;
+  --background: #171e19;
+  /* The top of the sky; also the phone's browser bar (layout.jsx). */
+  --sky: #121916;
+  --foreground: #b1aa99;
+  /* Names and labels at rest; 5:1 on the page. */
+  --muted: #969889;
+  /* Raised surfaces: panels and the fine scale. */
+  --card: #1e2620;
   --line: #34423a;
+  /* The empty part of a thread, and tick marks. */
+  --rail: #4a5349;
   /* Thin lines only: focus rings and the border of what is selected. */
   --accent: #7f9a7b;
-  /* Filled parts of controls, and borders that must stand out: 3:1 on a card. */
+  /* Filled parts of controls, and borders that must stand out: 3:1 on a panel. */
   --fill: #5f785d;
   --knob: #161c18;
-  /* The empty part of a slider. */
-  --rail: #4a5b50;
   --chip-on: #2f4236;
   --chip-on-ink: #b9b5a6;
   --danger: #c08775;
-  /* Starred sounds: the moon's amber. */
-  --star: #b5843f;
-  /* Card borders shade along this ramp. */
-  --ramp-start: #2c3a31;
-  --ramp-mid: #46604f;
-  --ramp-end: #7e8f6a;
-  --thread: rgb(228 224 210 / 0.022);
-  /* Slow, calm transitions for color changes. */
-  --ease-calm: cubic-bezier(0.4, 0, 0.2, 1);
-  --duration-calm: 900ms;
-  /* The sound browser sheet slides a little quicker than colors fade. */
+  /* What is in hand, starred sounds, the moon. */
+  --star: #be8d42;
+  /* Space between the screen edge and words. Threads and sliders ignore it. */
+  --edge: 20px;
+  --ease-calm: cubic-bezier(0.4, 0.05, 0.2, 1);
+  /* Taking something in hand, colors changing. */
+  --duration-calm: 420ms;
+  /* Panels, and things that come and go. */
   --duration-sheet: 600ms;
 }
 
@@ -51,9 +54,7 @@
   --color-chip-on-ink: var(--chip-on-ink);
   --color-danger: var(--danger);
   --color-star: var(--star);
-  --color-ramp-mid: var(--ramp-mid);
-  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
-  --font-display: var(--font-fraunces), Georgia, serif;
+  --font-sans: var(--font-figtree), Roboto, system-ui, sans-serif;
 }
 
 @layer base {
