@@ -74,7 +74,7 @@ describe("MixesPanel", () => {
   it("shows the link when it can't be copied", async () => {
     const user = userEvent.setup();
     vi.spyOn(navigator.clipboard, "writeText").mockRejectedValue(new Error("blocked"));
-    renderPanel({ shareUrl: "https://example.com/#mix=abc" });
+    renderPanel({ getShareUrl: () => "https://example.com/#mix=abc" });
     await user.click(screen.getByRole("button", { name: "Copy link to current mix" }));
     expect(await screen.findByLabelText("Copy this link:")).toHaveValue(
       "https://example.com/#mix=abc",

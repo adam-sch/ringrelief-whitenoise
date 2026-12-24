@@ -56,15 +56,21 @@ function Timer({ endsAt, onStart, onCancel }) {
     setNow(Date.now());
     setDraft(null);
   }
-  const settle = useEffectEvent((/** @type {number} */ minutes) => set(minutes));
+  const left = endsAt === null ? 0 : Math.max(0, endsAt - now);
+  const current = Math.min(LONGEST_MINUTES, Math.ceil(left / 60_000));
+
+  const settle = useEffectEvent((/** @type {number} */ minutes) => {
+    // Back where it was: the timer goes on as it is, rather than starting over.
+    if (minutes === current) setDraft(null);
+    else set(minutes);
+  });
   useEffect(() => {
     if (draft === null) return;
     const timer = setTimeout(() => settle(draft), SETTLE_MS);
     return () => clearTimeout(timer);
   }, [draft]);
 
-  const left = endsAt === null ? 0 : Math.max(0, endsAt - now);
-  const minutes = draft ?? Math.min(LONGEST_MINUTES, Math.ceil(left / 60_000));
+  const minutes = draft ?? current;
 
   return (
     <>

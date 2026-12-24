@@ -17,7 +17,7 @@ import { useDrag } from "./use-drag";
  * @param {"rail" | "tape" | "thread" | null} props.dragging what is being dragged now
  * @param {(dragging: "rail" | "tape" | null) => void} props.onDragging
  * @param {(value: number) => void} props.onChange
- * @param {(from: number) => void} props.onChanged after a drag, with the value from before
+ * @param {(from: number, to: number) => void} props.onChanged after a drag
  * @param {(value: number) => void} props.onStep a change by key or button, in one step
  * @param {(value: number) => void} props.onReset back to where the value has no effect
  * @param {import("./use-history").Steps} props.steps
@@ -72,9 +72,9 @@ export function Instrument({
     snap: (next, from) => snapToScale(scale, next, from),
     onStart: () => onDragging(kind),
     onMove: onChange,
-    onEnd: (from) => {
+    onEnd: (from, to) => {
       onDragging(null);
-      if (from !== null) onChanged(from);
+      if (from !== null) onChanged(from, to);
     },
   });
   const rail = useDrag(
@@ -96,7 +96,7 @@ export function Instrument({
       <div className="say">
         <div className="say-words">
           <h2 data-part="title" className="say-title" />
-          <output data-part="number" className="say-number" />
+          <output data-part="number" aria-live="off" className="say-number" />
         </div>
         <div className="say-steps">
           {canReset && (

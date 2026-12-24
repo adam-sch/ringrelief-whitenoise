@@ -53,6 +53,16 @@ describe("TimerPanel", () => {
     expect(screen.queryByRole("timer")).toBeNull();
   });
 
+  it("leaves a running timer alone when the slider ends up where it was", () => {
+    render(<Harness />);
+    fireEvent.click(screen.getByRole("button", { name: "Stop after 30 minutes" }));
+    act(() => vi.advanceTimersByTime(20_000));
+    fireEvent.keyDown(slider(), { key: "ArrowRight" });
+    fireEvent.change(slider(), { target: { value: "30" } });
+    act(() => vi.advanceTimersByTime(SETTLE_MS));
+    expect(onStart).toHaveBeenCalledTimes(1);
+  });
+
   it("sets the timer once, when the slider comes to rest", () => {
     render(<Harness />);
     for (let i = 0; i < 4; i++) fireEvent.keyDown(slider(), { key: "ArrowRight" });

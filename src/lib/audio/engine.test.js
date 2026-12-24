@@ -894,6 +894,10 @@ describe("createAudioEngine", () => {
 
       expect(driftGains[0].gain.value).toBeCloseTo(10 ** (-4 / 20));
       expect(driftGains[1].gain.value).toBeCloseTo(10 ** (1 / 20));
+      expect(engine.driftLevels()).toEqual({
+        white: driftGains[0].gain.value,
+        tone: driftGains[1].gain.value,
+      });
 
       engine.setDrift(false);
       expect(driftGains.map((gain) => gain.gain.value)).toEqual([1, 1]);

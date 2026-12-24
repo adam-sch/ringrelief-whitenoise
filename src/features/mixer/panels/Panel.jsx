@@ -43,7 +43,9 @@ export function Panel({ open, title, onClose, fit = "tall", children }) {
     return () => {
       const { activeElement } = document;
       if (activeElement === document.body || panel.contains(activeElement)) {
-        opener?.focus?.({ preventScroll: true });
+        // The button that opened it may be gone by now; then somewhere close by.
+        const target = opener?.isConnected ? opener : panel.closest(".stage");
+        target?.focus?.({ preventScroll: true });
       }
     };
   }, [open]);

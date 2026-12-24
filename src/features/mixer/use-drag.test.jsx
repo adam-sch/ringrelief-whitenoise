@@ -47,7 +47,7 @@ describe("useDrag", () => {
     expect(value()).toBe(60.25);
     send("pointerUp", 253);
     expect(value()).toBe(60);
-    expect(onEnd).toHaveBeenCalledExactlyOnceWith(50);
+    expect(onEnd).toHaveBeenCalledExactlyOnceWith(50, 60);
   });
 
   it("leaves the value alone when touched or scrolled over", () => {

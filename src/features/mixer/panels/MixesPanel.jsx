@@ -16,7 +16,8 @@ import { Panel } from "./Panel";
  * @param {(name: string) => void} props.onSave
  * @param {(name: string) => void} props.onLoad
  * @param {string | null} [props.current] the mix last loaded
- * @param {string} [props.shareUrl] a link that opens the app with the current mix
+ * @param {() => string} [props.getShareUrl] makes a link that opens the app with the current
+ *   mix; a function, so it is only made while the panel is open
  * @param {(name: string) => void} props.onDelete
  * @param {import("../RecentChange").Recent | null} [props.recent] the last load, delete or restore
  * @param {() => void} props.onUndo
@@ -41,7 +42,7 @@ function Mixes({
   onBackup,
   onRestore,
   current = null,
-  shareUrl,
+  getShareUrl,
 }) {
   const deletedAt = recent?.kind === "deleted" ? Math.min(recent.undo.index, mixes.length) : -1;
   const recentRow = recent && (
@@ -96,7 +97,7 @@ function Mixes({
           The lock screen&apos;s previous / next buttons step through these mixes.
         </p>
       )}
-      {shareUrl && <ShareLink url={shareUrl} />}
+      {getShareUrl && <ShareLink getUrl={getShareUrl} />}
       <BackupControls onBackup={onBackup} onRestore={onRestore} recent={recent} onUndo={onUndo} />
     </div>
   );
@@ -157,8 +158,9 @@ function Swatch({ mix }) {
   );
 }
 
-/** @param {{ url: string }} props */
-function ShareLink({ url }) {
+/** @param {{ getUrl: () => string }} props */
+function ShareLink({ getUrl }) {
+  const url = getUrl();
   const [status, setStatus] = useState(/** @type {"idle" | "copied" | "failed"} */ ("idle"));
 
   async function copy() {

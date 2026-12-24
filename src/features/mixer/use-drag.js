@@ -20,8 +20,8 @@ const TRAIL_MS = 500;
  * @param {(value: number, from: number) => number} options.snap applied when it is let go
  * @param {() => void} options.onStart
  * @param {(value: number) => void} options.onMove
- * @param {(from: number | null) => void} options.onEnd with the value from before the drag,
- *   or null if the drag was undone
+ * @param {(from: number | null, to?: number) => void} options.onEnd with the values from
+ *   before and after the drag, or null if it was undone
  */
 export function useDrag({ value, min, max, pxPerUnit, snap, onStart, onMove, onEnd }) {
   const drag = useRef(
@@ -91,8 +91,9 @@ export function useDrag({ value, min, max, pxPerUnit, snap, onStart, onMove, onE
     if (current?.pointerId !== event.pointerId) return;
     drag.current = null;
     if (current.state !== "drag") return;
-    onMove(clamp(snap(valueAtLift(current.trail, event.timeStamp), current.from), min, max));
-    onEnd(current.from);
+    const next = clamp(snap(valueAtLift(current.trail, event.timeStamp), current.from), min, max);
+    onMove(next);
+    onEnd(current.from, next);
   }
 
   /** @param {import("react").PointerEvent<HTMLElement>} event */

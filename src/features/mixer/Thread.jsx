@@ -18,7 +18,7 @@ import { useDrag } from "./use-drag";
  * @param {() => void} props.onHold
  * @param {(dragging: "thread" | null) => void} props.onDragging
  * @param {(value: number) => void} props.onChange
- * @param {(from: number) => void} props.onChanged after a drag, with the value from before
+ * @param {(from: number, to: number) => void} props.onChanged after a drag
  * @param {(value: number) => void} props.onStep a change by key, in one step
  * @param {import("react").ReactNode} [props.children] beside the name
  */
@@ -48,9 +48,9 @@ export function Thread({
       onDragging("thread");
     },
     onMove: onChange,
-    onEnd: (from) => {
+    onEnd: (from, to) => {
       onDragging(null);
-      if (from !== null) onChanged(from);
+      if (from !== null) onChanged(from, to);
     },
   });
 

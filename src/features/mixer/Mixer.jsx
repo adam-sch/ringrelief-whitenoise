@@ -103,8 +103,8 @@ export default function Mixer({ credits, status }) {
     const now = () => readFacet(state, id, facet);
     return {
       onChange: set,
-      onChanged(from) {
-        if (from !== now()) history.record(key, from);
+      onChanged(from, to) {
+        if (from !== to) history.record(key, from);
       },
       onStep(value) {
         if (value === now()) return;
@@ -137,7 +137,8 @@ export default function Mixer({ credits, status }) {
   const master = describeHeld(state, { id: MASTER, facet: "level" }, volumeCap);
   const settings = heldSound && state.sounds[heldSound.id];
   const covered = panel !== null && panel !== "more";
-  const shareUrl = `${window.location.origin}${window.location.pathname}${encodeMixFragment(toMix(state))}`;
+  const getShareUrl = () =>
+    `${window.location.origin}${window.location.pathname}${encodeMixFragment(toMix(state))}`;
   const closePanel = () => togglePanel(null);
 
   /** @param {Facet} facet @param {string} label */
@@ -319,7 +320,7 @@ export default function Mixer({ credits, status }) {
           onBackup={mixer.backUp}
           onRestore={mixer.restore}
           current={mixer.mixName}
-          shareUrl={shareUrl}
+          getShareUrl={getShareUrl}
         />
         <SoundsPanel
           open={panel === "sounds"}
