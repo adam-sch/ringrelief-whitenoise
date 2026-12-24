@@ -36,6 +36,7 @@ describe("saved data", () => {
 
   async function toggleStar(tab, label) {
     await openAllSounds(tab);
+    await pageIn(tab).click(`Details of ${label}`);
     await pageIn(tab).click(`Star ${label}`);
     await pageIn(tab).close();
   }
@@ -62,6 +63,7 @@ describe("saved data", () => {
       expect(loadStars()).toEqual({ "crickets-night-field": true, "pink-noise": false });
 
       await openAllSounds(a);
+      await pageIn(a).click("Details of Pink noise");
       const star = a.getByRole("button", { name: "Star Pink noise" });
       expect(star).toHaveAttribute("aria-pressed", "true");
       tellTabs(STARS_STORAGE_KEY);

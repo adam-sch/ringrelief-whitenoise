@@ -38,6 +38,8 @@ Owner tags: **[You]** = Adam · **[Claude]** = Claude Code · **[Both]** = needs
 - [x] **[Claude]** Build it as version 1 (decisions 39 and 40, ADR 0008): also fits
       landscape and desktop; a mouse wheel moves the fine scale; a dimmed screen wakes on the
       first touch; a sound joins a playing mix slowly
+- [ ] **[Claude]** Overnight 2026-12-23: credits in a detail part, more space (decision 41); QA of
+      version 1; three designers with one revamped design each; build the best one and deploy it
 - [ ] **[You]** Use version 1 for a night on the phone and say what to change
 - [ ] **[You]** Try on the phone: the new sliders, the drift controls, a call or alarm interrupting playback, and whether levels sound as before
 - [ ] **[You]** Listen first to these loops, which measurements flagged (nobody has listened): `crickets-montenegro-beach` (sudden wave jumps), `fan-airplane-beijing-moscow` (probable voices), `wind-basement` (buzzer-like bursts), `heartbeat-61` (one beat repeated)

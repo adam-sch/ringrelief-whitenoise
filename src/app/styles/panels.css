@@ -384,35 +384,38 @@
   }
 
   .panel-scroll h3 {
-    padding-top: 18px;
-    font-size: 1rem;
+    padding: 36px 0 6px;
+    font-size: 0.9375rem;
     color: var(--muted);
   }
 
   .panel-scroll section:first-child h3 {
-    padding-top: 10px;
+    padding-top: 18px;
   }
 
   /* Rows out of sight are not laid out or painted, which keeps the long list quick. */
   .sound-row {
-    position: relative;
-    display: flex;
-    align-items: stretch;
     margin-inline: calc(var(--edge) * -1) -12px;
     padding-left: var(--edge);
     content-visibility: auto;
-    contain-intrinsic-height: auto 60px;
+    contain-intrinsic-height: auto 68px;
+  }
+
+  .sound-line {
+    position: relative;
+    display: flex;
+    align-items: stretch;
   }
 
   .sound-switch {
     display: flex;
     flex: 1 1 0;
-    gap: 12px;
+    gap: 16px;
     align-items: center;
     justify-content: space-between;
     min-width: 0;
-    min-height: 60px;
-    padding-block: 8px;
+    min-height: 68px;
+    padding-block: 10px;
     text-align: left;
     cursor: pointer;
   }
@@ -422,32 +425,27 @@
   }
 
   /* A sound that is on gets its thread. */
-  .sound-row::after {
+  .sound-line::after {
     content: "";
     position: absolute;
     right: 12px;
-    bottom: 2px;
-    left: 0;
+    bottom: 4px;
+    left: calc(var(--edge) * -1);
     height: 3px;
     border-radius: 0 2px 2px 0;
     background-image: linear-gradient(90deg, var(--ember), var(--star));
     scale: 0 1;
     transform-origin: 0 50%;
     opacity: 0;
+    pointer-events: none;
     transition:
       scale 900ms var(--ease-calm),
       opacity 900ms var(--ease-calm);
   }
 
-  .sound-row:has([aria-checked="true"])::after {
+  .sound-line:has([aria-checked="true"])::after {
     scale: 1 1;
     opacity: 0.8;
-  }
-
-  .sound-words {
-    display: flex;
-    flex-direction: column;
-    min-width: 0;
   }
 
   .sound-plus {
@@ -455,22 +453,49 @@
     line-height: 1;
   }
 
-  .sound-credit {
-    font-size: 1rem;
-    line-height: 1.3;
-    color: var(--muted);
-  }
-
-  .star {
+  .sound-more {
     display: grid;
     flex: none;
     place-items: center;
-    width: 48px;
+    width: 52px;
+    cursor: pointer;
+  }
+
+  .sound-more svg {
+    width: 20px;
+    height: 20px;
+    fill: none;
+    stroke: var(--muted);
+    stroke-width: 1.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    opacity: 0.75;
+    transition: rotate var(--duration-sheet) var(--ease-calm);
+  }
+
+  .sound-more[aria-expanded="true"] svg {
+    rotate: 180deg;
+  }
+
+  .sound-details {
+    scroll-margin-block: 90px 36px;
+    padding: 4px 52px 24px 0;
+  }
+
+  .star {
+    display: inline-flex;
+    gap: 10px;
+    align-items: center;
+    min-height: 48px;
+    padding-right: 14px;
+    font-size: 1rem;
+    color: var(--muted);
+    cursor: pointer;
   }
 
   .star svg {
-    width: 22px;
-    height: 22px;
+    width: 18px;
+    height: 18px;
     fill: transparent;
     stroke: var(--muted);
     stroke-width: 1.5;
@@ -485,6 +510,24 @@
     fill: var(--star);
     stroke: var(--star);
     rotate: 90deg;
+  }
+
+  /* Small on purpose: it is needed, but nobody reads it to fall asleep. */
+  .sound-credit {
+    padding-top: 6px;
+    font-size: 0.8125rem;
+    line-height: 1.55;
+    color: var(--muted);
+  }
+
+  .sound-credit a {
+    text-decoration: underline;
+    text-decoration-color: var(--line);
+    text-underline-offset: 3px;
+  }
+
+  .panel-scroll > .sound-credit {
+    padding-top: 28px;
   }
 
   /* ---- saved mixes ---- */
@@ -572,12 +615,6 @@
 
   .notice .recent {
     margin-right: 0;
-  }
-
-  /* The credits at the end of the sounds. */
-  .panel-scroll details {
-    margin-top: 20px;
-    font-size: 1rem !important; /* over the utility class it has */
   }
 
   /* ---- one sound ---- */

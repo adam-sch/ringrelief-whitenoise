@@ -17,7 +17,6 @@ function Harness() {
       isOn={(id) => on.has(id)}
       stars={stars}
       onStarsChange={changeStars}
-      credits={<p>Credits</p>}
       onToggle={(id) =>
         setOn((current) => {
           const next = new Set(current);
@@ -31,18 +30,18 @@ function Harness() {
 }
 
 const sound = (name) => screen.getByRole("switch", { name });
+const details = (name) => screen.getByRole("button", { name: `Details of ${name}` });
 const view = (name) =>
   within(screen.getByRole("group", { name: "Category" })).getByRole("button", { name });
 
 describe("SoundsPanel", () => {
   beforeEach(() => localStorage.clear());
 
-  it("opens on the starred sounds, with the credits at the end", () => {
+  it("opens on the starred sounds", () => {
     render(<Harness />);
     expect(view("Starred")).toHaveAttribute("aria-pressed", "true");
     expect(sound("Summer night in Georgia")).not.toBeChecked();
     expect(screen.queryByRole("switch", { name: "Night in a field" })).toBeNull();
-    expect(screen.getByText("Credits")).toBeInTheDocument();
   });
 
   it("shows every sound, or one category", async () => {
@@ -86,11 +85,35 @@ describe("SoundsPanel", () => {
     expect(sound("Pink noise")).toBeInTheDocument();
   });
 
+  it("keeps a sound's star and credit in its details, one sound at a time", async () => {
+    const user = userEvent.setup();
+    render(<Harness />);
+    const recordings = SOUNDS.filter((s) => s.kind === "recording" && s.category === "night");
+    const [first, second] = recordings;
+    await user.click(view("Night"));
+    expect(screen.queryByText(first.credit.author, { exact: false })).toBeNull();
+
+    await user.click(details(first.label));
+    expect(details(first.label)).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByRole("link", { name: `“${first.credit.title}”` })).toHaveAttribute(
+      "href",
+      first.credit.url,
+    );
+    expect(sound(first.label)).not.toBeChecked();
+
+    await user.click(details(second.label));
+    expect(details(first.label)).toHaveAttribute("aria-expanded", "false");
+    await user.click(details(second.label));
+    expect(screen.queryByRole("link")).toBeNull();
+  });
+
   it("stars and un-stars a sound, and remembers it", async () => {
     const user = userEvent.setup();
     render(<Harness />);
+    await user.click(details("Summer night in Georgia"));
     await user.click(screen.getByRole("button", { name: "Star Summer night in Georgia" }));
     await user.click(view("Night"));
+    await user.click(details("Night in a field"));
     const star = screen.getByRole("button", { name: "Star Night in a field" });
     expect(star).toHaveAttribute("aria-pressed", "false");
     await user.click(star);

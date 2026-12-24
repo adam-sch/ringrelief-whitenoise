@@ -53,16 +53,15 @@ const threads = (page) =>
 
 const playbackState = (page) => page.evaluate(() => navigator.mediaSession.playbackState);
 
-test("loads with the mixer and credits", async ({ page }) => {
+test("loads with the mixer, and credits a recording in its details", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "ringrelief", level: 1 })).toBeVisible();
   await expect(page.getByRole("button", { name: "Play" })).toBeVisible();
   await expect(page.getByText("No sounds are on.")).toBeVisible();
 
   const sounds = await openPanel(page, "Sounds", "Sounds");
-  const credits = sounds.getByRole("heading", { name: "Sound credits" });
-  await credits.scrollIntoViewIfNeeded();
-  await expect(credits).toBeInViewport();
+  await sounds.getByRole("button", { name: "Details of Ocean waves" }).click();
+  await expect(sounds.getByRole("link", { name: /^CC/ })).toBeInViewport();
 });
 
 test("plays generated noise and a recording", async ({ page }) => {

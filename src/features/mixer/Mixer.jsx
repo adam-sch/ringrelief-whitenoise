@@ -33,10 +33,9 @@ const stopTime = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "
  * "in hand", and the instrument below the picture sets it. Keys along the bottom open
  * panels over it: the timer, drift, saved mixes and the sounds.
  *
- * @param {{ credits?: import("react").ReactNode, status?: import("react").ReactNode }} props
- *   parts rendered on the server or elsewhere: the sound credits, the offline status
+ * @param {{ status?: import("react").ReactNode }} props `status` is the offline status
  */
-export default function Mixer({ credits, status }) {
+export default function Mixer({ status }) {
   const mixer = useMixer();
   const { state, volumeCap, sleepEndsAt } = mixer;
   const history = useHistory(mixer.mixCount);
@@ -335,7 +334,6 @@ export default function Mixer({ credits, status }) {
           onToggle={toggleSound}
           stars={mixer.stars}
           onStarsChange={mixer.changeStars}
-          credits={credits}
         />
       </div>
 

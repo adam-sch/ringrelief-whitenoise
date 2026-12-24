@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import Credits from "./Credits";
+import { SoundCredit } from "./SoundCredit";
 
 const rain = {
   id: "rain",
@@ -15,11 +15,10 @@ const rain = {
   },
 };
 
-describe("Credits", () => {
-  it("credits each recording with a link to its source and license", () => {
-    render(<Credits sounds={[rain]} />);
+describe("SoundCredit", () => {
+  it("credits a recording with a link to its source and license", () => {
+    render(<SoundCredit sound={rain} />);
 
-    expect(screen.getByRole("heading", { name: "Sound credits" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "“Rain on a roof”" })).toHaveAttribute(
       "href",
       "https://freesound.org/s/1/",
@@ -28,11 +27,12 @@ describe("Credits", () => {
       "href",
       "https://creativecommons.org/licenses/by/4.0/",
     );
+    expect(screen.getByText(/by someone.*Trimmed, crossfaded/)).toBeInTheDocument();
   });
 
-  it("renders nothing when there are no recordings", () => {
+  it("renders nothing for a sound the app generates", () => {
     const { container } = render(
-      <Credits sounds={[{ id: "tone", label: "Tone", kind: "tone" }]} />,
+      <SoundCredit sound={{ id: "tone", label: "Tone", kind: "tone" }} />,
     );
 
     expect(container).toBeEmptyDOMElement();

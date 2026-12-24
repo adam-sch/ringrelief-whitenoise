@@ -1,4 +1,5 @@
 import { useId, useState } from "react";
+import { SoundCredit } from "@/features/credits/SoundCredit";
 import { describeShift, describeTone } from "../describe";
 import { ExactFrequency } from "./ExactFrequency";
 import { FilterChoice } from "./FilterChoice";
@@ -53,6 +54,7 @@ export function ShapePanel({ open, onClose, sound, settings, ...controls }) {
               </span>
             </button>
           )}
+          <SoundCredit sound={sound} />
         </div>
       )}
     </Panel>

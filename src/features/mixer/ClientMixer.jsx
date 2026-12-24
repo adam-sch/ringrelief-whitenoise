@@ -20,7 +20,7 @@ const Mixer = dynamic(() => import("./Mixer"), {
   ),
 });
 
-/** @param {{ credits: import("react").ReactNode, status: import("react").ReactNode }} props */
-export default function ClientMixer({ credits, status }) {
-  return <Mixer credits={credits} status={status} />;
+/** @param {{ status: import("react").ReactNode }} props */
+export default function ClientMixer({ status }) {
+  return <Mixer status={status} />;
 }
