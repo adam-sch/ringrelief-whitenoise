@@ -154,8 +154,8 @@ export default function Mixer({ credits, status }) {
           {sleepEndsAt !== null && state.playing && (
             <p className="top-stops">Stops at {stopTime.format(sleepEndsAt)}</p>
           )}
+          {status}
         </div>
-        {status}
         <Constellation
           className="top-mix"
           sounds={activeSounds.map(({ id }) => ({ id, volume: state.sounds[id].volume }))}
