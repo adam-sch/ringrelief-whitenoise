@@ -40,7 +40,7 @@ describe("Panel", () => {
     expect(panel).toHaveTextContent("First contents");
     expect(panel).not.toHaveAttribute("inert");
 
-    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    fireEvent.click(screen.getByRole("button", { name: "Back to Mix" }));
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(panel).toHaveAttribute("inert");
     expect(screen.getByText("First contents")).toBeInTheDocument(); // still easing out

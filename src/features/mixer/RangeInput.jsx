@@ -13,7 +13,6 @@ import { clamp } from "@/lib/audio/params";
  * @param {string} [props.text] default: the value in the scale's words
  * @param {boolean} [props.fine] arrow keys move by the smallest step without Shift too
  * @param {(value: number) => void} props.onChange
- * @param {() => void} [props.onFocus] keyboard focus only
  */
 export function RangeInput({
   label,
@@ -23,7 +22,6 @@ export function RangeInput({
   text = scale.text(value),
   fine = false,
   onChange,
-  onFocus,
 }) {
   /** @param {import("react").KeyboardEvent<HTMLInputElement>} event */
   function handleKeyDown(event) {
@@ -57,7 +55,6 @@ export function RangeInput({
       value={value}
       onChange={(event) => onChange(event.target.valueAsNumber)}
       onKeyDown={handleKeyDown}
-      onFocus={(event) => event.target.matches(":focus-visible") && onFocus?.()}
     />
   );
 }

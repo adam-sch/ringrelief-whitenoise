@@ -5,17 +5,17 @@ import { ExactFrequency } from "./ExactFrequency";
 import { FilterChoice } from "./FilterChoice";
 import { Panel } from "./Panel";
 import { PitchFinder } from "./PitchFinder";
+import { StarButton } from "./StarButton";
 
 /**
- * Everything about one sound that isn't its level or balance. What needs a slider is
- * taken in hand from here and set with the instrument, which stays in view below.
+ * Everything about one sound that isn't its level or balance, with its star, its credit and
+ * the way to turn it off. What needs a slider leads back to the instrument, with that in hand.
  *
  * @param {object} props
  * @param {boolean} props.open
  * @param {() => void} props.onClose
  * @param {import("@/data/sounds").Sound | null} props.sound
  * @param {import("../mixer-state").SoundSettings | null} props.settings
- * @param {string | null} props.held the part of this sound the instrument sets now
  * @param {(facet: "frequency" | "tone" | "shift") => void} props.onHold
  * @param {(filter: import("@/lib/audio/sources/types").FilterType) => void} props.onFilterChange
  * @param {(width: import("@/lib/audio/sources/types").FilterWidth) => void} props.onWidthChange
@@ -24,15 +24,27 @@ import { PitchFinder } from "./PitchFinder";
  * @param {(steady: boolean) => void} [props.onSteadyChange] given while gentle drift is on
  * @param {() => void} [props.onNotchOthers] tone only: notch the other sounds at its pitch
  * @param {boolean} props.playing
+ * @param {boolean} props.starred
+ * @param {() => void} props.onStarToggle
+ * @param {() => void} props.onPower turns it off, or on again
  */
-export function ShapePanel({ open, onClose, sound, settings, ...controls }) {
+export function ShapePanel({
+  open,
+  onClose,
+  sound,
+  settings,
+  starred,
+  onStarToggle,
+  onPower,
+  ...controls
+}) {
   // Kept here, so closing the panel to look at something else doesn't lose the answers.
   const [search, setSearch] = useState(
     /** @type {import("../pitch-finder").PitchSearch | null} */ (null),
   );
   const ready = sound !== null && settings !== null;
   return (
-    <Panel open={open && ready} title={sound?.label ?? ""} onClose={onClose} fit="picture">
+    <Panel open={open && ready} title={sound?.label ?? ""} onClose={onClose} back="Back">
       {ready && (
         <div className="panel-scroll" key={sound.id}>
           {sound.kind === "tone" ? (
@@ -54,6 +66,20 @@ export function ShapePanel({ open, onClose, sound, settings, ...controls }) {
               </span>
             </button>
           )}
+          <div className="detail-end">
+            <StarButton label={sound.label} starred={starred} onToggle={onStarToggle} />
+            <button
+              type="button"
+              className="panel-word"
+              onClick={(event) => {
+                if (event.detail > 1) return; // a double tap would turn it on again
+                onPower();
+              }}
+              aria-label={`Turn ${settings.enabled ? "off" : "on"} ${sound.label}`}
+            >
+              {settings.enabled ? "Turn off" : "Turn on"}
+            </button>
+          </div>
           <SoundCredit sound={sound} />
         </div>
       )}
@@ -86,7 +112,6 @@ function ToneShape({ settings, search, onSearch, onFrequencyChange, onNotchOther
 /** Noise and recordings: filter, tone, and for recordings the pitch shift. */
 function SoundShape({
   settings,
-  held,
   onHold,
   onFilterChange,
   onWidthChange,
@@ -103,11 +128,7 @@ function SoundShape({
         filter={filter}
         width={width}
         frequency={frequency}
-        onFilterChange={(next) => {
-          onFilterChange(next);
-          // A filter that was off starts with its frequency in hand: that comes next.
-          if (!filtered && next !== "none") onHold("frequency");
-        }}
+        onFilterChange={onFilterChange}
         onWidthChange={onWidthChange}
       />
       {filtered && (
@@ -115,24 +136,17 @@ function SoundShape({
           <HoldRow
             label="Filter frequency"
             value={`${Math.round(frequency)} Hz`}
-            held={held === "frequency"}
             onHold={() => onHold("frequency")}
           />
           <ExactFrequency frequency={frequency} onChange={onFrequencyChange} />
         </div>
       )}
-      <HoldRow
-        label="Tone"
-        value={describeTone(tonePercent)}
-        held={held === "tone"}
-        onHold={() => onHold("tone")}
-      />
+      <HoldRow label="Tone" value={describeTone(tonePercent)} onHold={() => onHold("tone")} />
       {shift !== undefined && (
         <HoldRow
           label="Pitch shift"
           value={describeShift(shift)}
           hint="Higher also plays faster; lower plays slower."
-          held={held === "shift"}
           onHold={() => onHold("shift")}
         />
       )}
@@ -146,28 +160,27 @@ function SoundShape({
 }
 
 /**
- * One value that the instrument below can set.
+ * One value that the instrument can set.
  *
- * @param {{ label: string, value: string, hint?: string, held: boolean, onHold: () => void }} props
+ * @param {{ label: string, value: string, hint?: string, onHold: () => void }} props
  */
-function HoldRow({ label, value, hint, held, onHold }) {
+function HoldRow({ label, value, hint, onHold }) {
   const id = useId();
   return (
-    <div className="hold">
+    <>
       <button
         type="button"
-        aria-pressed={held}
-        aria-describedby={hint && held ? id : undefined}
+        aria-describedby={hint ? id : undefined}
         onClick={onHold}
         className="panel-switch"
       >
         <span>{label}</span> <span className="hold-value">{value}</span>
       </button>
-      {hint && held && (
-        <p id={id} className="panel-note panel-arrive">
+      {hint && (
+        <p id={id} className="panel-note">
           {hint}
         </p>
       )}
-    </div>
+    </>
   );
 }

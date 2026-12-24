@@ -16,6 +16,12 @@ export function ExactFrequency({ frequency, onChange }) {
   const { min, max } = FREQUENCY_RANGE;
   const rounded = Math.round(frequency);
 
+  /** @param {number} cents */
+  function shift(cents) {
+    const next = clamp(shiftByCents(frequency, cents), min, max);
+    if (next !== frequency) onChange(next);
+  }
+
   /** @param {HTMLInputElement} input */
   function commit(input) {
     const typed = input.valueAsNumber;
@@ -32,7 +38,7 @@ export function ExactFrequency({ frequency, onChange }) {
       <button
         type="button"
         aria-label={`Lower pitch by ${FINE_TUNE_CENTS} cents`}
-        onClick={() => onChange(shiftByCents(frequency, -FINE_TUNE_CENTS))}
+        onClick={() => shift(-FINE_TUNE_CENTS)}
         className="panel-word"
       >
         −
@@ -62,7 +68,7 @@ export function ExactFrequency({ frequency, onChange }) {
       <button
         type="button"
         aria-label={`Raise pitch by ${FINE_TUNE_CENTS} cents`}
-        onClick={() => onChange(shiftByCents(frequency, FINE_TUNE_CENTS))}
+        onClick={() => shift(FINE_TUNE_CENTS)}
         className="panel-word"
       >
         +

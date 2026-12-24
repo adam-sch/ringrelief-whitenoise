@@ -1,6 +1,6 @@
 /** A row's name and thread need this much, and look lost in more than the most, px. */
-const LEAST = 50;
-const MOST = 92;
+const LEAST = 72;
+const MOST = 108;
 
 /** How much of the next row shows when there are more than fit: enough to see it's there. */
 const PEEK = 0.45;

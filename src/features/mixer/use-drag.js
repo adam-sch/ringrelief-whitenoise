@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useEffect, useEffectEvent, useRef } from "react";
 import { clamp } from "@/lib/audio/params";
 import { isScrollAfterAll, readDirection, valueAtLift } from "./drag";
 
@@ -13,6 +13,8 @@ const TRAIL_MS = 500;
  * itself. The value a drag started from comes from the render before it.
  *
  * @param {object} options
+ * @param {string} options.target what is set; if it becomes something else during a drag, or
+ *   goes away, the drag ends there
  * @param {number} options.value now
  * @param {number} options.min
  * @param {number} options.max
@@ -21,14 +23,20 @@ const TRAIL_MS = 500;
  * @param {() => void} options.onStart
  * @param {(value: number) => void} options.onMove
  * @param {(from: number | null, to?: number) => void} options.onEnd with the values from
- *   before and after the drag, or null if it was undone
+ *   before and after the drag, or null if it was undone or cut short
  */
-export function useDrag({ value, min, max, pxPerUnit, snap, onStart, onMove, onEnd }) {
+export function useDrag({ target, value, min, max, pxPerUnit, snap, onStart, onMove, onEnd }) {
   const drag = useRef(
     /** @type {{ pointerId: number, startX: number, startY: number, x: number, from: number, value: number, scale: number, farthest: number, state: "waiting" | "drag" | "other", trail: import("./drag").TrailPoint[] } | null} */ (
       null
     ),
   );
+
+  const letGo = useEffectEvent(() => {
+    if (drag.current?.state === "drag") onEnd(null);
+    drag.current = null;
+  });
+  useEffect(() => () => letGo(), [target]);
 
   function undo() {
     const { from } = drag.current;

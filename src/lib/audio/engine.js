@@ -464,6 +464,7 @@ export function createAudioEngine({
       balance,
       tilt,
       drift: driftGain,
+      volumeValue: spec.volume,
       balanceValue: spec.balance ?? 0,
       driftTarget: {
         level: driftGain.gain,
@@ -549,7 +550,11 @@ export function createAudioEngine({
    * @param {number} volume 0–1
    */
   function setChannelVolume(id, volume) {
-    rampParam(context, requireChannel(id).gain.gain, volumeToGain(volume));
+    const channel = requireChannel(id);
+    // Repeating a setting must not hurry a sound that is still coming in.
+    if (volume === channel.volumeValue) return;
+    channel.volumeValue = volume;
+    rampParam(context, channel.gain.gain, volumeToGain(volume));
   }
 
   /**

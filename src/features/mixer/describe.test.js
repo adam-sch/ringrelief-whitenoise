@@ -8,6 +8,8 @@ import {
   describeShift,
   describeTone,
   formatRemaining,
+  roundToStep,
+  shortDuration,
 } from "./describe";
 
 describe("values in words", () => {
@@ -43,5 +45,25 @@ describe("values in words", () => {
     expect(formatRemaining(3_909_000)).toBe("1:05:09");
     expect(formatRemaining(247_000)).toBe("4:07");
     expect(formatRemaining(-1)).toBe("0:00");
+  });
+});
+
+describe("shortDuration", () => {
+  it.each([
+    [0, "0m"],
+    [1, "1m"],
+    [59, "59m"],
+    [60, "1h"],
+    [90, "1h 30m"],
+    [120, "2h"],
+  ])("writes %i minutes as %s", (minutes, text) => {
+    expect(shortDuration(minutes)).toBe(text);
+  });
+});
+
+describe("roundToStep", () => {
+  it("leaves no floating-point residue", () => {
+    expect(roundToStep(52.349, 0.1)).toBe(52.3);
+    expect(roundToStep(-7.6, 1)).toBe(-8);
   });
 });

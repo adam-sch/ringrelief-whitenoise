@@ -1,11 +1,8 @@
 import { RecentChange } from "../RecentChange";
 
 /**
- * What needs saying above the mix: an error, a mix in the link that was opened, the last
+ * What needs saying, below the screen that is shown: an error, a mix in the link that was opened, the last
  * change that can be undone, or that nothing can be saved. Takes no room otherwise.
- *
- * A button that makes its own notice go away takes the focus with it, so the caller
- * should move the focus somewhere near in `onReload` and `onDismiss`.
  *
  * @param {object} props
  * @param {string | null} props.error

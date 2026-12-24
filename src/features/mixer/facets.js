@@ -4,6 +4,9 @@ import { centsToHz, hzToCents, SCALES } from "./scales";
 /** The id that stands for the overall volume and balance, beside the sounds' own ids. */
 export const MASTER = "master";
 
+/** The id that stands for the gentle drift, whose facets are the parts of its shape. */
+export const DRIFT = "drift";
+
 /**
  * What is in hand: one value of one sound, or of the whole mix.
  *
@@ -33,6 +36,9 @@ export function readFacet(state, id, facet) {
   if (id === MASTER) {
     return tidy(100 * (facet === "balance" ? state.masterBalance : state.masterVolume));
   }
+  if (id === DRIFT) {
+    return facet === "seconds" ? state.driftShape.seconds : tidy(100 * state.driftShape[facet]);
+  }
   const settings = state.sounds[id];
   switch (facet) {
     case "level":
@@ -56,6 +62,10 @@ export function writeFacet(mixer, id, facet, value) {
   if (id === MASTER) {
     if (facet === "balance") mixer.setMasterBalance(value / 100);
     else mixer.setMasterVolume(value / 100);
+    return;
+  }
+  if (id === DRIFT) {
+    mixer.setDriftShape({ [facet]: facet === "seconds" ? value : value / 100 });
     return;
   }
   switch (facet) {
@@ -87,6 +97,13 @@ export function hasFacet(state, { id, facet }) {
   return facet in settings;
 }
 
+/** What the parts of the drift are called. */
+export const DRIFT_NAMES = Object.freeze({
+  depth: "How far",
+  seconds: "How often",
+  sides: "Side to side",
+});
+
 /** @param {import("@/data/sounds").Sound} sound @param {Facet} facet */
 function facetName(sound, facet) {
   if (facet === "frequency") return sound.kind === "tone" ? "pitch" : "filter";
@@ -108,6 +125,9 @@ export function describeHeld(state, { id, facet }, volumeCap) {
     const max = tidy((volumeCap ?? 1) * 100);
     const title = "Master volume";
     return { ...base, title, label: title, max, value: Math.min(value, max) };
+  }
+  if (id === DRIFT) {
+    return { ...base, title: "Gentle drift", label: DRIFT_NAMES[facet], on: state.drift };
   }
   const sound = SOUNDS.find((entry) => entry.id === id);
   const name = facetName(sound, facet);

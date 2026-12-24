@@ -10,38 +10,15 @@
     z-index: 20;
     display: flex;
     flex-direction: column;
-    font-size: 1.0625rem;
-    line-height: 1.35;
-    color: var(--foreground);
+    outline: none;
     opacity: 0;
     visibility: hidden;
-    translate: 0 18px;
+    translate: 0 14px;
     /* Out quickly and in slowly, so two panels' words are never on top of each other. */
     transition:
       opacity 240ms var(--ease-calm),
       translate var(--duration-sheet) var(--ease-calm),
       visibility 0s var(--duration-sheet);
-  }
-
-  /* The sky goes on behind the words, dimmed; what the panel covers has faded away. */
-  .panel::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    background: rgb(20 26 22 / 0.62);
-    mask-image: linear-gradient(transparent, #000 72px calc(100% - 40px), transparent);
-  }
-
-  /* On a wide window it has sides, and those melt away too. */
-  @media (width >= 48rem) {
-    .panel::before {
-      inset-inline: -4rem;
-      mask-image:
-        linear-gradient(transparent, #000 72px calc(100% - 40px), transparent),
-        linear-gradient(90deg, transparent, #000 5rem calc(100% - 5rem), transparent);
-      mask-composite: intersect;
-    }
   }
 
   .panel[data-open] {
@@ -52,21 +29,13 @@
     transition-delay: 180ms, 120ms, 0s;
   }
 
-  .panel-top {
-    display: flex;
+  .panel-title {
     flex: none;
-    align-items: center;
-    justify-content: space-between;
-    padding: 6px calc(var(--edge) - 14px) 0 var(--edge);
-  }
-
-  .panel-top h2 {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    font-size: 1.1875rem;
-    font-weight: 500;
+    padding: 10px var(--edge) 18px;
+    font-size: 1.375rem;
+    font-weight: 400;
+    line-height: 1.3;
+    text-wrap: balance;
     color: var(--ivory);
     outline: none;
   }
@@ -87,16 +56,9 @@
     overflow: hidden;
   }
 
-  .panel .slider {
-    margin-inline: calc(var(--edge) * -1);
-  }
-
-  .panel :is(label, output) {
-    font-size: 1.0625rem;
-  }
-
-  .panel output {
-    color: var(--ivory);
+  /* A slider reaches both edges of the screen, here too. */
+  .panel-body:has(.one-thing) {
+    padding-inline: 0;
   }
 
   .panel-scroll {
@@ -220,7 +182,7 @@
     align-items: center;
     justify-content: space-between;
     width: 100%;
-    min-height: 48px;
+    min-height: 60px;
     text-align: left;
     cursor: pointer;
   }
@@ -236,17 +198,10 @@
     font-weight: 500;
   }
 
-  .hold .panel-switch {
-    transition: color var(--duration-calm) var(--ease-calm);
-  }
-
   .hold-value {
     flex: none;
     font-variant-numeric: tabular-nums;
-  }
-
-  .hold .panel-switch[aria-pressed="true"] {
-    color: var(--star);
+    color: var(--muted);
   }
 
   /* Only a line to write on. */
@@ -271,62 +226,10 @@
     border-radius: 0 !important;
   }
 
-  /* ---- sleep timer: the moon over the slider ---- */
-
-  .night-arc {
-    position: relative;
-    height: 96px;
-    margin: 8px calc(var(--edge) * -1) 0;
-    flex: none;
-    transition: opacity var(--duration-sheet) var(--ease-calm);
-  }
-
-  .night-arc > svg {
-    width: 100%;
-    height: 100%;
-  }
-
-  .night-arc polyline {
-    fill: none;
-    stroke: var(--rail);
-    stroke-width: 1.5;
-    stroke-dasharray: 1 7;
-    stroke-linecap: round;
-    vector-effect: non-scaling-stroke;
-  }
-
-  /* The stretch of night ahead. */
-  .night-arc .night-arc-ahead {
-    stroke: var(--ember);
-    stroke-width: 2;
-    clip-path: inset(0 calc(100% - var(--at) * 100%) 0 0);
-    transition: clip-path 300ms ease-out;
-  }
-
-  .night-arc-moon {
-    position: absolute;
-    top: 0;
-    left: calc(14px + var(--at) * (100% - 28px));
-    width: 30px;
-    height: 30px;
-    margin: -15px;
-    translate: 0 var(--lift);
-    fill: var(--star);
-    transition:
-      translate 300ms ease-out,
-      left 300ms ease-out,
-      opacity var(--duration-sheet) var(--ease-calm);
-  }
-
-  .night-arc[data-off] .night-arc-moon {
-    opacity: 0.35;
-  }
-
   /* ---- gentle drift ---- */
 
   .drift-wave {
     height: 60px;
-    margin: 6px calc(var(--edge) * -1);
     flex: none;
     overflow: hidden;
     opacity: 0.6;
@@ -373,14 +276,29 @@
     min-height: 0;
   }
 
-  .views {
+  .categories {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: 24px;
+    padding-top: 18px;
+  }
+
+  .categories button {
     display: flex;
+    gap: 12px;
+    align-items: center;
+    min-height: 58px;
+    text-align: left;
+  }
+
+  /* Something in there is on. */
+  .lamp {
     flex: none;
-    margin: 4px calc(var(--edge) * -1) 0;
-    padding-inline: calc(var(--edge) - 14px);
-    overflow-x: auto;
-    scrollbar-width: none;
-    mask-image: linear-gradient(90deg, transparent, #000 14px calc(100% - 28px), transparent);
+    width: 7px;
+    height: 7px;
+    border-radius: 1.5px;
+    background: linear-gradient(135deg, #c8964a, var(--ember));
+    rotate: 45deg;
   }
 
   .panel-scroll h3 {
@@ -518,6 +436,7 @@
     font-size: 0.8125rem;
     line-height: 1.55;
     color: var(--muted);
+    overflow-wrap: anywhere;
   }
 
   .sound-credit a {
@@ -526,8 +445,15 @@
     text-underline-offset: 3px;
   }
 
-  .panel-scroll > .sound-credit {
-    padding-top: 28px;
+  .detail-end {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin: 22px -14px 14px 0;
+  }
+
+  .detail-end .panel-word {
+    color: var(--foreground);
   }
 
   /* ---- saved mixes ---- */
@@ -704,8 +630,11 @@
   /* ---- notices ---- */
 
   .notices {
-    padding-inline: var(--edge);
-    font-size: 1rem;
+    flex: none;
+    max-height: 40%;
+    padding: 4px var(--edge) 0;
+    overflow-y: auto;
+    font-size: 0.9375rem;
   }
 
   .notice {

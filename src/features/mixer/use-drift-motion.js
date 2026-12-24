@@ -1,0 +1,32 @@
+import { useEffect, useEffectEvent } from "react";
+
+/** How often the threads follow the drift, ms; CSS eases between two looks. */
+const LOOK_MS = 500;
+
+/**
+ * Lets the threads rise and sink with the drift that is really playing, read from the audio
+ * engine. Written to the elements directly: it is only for show, so React needn't render.
+ *
+ * @param {import("react").RefObject<HTMLElement | null>} rootRef holds elements marked with
+ *   `data-drift`, a sound's id
+ * @param {boolean} drifting
+ * @param {() => Record<string, number>} readDrift each sound's gain from drift, 1 for none
+ */
+export function useDriftMotion(rootRef, drifting, readDrift) {
+  const follow = useEffectEvent((/** @type {Record<string, number>} */ levels) => {
+    for (const element of rootRef.current?.querySelectorAll("[data-drift]") ?? []) {
+      element.style.setProperty("--drift", String(levels[element.dataset.drift] ?? 1));
+    }
+  });
+  const look = useEffectEvent(() => {
+    if (!document.hidden) follow(readDrift());
+  });
+  useEffect(() => {
+    if (!drifting) return;
+    const timer = setInterval(() => look(), LOOK_MS);
+    return () => {
+      clearInterval(timer);
+      follow({});
+    };
+  }, [drifting]);
+}

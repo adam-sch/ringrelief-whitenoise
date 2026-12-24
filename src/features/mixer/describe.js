@@ -1,9 +1,17 @@
 import { driftRange } from "@/lib/audio/drift";
-import { roundToStep } from "./slider-drag";
 
 /**
  * Values in words, as the screen shows them and screen readers say them.
  */
+
+/**
+ * @param {number} value
+ * @param {number} step
+ * @returns {number} the nearest multiple of the step, without floating-point residue
+ */
+export function roundToStep(value, step) {
+  return Number((Math.round(value / step) * step).toFixed(6));
+}
 
 /**
  * @param {number} percent
@@ -69,6 +77,18 @@ export function describeMinutes(minutes) {
   const hours = Math.floor(whole / 60);
   const rest = whole % 60;
   return [hours > 0 && `${hours} h`, rest > 0 && `${rest} min`].filter(Boolean).join(" ");
+}
+
+/**
+ * @param {number} minutes
+ * @returns {string} for small places, e.g. "45m", "1h 30m"
+ */
+export function shortDuration(minutes) {
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  return [hours > 0 && `${hours}h`, (rest > 0 || hours === 0) && `${rest}m`]
+    .filter(Boolean)
+    .join(" ");
 }
 
 /**

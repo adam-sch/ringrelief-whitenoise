@@ -200,47 +200,69 @@
   opacity: 0.05;
 }
 
-/* The night stands still, where it is, unless something plays. */
-html:not([data-playing]) .sky > * {
+/* The night stands still, where it is, unless something plays, and to save the battery once
+   nobody has touched the screen for a while. */
+html:is(:not([data-playing]), [data-resting]) .sky > * {
   animation-play-state: paused;
 }
 
-/* The moon in the header. With a sleep timer it sinks and turns to ember (Moon.jsx). */
+/*
+ * The moon at the bottom, which is Play and Pause (KeyBar.jsx). It breathes while it plays.
+ * With a sleep timer it wanes over the last hour and sinks a little (Moon.jsx).
+ */
 .moon {
-  position: relative;
-  flex-shrink: 0;
-  width: 38px;
-  height: 38px;
-  transform: translateY(calc(var(--set, 0) * 9px)) scale(calc(1 - var(--set, 0) * 0.08));
-  opacity: calc(1 - var(--set, 0) * 0.4);
-  transition-property: transform, opacity;
-  transition-duration: 6s;
-  transition-timing-function: var(--ease-calm);
-}
-
-.moon::before {
-  content: "";
-  position: absolute;
-  inset: -34px;
-  border-radius: 9999px;
-  background: radial-gradient(rgb(196 113 58 / 0.2), rgb(196 113 58 / 0.06) 45%, transparent 70%);
-}
-
-.moon svg {
   position: absolute;
   inset: 0;
-  width: 100%;
-  height: 100%;
-  animation: moon-rock 46s ease-in-out infinite;
+  transform: translateY(calc(var(--set, 0) * 8px));
+  opacity: calc(1 - var(--set, 0) * 0.3);
+  transition:
+    transform 6s var(--ease-calm),
+    opacity 6s var(--ease-calm);
 }
 
-.moon-ember {
-  opacity: var(--set, 0);
-  transition: opacity 6s var(--ease-calm);
+.moon i {
+  position: absolute;
+  border-radius: 50%;
 }
 
-html:not([data-playing]) .moon svg {
+.moon-halo {
+  inset: -44px;
+  background: radial-gradient(
+    closest-side,
+    rgb(196 113 58 / 0.34),
+    rgb(196 113 58 / 0.1) 55%,
+    transparent
+  );
+  animation: moon-breathe 12s ease-in-out infinite;
+}
+
+.moon-disc {
+  inset: 5px;
+  overflow: hidden;
+  background: linear-gradient(160deg, #cfa055 12%, #c08640 45%, #b8632f 88%);
+  animation: moon-rock 48s ease-in-out infinite;
+}
+
+.moon-shade {
+  inset: -1px;
+  background: #1d241d;
+  transform: translate(calc(13px - var(--set, 0) * 11px), calc(-9px + var(--set, 0) * 8px));
+  transition: transform 6s var(--ease-calm);
+}
+
+.moon-rim {
+  inset: 5px;
+  border: 1px solid rgb(196 113 58 / 0.3);
+}
+
+html:not([data-playing]) .moon :is(.moon-halo, .moon-disc) {
   animation-play-state: paused;
+}
+
+@keyframes moon-breathe {
+  50% {
+    opacity: 0.55;
+  }
 }
 
 @keyframes moon-rock {
@@ -249,7 +271,7 @@ html:not([data-playing]) .moon svg {
     transform: rotate(-4deg);
   }
   50% {
-    transform: rotate(5deg);
+    transform: rotate(6deg);
   }
 }
 

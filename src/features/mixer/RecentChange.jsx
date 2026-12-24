@@ -1,13 +1,13 @@
 /**
- * What the last load, delete or restore did, shown where it happened, with a way back. There is
+ * What the last load, delete, restore or notch did, shown where it happened, with a way back. There is
  * only ever one, and it goes away on the next change (see `useMixer`).
  *
  * @typedef {object} Recent
- * @property {"loaded" | "deleted" | "restored"} kind
+ * @property {"loaded" | "deleted" | "restored" | "notched"} kind
  * @property {"saved" | "link" | "backup"} source where the mix came from
  * @property {string | null} name the saved mix; null otherwise
  * @property {number} missing how many sounds the mix had on that no longer exist
- * @property {string} [summary] what a restore did
+ * @property {string} [summary] what a restore or a notch did
  * @property {RecentUndo | null} undo null when there is nothing to go back to
  *
  * @typedef {object} RecentUndo

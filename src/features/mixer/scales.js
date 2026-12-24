@@ -1,12 +1,19 @@
-import { MAX_SHIFT_SEMITONES } from "@/lib/audio/constants";
+import { DRIFT_LIMITS, MAX_SHIFT_SEMITONES } from "@/lib/audio/constants";
 import { clamp } from "@/lib/audio/params";
-import { describeBalance, describeShift, describeTone } from "./describe";
+import {
+  describeBalance,
+  describeDepth,
+  describeMinutes,
+  describeShift,
+  describeTone,
+  roundToStep,
+  shortDuration,
+} from "./describe";
 import { FREQUENCY_RANGE } from "./mixer-state";
-import { roundToStep } from "./slider-drag";
 
 /**
  * The kinds of value the instrument can set, in units that are even to the ear or the eye:
- * percent, cents above the lowest pitch, semitones. A drag, the fine scale and the
+ * percent, cents above the lowest pitch, semitones, minutes. A drag, the fine scale and the
  * keyboard all work in these units; `facets.js` turns them into settings.
  *
  * @typedef {object} Tick a mark on the fine scale
@@ -104,8 +111,15 @@ function pitchMarks(pxPerHz) {
 const LEVEL = { min: 0, max: 100 };
 const SIDES = { min: -100, max: 100 };
 const SHIFT = { min: -MAX_SHIFT_SEMITONES, max: MAX_SHIFT_SEMITONES };
+/** Minutes; all the way down is off. */
+const TIMER = { min: 0, max: 720 };
+const DEPTH = { min: 100 * DRIFT_LIMITS.depth.min, max: 100 * DRIFT_LIMITS.depth.max };
+const SWAY = { min: 100 * DRIFT_LIMITS.sides.min, max: 100 * DRIFT_LIMITS.sides.max };
 
-/** @type {Readonly<Record<"level" | "balance" | "frequency" | "tone" | "shift", Scale>>} */
+/**
+ * @typedef {"level" | "balance" | "frequency" | "tone" | "shift" | "timer" | "depth" | "seconds" | "sides"} ScaleName
+ * @type {Readonly<Record<ScaleName, Scale>>}
+ */
 export const SCALES = Object.freeze({
   level: {
     ...LEVEL,
@@ -186,6 +200,62 @@ export const SCALES = Object.freeze({
       major: 4,
       label: (at) => (at === 0 ? "0" : `${at > 0 ? "+" : "−"}${Math.abs(at)}`),
     }),
+  },
+  timer: {
+    ...TIMER,
+    px: 8,
+    step: 1,
+    key: 5,
+    page: 30,
+    text: describeMinutes,
+    ticks: evenTicks({
+      ...TIMER,
+      minor: 1,
+      mid: 5,
+      major: 10,
+      label: (at) => (at === 0 ? "Off" : shortDuration(at)),
+    }),
+  },
+  // The three parts of the gentle drift: how far (percent of the original), how often, and
+  // from side to side.
+  depth: {
+    ...DEPTH,
+    px: 3.2,
+    step: 2.5, // a tenth of a dB
+    key: 5,
+    page: 25,
+    text: (value) => describeDepth(value / 100),
+    ticks: evenTicks({
+      ...DEPTH,
+      minor: 2.5,
+      mid: 5,
+      major: 10,
+      label: (at) => `−${at / 25} dB`,
+    }),
+  },
+  seconds: {
+    ...DRIFT_LIMITS.seconds,
+    px: 16,
+    step: 1,
+    key: 1,
+    page: 10,
+    text: (value) => `Every ${Math.round(value)} s`,
+    ticks: evenTicks({
+      ...DRIFT_LIMITS.seconds,
+      minor: 1,
+      mid: 5,
+      major: 5,
+      label: (at) => `${at} s`,
+    }),
+  },
+  sides: {
+    ...SWAY,
+    px: 16,
+    step: 1,
+    key: 5,
+    page: 10,
+    text: (value) => (Math.round(value) === 0 ? "Off" : `Up to ${Math.round(value)}%`),
+    ticks: evenTicks({ ...SWAY, minor: 1, mid: 5, major: 5, label: (at) => `${at}%` }),
   },
 });
 

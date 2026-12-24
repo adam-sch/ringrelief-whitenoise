@@ -13,8 +13,11 @@ const Mixer = dynamic(() => import("./Mixer"), {
   // The name stands where the mixer will put it, so nothing moves when it arrives.
   loading: () => (
     <div className="loom">
-      <header className="top">
-        <h1>ringrelief</h1>
+      <header className="bar home-bar">
+        <span />
+        <div className="home-words">
+          <h1>ringrelief</h1>
+        </div>
       </header>
     </div>
   ),

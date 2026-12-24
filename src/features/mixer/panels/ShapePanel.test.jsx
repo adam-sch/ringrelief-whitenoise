@@ -12,7 +12,6 @@ const onHold = vi.fn();
 function Harness({ id, open = true, initial, ...props }) {
   const sound = SOUNDS.find((s) => s.id === id);
   const [settings, setSettings] = useState({ ...defaultSoundSettings(sound), ...initial });
-  const [held, setHeld] = useState("level");
   const change = (key) => (value) => setSettings((current) => ({ ...current, [key]: value }));
   return (
     <ShapePanel
@@ -20,17 +19,16 @@ function Harness({ id, open = true, initial, ...props }) {
       onClose={() => {}}
       sound={sound}
       settings={settings}
-      held={held}
-      onHold={(facet) => {
-        onHold(facet);
-        setHeld(facet);
-      }}
+      onHold={onHold}
       onFilterChange={change("filter")}
       onWidthChange={change("width")}
       onFrequencyChange={change("frequency")}
       onSteadyChange={change("steady")}
       onReset={() => setSettings((current) => ({ ...current, tone: 0, shift: 0 }))}
       playing
+      starred={false}
+      onStarToggle={() => {}}
+      onPower={() => {}}
       {...props}
     />
   );
@@ -40,24 +38,20 @@ const recording = SOUNDS.find((sound) => sound.kind === "recording").id;
 const button = (name) => screen.getByRole("button", { name });
 
 describe("ShapePanel", () => {
-  it("chooses a filter, then takes its frequency in hand", async () => {
+  it("chooses a filter, then offers its frequency", async () => {
     const user = userEvent.setup();
     render(<Harness id="pink-noise" />);
     expect(screen.queryByRole("radio", { name: "Medium" })).toBeNull();
 
     await user.click(screen.getByRole("radio", { name: "Notch" }));
-    expect(button("Filter frequency 1000 Hz")).toHaveAttribute("aria-pressed", "true");
+    expect(onHold).not.toHaveBeenCalled();
+    await user.click(button("Filter frequency 1000 Hz"));
+    expect(onHold).toHaveBeenCalledExactlyOnceWith("frequency");
     expect(screen.getByRole("group", { name: "Filter" })).toHaveAccessibleDescription(
       "Removes the sound around the filter frequency.",
     );
     await user.click(screen.getByRole("radio", { name: "Wide" }));
     expect(screen.getByRole("radio", { name: "Wide" })).toBeChecked();
-
-    // Changing an existing filter leaves alone what is in hand.
-    await user.click(button("Tone Neutral"));
-    onHold.mockClear();
-    await user.click(screen.getByRole("radio", { name: "Band-pass" }));
-    expect(onHold).not.toHaveBeenCalled();
   });
 
   it("offers a pitch shift for recordings only, and resets the shape", async () => {
@@ -67,12 +61,37 @@ describe("ShapePanel", () => {
     unmount();
 
     render(<Harness id={recording} initial={{ tone: -0.4, shift: 3 }} />);
-    expect(button("Tone 40% darker")).toHaveAttribute("aria-pressed", "false");
-    await user.click(button("Pitch shift +3 semitones"));
-    expect(button(/Pitch shift/)).toHaveAttribute("aria-pressed", "true");
+    expect(button("Tone 40% darker")).toBeInTheDocument();
+    expect(button("Pitch shift +3 semitones")).toBeInTheDocument();
     await user.click(button("Reset shape"));
     expect(button("Pitch shift Original")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Reset shape" })).toBeNull();
+  });
+
+  it("has the star, the credit and the way to turn it off", async () => {
+    const user = userEvent.setup();
+    const onStarToggle = vi.fn();
+    const onPower = vi.fn();
+    const initial = { enabled: true };
+    render(<Harness id={recording} {...{ initial, onStarToggle, onPower }} />);
+    const { label, credit } = SOUNDS.find((sound) => sound.id === recording);
+    expect(screen.getByRole("link", { name: `“${credit.title}”` })).toHaveAttribute(
+      "href",
+      credit.url,
+    );
+    await user.click(button(`Star ${label}`));
+    expect(onStarToggle).toHaveBeenCalledOnce();
+    await user.click(button(`Turn off ${label}`));
+    expect(onPower).toHaveBeenCalledOnce();
+  });
+
+  it("stops at the highest pitch without a step that changes nothing", async () => {
+    const onFrequencyChange = vi.fn();
+    render(
+      <Harness id="tone" initial={{ frequency: 16_000 }} onFrequencyChange={onFrequencyChange} />,
+    );
+    await userEvent.click(button("Raise pitch by 10 cents"));
+    expect(onFrequencyChange).not.toHaveBeenCalled();
   });
 
   it("fine-tunes, types and clamps a frequency", async () => {
@@ -112,7 +131,7 @@ describe("ShapePanel", () => {
     rerender(<Harness id="tone" />);
     expect(screen.getByText(/Step 2 of 8/)).toBeInTheDocument();
 
-    await user.click(button("Back"));
+    await user.click(button("Previous step"));
     expect(hz()).toBe(1414);
     await user.click(button("Sounds the same"));
     expect(screen.getByText(/Closest match/)).toHaveTextContent("1414 Hz");

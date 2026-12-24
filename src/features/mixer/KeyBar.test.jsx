@@ -1,7 +1,7 @@
 import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { KeyBar, shortDuration } from "./KeyBar";
+import { KeyBar } from "./KeyBar";
 
 /** @param {Partial<Parameters<typeof KeyBar>[0]>} [props] */
 function keyBar(props) {
@@ -11,8 +11,8 @@ function keyBar(props) {
       onTogglePlayback={() => {}}
       drift={false}
       sleepEndsAt={null}
-      panel={null}
-      onPanel={() => {}}
+      home
+      onOpen={() => {}}
       {...props}
     />
   );
@@ -24,32 +24,18 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe("shortDuration", () => {
-  it.each([
-    [0, "0m"],
-    [1, "1m"],
-    [59, "59m"],
-    [60, "1h"],
-    [90, "1h 30m"],
-    [120, "2h"],
-  ])("writes %i minutes as %s", (minutes, text) => {
-    expect(shortDuration(minutes)).toBe(text);
-  });
-});
-
 describe("KeyBar", () => {
-  it("says which panel is open, and asks for the one whose key is pressed", async () => {
+  it("opens the timer and the drift, from the home screen only", async () => {
     const user = userEvent.setup();
-    const onPanel = vi.fn();
-    render(keyBar({ panel: "drift", onPanel }));
+    const onOpen = vi.fn();
+    const { rerender } = render(keyBar({ onOpen }));
+    for (const name of ["Timer", "Drift off"]) await user.click(key(name));
+    expect(onOpen.mock.calls.flat()).toEqual(["timer", "drift"]);
 
-    const expanded = ["Timer", "Drift off", "Mixes", "Sounds"].map((name) =>
-      key(name).getAttribute("aria-expanded"),
-    );
-    expect(expanded).toEqual(["false", "true", "false", "false"]);
-
-    for (const name of ["Timer", "Drift off", "Mixes", "Sounds"]) await user.click(key(name));
-    expect(onPanel.mock.calls.flat()).toEqual(["timer", "drift", "mixes", "sounds"]);
+    rerender(keyBar({ home: false }));
+    expect(key("Timer")).toHaveAttribute("inert");
+    expect(key("Drift off")).toHaveAttribute("inert");
+    expect(key("Play")).not.toHaveAttribute("inert");
   });
 
   it("names what pressing play will do, and whether the drift is on", async () => {

@@ -5,6 +5,9 @@ import { RangeInput } from "./RangeInput";
 import { snapToScale } from "./scales";
 import { useDrag } from "./use-drag";
 
+/** @type {import("./use-history").Steps} */
+const NO_STEPS = Object.freeze({ past: [], future: [] });
+
 /** Wheel travel for one step; a notch of a mouse wheel is usually 100 or 120. */
 const WHEEL_PX = 100;
 
@@ -23,10 +26,14 @@ const WHEEL_PX = 100;
  * @param {(value: number) => void} props.onChange
  * @param {(from: number, to: number) => void} props.onChanged after a drag
  * @param {(value: number) => void} props.onStep a change by key or button, in one step
- * @param {(value: number) => void} props.onReset back to where the value has no effect
- * @param {import("./use-history").Steps} props.steps
- * @param {() => void} props.onUndo
- * @param {() => void} props.onRedo
+ * @param {(value: number) => void} [props.onReset] back to where the value has no effect
+ * @param {import("./use-history").Steps} [props.steps]
+ * @param {() => void} [props.onUndo]
+ * @param {() => void} [props.onRedo]
+ * @param {boolean} [props.only] nothing else on the screen sets this value, so the arrow keys
+ *   take larger steps, and the smallest with Shift
+ * @param {string} [props.region] makes it a landmark with this name
+ * @param {import("react").ReactNode} [props.aside] beside the number, instead of the steps
  * @param {import("react").ReactNode} props.children the choices under the fine scale
  */
 export function Instrument({
@@ -37,9 +44,12 @@ export function Instrument({
   onChanged,
   onStep,
   onReset,
-  steps,
+  steps = NO_STEPS,
   onUndo,
   onRedo,
+  only = false,
+  region,
+  aside,
   children,
 }) {
   const { key, title, label, scale, max, value, on } = held;
@@ -69,6 +79,7 @@ export function Instrument({
 
   /** @param {"rail" | "tape"} kind @param {(element: HTMLElement) => number} pxPerUnit */
   const dragOptions = (kind, pxPerUnit) => ({
+    target: key,
     value,
     min: scale.min,
     max,
@@ -106,7 +117,7 @@ export function Instrument({
   return (
     <section
       ref={rootRef}
-      aria-label="In hand"
+      aria-label={region}
       className="instrument"
       data-unlit={on ? undefined : ""}
     >
@@ -116,6 +127,7 @@ export function Instrument({
           <output data-part="number" aria-live="off" className="say-number" />
         </div>
         <div className="say-steps">
+          {aside}
           {canReset && (
             <button type="button" className="say-rest" onClick={() => onReset(scale.rest)}>
               {scale.restName}
@@ -157,11 +169,11 @@ export function Instrument({
       <canvas data-part="fan" aria-hidden="true" className="fan" />
       <div className="tape" onWheel={handleWheel} {...tape}>
         <RangeInput
-          label={`${label}, fine`}
+          label={only ? label : `${label}, fine`}
           scale={scale}
           max={max}
           value={value}
-          fine
+          fine={!only}
           onChange={onStep}
         />
         <canvas data-part="tape" aria-hidden="true" />

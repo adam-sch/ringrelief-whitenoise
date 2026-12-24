@@ -34,6 +34,18 @@ async function applyState(engine, state, onError) {
 }
 
 /**
+ * @param {{ id: string, reason: string }[]} failed
+ * @returns {string | null} e.g. "Ocean waves could not be loaded: no connection"
+ */
+function describeFailed(failed) {
+  if (failed.length === 0) return null;
+  const { id, reason } = failed.at(-1);
+  const what =
+    failed.length === 1 ? SOUNDS.find((sound) => sound.id === id).label : `${failed.length} sounds`;
+  return `${what} could not be loaded: ${reason}`;
+}
+
+/**
  * @returns {{ mix: unknown } | null} null when the address holds no mix link; `mix` is
  *   null when it does but the mix can't be read
  */
@@ -72,9 +84,12 @@ export function useMixer() {
   const [state, dispatchAction] = useReducer(mixerReducer, undefined, () =>
     loadMixerState(storage),
   );
-  const [error, setError] = useState(/** @type {string | null} */ (null));
-  /** Whether the error is about a recording, which can be loaded again. */
-  const [canReload, setCanReload] = useState(false);
+  const [problem, setProblem] = useState(/** @type {string | null} */ (null));
+  /** Recordings that could not be loaded, with the reason; they can be loaded again. */
+  const [failed, setFailed] = useState(/** @type {{ id: string, reason: string }[]} */ ([]));
+  // One that has been turned off since is no problem any more.
+  const missing = failed.filter(({ id }) => state.sounds[id].enabled);
+  const error = problem ?? describeFailed(missing);
   /** @type {import("react").RefObject<ReturnType<typeof createAudioEngine> | null>} */
   const engineRef = useRef(null);
   /** When the sleep timer stops playback (a Date.now() timestamp), or null if it's off. */
@@ -104,12 +119,12 @@ export function useMixer() {
       return;
     }
     engine.setVolumeCap(volumeCap ?? 1); // before syncing, which may start playback
-    applyState(engine, state, setError);
+    applyState(engine, state, setProblem);
   }, [state, volumeCap]);
 
   function clearError() {
-    setError(null);
-    setCanReload(false);
+    setProblem(null);
+    setFailed([]);
   }
 
   function reloadFailedSounds() {
@@ -118,7 +133,7 @@ export function useMixer() {
       return;
     }
     clearError(); // it comes back if they fail again
-    applyState(engine, state, setError);
+    applyState(engine, state, setProblem);
   }
 
   // Back online: try the recordings that could not be loaded again.
@@ -347,17 +362,17 @@ export function useMixer() {
         onInterruption: () => dispatch({ type: "pause" }),
         onInterruptionEnd: () => interruptionEndRef.current(),
         onChannelError: (id, cause) => {
-          const label = SOUNDS.find((sound) => sound.id === id)?.label ?? id;
-          setError(`${label} could not be loaded: ${cause.message}`);
-          setCanReload(true);
+          setFailed((others) => [
+            ...others.filter((other) => other.id !== id),
+            { id, reason: cause.message },
+          ]);
         },
       });
       await engineRef.current.init();
       clearError();
       dispatch({ type: "play" });
     } catch (cause) {
-      setError(`Audio could not start: ${cause.message}`);
-      setCanReload(false);
+      setProblem(`Audio could not start: ${cause.message}`);
     }
   }
 
@@ -374,12 +389,13 @@ export function useMixer() {
     dismissError: clearError,
     /** Loads the recordings that failed again; undefined when the error is about something
      * else, which pressing Play tries again. */
-    reloadFailedSounds: canReload
-      ? () => {
-          clearError(); // also when the failed sound has been turned off since
-          reloadFailedSounds();
-        }
-      : undefined,
+    reloadFailedSounds:
+      problem === null && missing.length > 0
+        ? () => {
+            clearError(); // also when the failed sound has been turned off since
+            reloadFailedSounds();
+          }
+        : undefined,
     stars,
     changeStars: (change) => {
       changeStars(change);
@@ -403,7 +419,13 @@ export function useMixer() {
     setSoundWidth: (id, width) => dispatch({ type: "setSoundWidth", id, width }),
     setSoundTone: (id, tone) => dispatch({ type: "setSoundTone", id, tone }),
     setSoundShift: (id, shift) => dispatch({ type: "setSoundShift", id, shift }),
-    notchOthersAt: (frequency) => dispatch({ type: "notchOthersAt", frequency }),
+    /** Replaces the filters of the other sounds, so it can be taken back. */
+    notchOthersAt: (frequency) => {
+      const undo = { mix: toMix(state), mixName };
+      dispatch({ type: "notchOthersAt", frequency });
+      const summary = `The other sounds have a notch at ${Math.round(frequency)} Hz.`;
+      setRecent({ kind: "notched", source: "saved", name: null, missing: 0, summary, undo });
+    },
     sleepEndsAt,
     startSleepTimer,
     cancelSleepTimer,

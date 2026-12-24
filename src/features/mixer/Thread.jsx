@@ -1,50 +1,53 @@
 import { INSET_PX } from "./dial-view";
 import { RangeInput } from "./RangeInput";
 import { SCALES, snapToScale } from "./scales";
+import { Strand } from "./Strand";
 import { useDrag } from "./use-drag";
 
 /**
- * A level as a thread across the whole screen, as long and as thick as it is loud. A tap
- * takes it in hand without changing it; a drag anywhere on it takes it in hand and sets it.
+ * A level on the home screen: a name, a quiet number and a slack thread with a bead. A tap
+ * opens it without changing it; a drag anywhere on it opens it and sets it in one movement.
  *
  * @param {object} props
+ * @param {string} props.id
  * @param {string} props.label for screen readers, e.g. "Brown noise level"
  * @param {string} props.name shown
+ * @param {string} [props.detail] shown quietly beside the name
  * @param {number} props.value percent
  * @param {number} [props.max] percent
- * @param {string} [props.text] shown instead of the percentage
- * @param {boolean} props.held
  * @param {string} [props.className]
- * @param {() => void} props.onHold
+ * @param {boolean} [props.steady] doesn't move with the drift
+ * @param {() => void} props.onOpen
  * @param {(dragging: "thread" | null) => void} props.onDragging
  * @param {(value: number) => void} props.onChange
  * @param {(from: number, to: number) => void} props.onChanged after a drag
  * @param {(value: number) => void} props.onStep a change by key, in one step
- * @param {import("react").ReactNode} [props.children] beside the name
  */
 export function Thread({
+  id,
   label,
   name,
+  detail,
   value,
   max = SCALES.level.max,
-  text = SCALES.level.text(value),
-  held,
   className = "",
-  onHold,
+  steady = false,
+  onOpen,
   onDragging,
   onChange,
   onChanged,
   onStep,
-  children,
 }) {
+  const text = SCALES.level.text(value);
   const drag = useDrag({
+    target: id,
     value,
     min: SCALES.level.min,
     max,
     pxPerUnit: (element) => (element.clientWidth - 2 * INSET_PX) / SCALES.level.max,
     snap: (next, from) => snapToScale(SCALES.level, next, from),
     onStart: () => {
-      onHold();
+      onOpen();
       onDragging("thread");
     },
     onMove: onChange,
@@ -58,10 +61,9 @@ export function Thread({
     // The range input inside is what the keyboard and screen readers use.
     <div
       className={`thread ${className}`}
-      data-held={held ? "" : undefined}
-      data-limited={max < SCALES.level.max ? "" : undefined}
-      onClick={onHold}
-      style={{ "--loud": value / SCALES.level.max, "--limit": max / SCALES.level.max }}
+      data-thread={id}
+      onClick={onOpen}
+      onKeyDown={(event) => event.key === "Enter" && onOpen()}
       {...drag}
     >
       <RangeInput
@@ -70,23 +72,20 @@ export function Thread({
         max={max}
         value={value}
         text={text}
-        onChange={(next) => {
-          onHold();
-          onStep(next);
-        }}
-        onFocus={onHold}
+        onChange={onStep}
       />
-      <div className="thread-words">
+      <span className="thread-words">
         <span className="thread-name">{name}</span>
-        {children}
+        {detail && <span className="thread-detail">{detail}</span>}
         <span aria-hidden="true" className="thread-value">
           {text}
         </span>
-      </div>
-      <div aria-hidden="true" className="strand">
-        <div className="strand-line" />
-        <div className="strand-fill" />
-      </div>
+      </span>
+      <Strand
+        id={steady ? undefined : id}
+        level={value / SCALES.level.max}
+        limit={max / SCALES.level.max}
+      />
     </div>
   );
 }

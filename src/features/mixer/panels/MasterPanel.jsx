@@ -14,7 +14,7 @@ import { Panel } from "./Panel";
  */
 export function MasterPanel({ open, onClose, cap, volume, onSet, onRemove }) {
   return (
-    <Panel open={open} title="Maximum volume" onClose={onClose} fit="picture">
+    <Panel open={open} title="Maximum volume" back="Back" onClose={onClose}>
       <p className="panel-figure">{cap === null ? "Off" : describeVolume(cap)}</p>
       <p className="panel-note">
         The master volume can&apos;t be set higher than this. It is kept on this device only.

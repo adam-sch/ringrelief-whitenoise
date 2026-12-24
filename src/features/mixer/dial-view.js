@@ -189,6 +189,8 @@ export function createDialView(root) {
     context.lineWidth = 1;
     for (let i = 0; i <= FAN_LINES; i++) {
       const across = i / FAN_LINES - 0.5;
+      const value = middle + (across * w) / scale.px;
+      if (value < scale.min - 1e-6 || value > scale.max + 1e-6) continue; // no rail up there
       // The middle lines are the strongest, so the fan melts into the sky at its sides.
       context.globalAlpha = 0.6 - Math.abs(across) * 0.7;
       context.beginPath();

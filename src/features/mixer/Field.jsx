@@ -1,6 +1,5 @@
-import { useEffect, useEffectEvent, useLayoutEffect, useRef } from "react";
+import { useLayoutEffect, useRef } from "react";
 import { SOUNDS } from "@/data/sounds";
-import { MASTER } from "./facets";
 import { rowHeight } from "./row-height";
 import { Thread } from "./Thread";
 import { usePresence } from "./use-presence";
@@ -10,22 +9,17 @@ const ORDER = SOUNDS.map((sound) => sound.id);
 /** Matches the time a thread takes to close up in loom.css. */
 const LEAVE_MS = 600;
 
-/** How often the threads follow the drift, ms; CSS eases between two looks. */
-const BREATHE_MS = 500;
-
 /**
- * The mix as a picture: one thread for every sound that is on, sharing the height.
+ * The mix: one slack thread for every sound that is on, sharing the height.
  *
  * @param {object} props
- * @param {string[]} props.ids the sounds to show
+ * @param {string[]} props.ids the sounds that are on
  * @param {import("./mixer-state").MixerState} props.state
- * @param {import("./facets").Held} props.held
- * @param {(held: import("./facets").Held) => void} props.onHold
+ * @param {(id: string) => void} props.onOpen
  * @param {(id: string) => object} props.bind the drag and change handlers of a sound's level
- * @param {() => Record<string, number>} props.readDrift
  * @param {() => void} props.onPick opens the sounds
  */
-export function Field({ ids, state, held, onHold, bind, readDrift, onPick }) {
+export function Field({ ids, state, onOpen, bind, onPick }) {
   const listRef = useRef(/** @type {HTMLUListElement | null} */ (null));
   const rows = usePresence(ids, ORDER, LEAVE_MS);
 
@@ -47,29 +41,6 @@ export function Field({ ids, state, held, onHold, bind, readDrift, onPick }) {
     return () => observer.disconnect();
   }, [count, isEmpty]);
 
-  // The threads swell and thin with the drift that is really playing, read from the audio
-  // engine. Written to the elements directly: it is only for show, so React needn't render.
-  const breathe = useEffectEvent(() => {
-    if (document.hidden) return;
-    const levels = readDrift();
-    for (const row of listRef.current?.children ?? []) {
-      row.style.setProperty("--drift", String(levels[row.dataset.id] ?? 1));
-    }
-  });
-  const drifting = state.drift && state.playing;
-  useEffect(() => {
-    if (!drifting) return;
-    const timer = setInterval(() => breathe(), BREATHE_MS);
-    return () => clearInterval(timer);
-  }, [drifting]);
-
-  // Keep what is in hand in view when there are more threads than fit.
-  useEffect(() => {
-    if (held.id === MASTER) return;
-    const row = listRef.current?.querySelector(`[data-id="${CSS.escape(held.id)}"]`);
-    row?.scrollIntoView({ block: "nearest", behavior: "smooth" });
-  }, [held.id]);
-
   if (isEmpty) {
     return (
       <div className="field field-empty">
@@ -86,41 +57,18 @@ export function Field({ ids, state, held, onHold, bind, readDrift, onPick }) {
       {rows.map(({ id, leaving }) => {
         const sound = SOUNDS.find((entry) => entry.id === id);
         const settings = state.sounds[id];
-        const level = Number((settings.volume * 100).toFixed(6));
-        const isHeld = held.id === id;
         return (
-          <li
-            key={id}
-            data-id={id}
-            className="row"
-            data-leaving={leaving ? "" : undefined}
-            data-off={settings.enabled ? undefined : ""}
-            inert={leaving}
-          >
+          <li key={id} className="row" data-leaving={leaving ? "" : undefined} inert={leaving}>
             <Thread
+              id={id}
               label={`${sound.label} level`}
               name={sound.label}
-              value={level}
-              text={settings.enabled ? undefined : "Off"}
-              held={isHeld}
-              onHold={() => onHold({ id, facet: "level" })}
+              detail={sound.kind === "tone" ? `${Math.round(settings.frequency)} Hz` : undefined}
+              value={Number((settings.volume * 100).toFixed(6))}
+              steady={settings.steady}
+              onOpen={() => onOpen(id)}
               {...bind(id)}
-            >
-              {sound.kind === "tone" && (
-                <button
-                  type="button"
-                  aria-pressed={isHeld && held.facet === "frequency"}
-                  aria-label={`Pitch, ${Math.round(settings.frequency)} Hz`}
-                  className="thread-pitch"
-                  onClick={(event) => {
-                    event.stopPropagation(); // the thread around it would take the level
-                    onHold({ id, facet: "frequency" });
-                  }}
-                >
-                  {Math.round(settings.frequency)} Hz
-                </button>
-              )}
-            </Thread>
+            />
           </li>
         );
       })}

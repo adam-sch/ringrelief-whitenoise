@@ -17,9 +17,9 @@ export function moonSet(endsAt, now) {
 }
 
 /**
- * The moon in the header. It rocks a little, slowly, and over the last hour of the sleep
- * timer it sinks and turns from amber to ember: a clock that needs no reading. Setting or
- * cancelling a timer moves it there gently (the transitions in sky.css).
+ * The moon, drawn behind Play and Pause. It breathes and rocks a little while something plays,
+ * and over the last hour of the sleep timer it wanes and sinks: a clock that needs no
+ * reading. Setting or cancelling a timer moves it there gently (the transitions in sky.css).
  *
  * @param {{ endsAt: number | null }} props
  */
@@ -37,28 +37,12 @@ export function Moon({ endsAt }) {
   }, [endsAt]);
 
   return (
-    <div aria-hidden="true" className="moon" style={{ "--set": moonSet(endsAt, now).toFixed(3) }}>
-      <svg viewBox="0 0 48 48">
-        <defs>
-          <linearGradient id="moon-amber" x2="0" y2="1">
-            <stop stopColor="#cfa055" />
-            <stop offset="0.55" stopColor="#be8d42" />
-            <stop offset="1" stopColor="#b8692f" />
-          </linearGradient>
-          <linearGradient id="moon-ember" x2="0" y2="1">
-            <stop stopColor="#b8692f" />
-            <stop offset="1" stopColor="#8a4423" />
-          </linearGradient>
-          <mask id="moon-shadow">
-            <rect width="48" height="48" fill="white" />
-            <circle cx="35" cy="12" r="20.5" fill="black" />
-          </mask>
-        </defs>
-        <g mask="url(#moon-shadow)">
-          <circle cx="23" cy="25" r="22" fill="url(#moon-amber)" />
-          <circle cx="23" cy="25" r="22" fill="url(#moon-ember)" className="moon-ember" />
-        </g>
-      </svg>
-    </div>
+    <span aria-hidden="true" className="moon" style={{ "--set": moonSet(endsAt, now).toFixed(3) }}>
+      <i className="moon-halo" />
+      <i className="moon-disc">
+        <i className="moon-shade" />
+      </i>
+      <i className="moon-rim" />
+    </span>
   );
 }
