@@ -187,6 +187,19 @@ describe("Mixer", () => {
       expect(saved().sounds["brown-noise"].volume).toBe(0.46);
     });
 
+    it("stays on the home screen when a drag on a thread was a scroll after all", () => {
+      const { page } = setUp(stored);
+      const thread = strip(page.level("Pure tone"));
+      const at = (clientX, clientY) => ({ clientX, clientY, pointerId: 1, isPrimary: true });
+      fireEvent.pointerDown(thread, { ...at(200, 10), button: 0 });
+      fireEvent.pointerMove(thread, at(214, 12));
+      expect(page.isHome()).toBe(false);
+      fireEvent.pointerMove(thread, at(216, 60));
+
+      expect(page.isHome()).toBe(true);
+      expect(page.level("Pure tone")).toHaveAttribute("aria-valuetext", "4.2%");
+    });
+
     it("goes back and forward one drag at a time, for each value on its own", async () => {
       const { user, page } = setUp(stored);
       drag(screen.getByTestId("rail"), 40);
@@ -679,6 +692,22 @@ describe("Mixer", () => {
 
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     await waitFor(() => expect(contexts[0].bufferSources).toHaveLength(1));
+  });
+
+  it("forgets a failed recording that was turned off, once it loads", async () => {
+    const fetch = vi.fn(async () => Promise.reject(new Error("no connection")));
+    vi.stubGlobal("fetch", fetch);
+    const { page } = setUp();
+    await page.toggle(RAIN);
+    await page.click("Play");
+    await screen.findByRole("alert");
+
+    await page.toggle(RAIN);
+    fetch.mockResolvedValue({ ok: true, arrayBuffer: async () => new ArrayBuffer(8) });
+    await page.toggle(RAIN);
+
+    await waitFor(() => expect(contexts[0].bufferSources).toHaveLength(1));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
   it("tries a recording that failed to load again once back online", async () => {

@@ -19,6 +19,7 @@ import { useDrag } from "./use-drag";
  * @param {boolean} [props.steady] doesn't move with the drift
  * @param {boolean} [props.opened] it is the one that is open, or was the last to be
  * @param {() => void} props.onOpen
+ * @param {() => void} props.onGiveUp the drag that opened it was none
  * @param {(dragging: "thread" | null) => void} props.onDragging
  * @param {(value: number) => void} props.onChange
  * @param {(from: number, to: number) => void} props.onChanged after a drag
@@ -35,6 +36,7 @@ export function Thread({
   steady = false,
   opened = false,
   onOpen,
+  onGiveUp,
   onDragging,
   onChange,
   onChanged,
@@ -55,7 +57,9 @@ export function Thread({
     onMove: onChange,
     onEnd: (from, to) => {
       onDragging(null);
-      if (from !== null) onChanged(from, to);
+      if (from === null)
+        onGiveUp(); // it was a scroll after all
+      else onChanged(from, to);
     },
   });
 

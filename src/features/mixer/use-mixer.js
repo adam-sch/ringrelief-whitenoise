@@ -87,8 +87,10 @@ export function useMixer() {
   const [problem, setProblem] = useState(/** @type {string | null} */ (null));
   /** Recordings that could not be loaded, with the reason; they can be loaded again. */
   const [failed, setFailed] = useState(/** @type {{ id: string, reason: string }[]} */ ([]));
-  // One that has been turned off since is no problem any more.
-  const missing = failed.filter(({ id }) => state.sounds[id].enabled);
+  // One that has been turned off since is no problem any more, and starts afresh when it is
+  // turned on again. Forgotten while rendering, so the message is never shown in between.
+  const missing = failed.filter(({ id }) => state.sounds[id]?.enabled);
+  if (missing.length < failed.length) setFailed(missing);
   const error = problem ?? describeFailed(missing);
   /** @type {import("react").RefObject<ReturnType<typeof createAudioEngine> | null>} */
   const engineRef = useRef(null);

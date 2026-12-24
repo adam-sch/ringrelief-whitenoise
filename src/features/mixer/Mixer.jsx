@@ -207,7 +207,7 @@ export default function Mixer({ status }) {
   /** The handlers of a level's thread. @param {string} id */
   function bindLevel(id) {
     const { onChange, onChanged, onStep } = setters(id, "level");
-    return { onChange, onChanged, onStep, onDragging: setDragging };
+    return { onChange, onChanged, onStep, onGiveUp: goHome, onDragging: setDragging };
   }
 
   /** @param {string} id */
