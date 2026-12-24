@@ -33,9 +33,11 @@ Owner tags: **[You]** = Adam · **[Claude]** = Claude Code · **[Both]** = needs
 
 ## Now
 
-- [ ] **[You]** Choose among the five design concepts, or name the parts to combine (decision 37): https://claude.ai/artifact/PkBdtVmvgsysYMq8oxdXH8
-      (private). Sources and the brief: `~/.local/share/ringrelief-sounds/concepts/` on hamhub. Two rounds done, with a
-      design critique and measured finger tests in between; the last round holds exact values in all five
+- [ ] **[You]** Choose among the three Loom versions (Thread, Ribbon, Swatch), or name the parts to combine (decision 38):
+      https://claude.ai/artifact/PkBdtVmvgsysYMq8oxdXH8 (private). Sources and briefs: `~/.local/share/ringrelief-sounds/concepts/`
+      on hamhub (`l1`–`l3.html`, `BRIEF-LOOM.md`). Two rounds with a critique between them; touch was only simulated.
+      Known gaps: Thread has one-step undo and its fan holds still during a drag; Ribbon's master has no fan;
+      Swatch's master has no fine scale
 - [ ] **[You]** Try on the phone: the new sliders, the drift controls, a call or alarm interrupting playback, and whether levels sound as before
 - [ ] **[You]** Listen first to these loops, which measurements flagged (nobody has listened): `crickets-montenegro-beach` (sudden wave jumps), `fan-airplane-beijing-moscow` (probable voices), `wind-basement` (buzzer-like bursts), `heartbeat-61` (one beat repeated)
 - [ ] **[You]** Then these, which have events that could wake a sleeper: `thunder-storm`, `purr-loud`, `claude-fireplace`, `ocean-almeria`, `thunder-distant-storm`, `wind-cactus`, `thunder-country`
