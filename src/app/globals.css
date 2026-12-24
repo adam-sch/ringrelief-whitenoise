@@ -6,8 +6,8 @@
 /*
  * Theme: "Loom" (docs/PLAN.md §7, decision 39), a night sky over deep pine. Sounds are
  * sage threads, words are linen, and amber marks only what is in hand. The app is used
- * while falling asleep, so nothing is bright (0.42 relative luminance at most, and only
- * in thin shapes and words), nothing flashes, and everything changes slowly. Tailwind v4
+ * while falling asleep, so nothing is bright (0.42 relative luminance at most, except
+ * for one off-white number or icon at a time), nothing flashes, and everything changes slowly. Tailwind v4
  * reads the tokens below (@theme).
  */
 :root {
@@ -16,6 +16,8 @@
   /* The top of the sky; also the phone's browser bar (layout.jsx). */
   --sky: #121916;
   --foreground: #b1aa99;
+  /* Off-white, for the one thing that matters most on a screen: the big number, Play. */
+  --ivory: #d3ccba;
   /* Names and labels at rest; 5:1 on the page. */
   --muted: #969889;
   /* Raised surfaces: panels and the fine scale. */
@@ -33,6 +35,8 @@
   --danger: #c08775;
   /* What is in hand, starred sounds, the moon. */
   --star: #be8d42;
+  /* Moonrise orange: amber warms into it, never the other way round. */
+  --ember: #c4713a;
   /* Space between the screen edge and words. Threads and sliders ignore it. */
   --edge: 20px;
   --ease-calm: cubic-bezier(0.4, 0.05, 0.2, 1);
@@ -54,6 +58,8 @@
   --color-chip-on-ink: var(--chip-on-ink);
   --color-danger: var(--danger);
   --color-star: var(--star);
+  --color-ember: var(--ember);
+  --color-ivory: var(--ivory);
   --font-sans: var(--font-figtree), Roboto, system-ui, sans-serif;
 }
 
