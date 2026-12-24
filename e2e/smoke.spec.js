@@ -18,13 +18,38 @@ test.afterEach(() => {
   expect(problems).toEqual([]);
 });
 
-/** Turns a sound on by its chip in the Sounds list. */
-async function turnOn(page, name) {
+/** Opens a panel with its key at the bottom. */
+async function openPanel(page, key, title) {
   await page
-    .getByRole("region", { name: "Sounds" })
-    .getByRole("button", { name, exact: true })
+    .getByRole("navigation", { name: "Controls" })
+    .getByRole("button", { name: key, exact: true })
     .click();
+  const panel = page.getByRole("dialog", { name: title });
+  await expect(panel).toBeVisible();
+  return panel;
 }
+
+/** Closes the open panel and waits until it is gone. */
+async function closePanel(panel) {
+  await panel.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(panel).toBeHidden();
+}
+
+/** Turns sounds on in the Sounds panel, then closes it. */
+async function turnOn(page, ...names) {
+  const panel = await openPanel(page, "Sounds", "Sounds");
+  await panel.getByRole("button", { name: "All", exact: true }).click();
+  for (const name of names) {
+    const row = panel.getByRole("switch", { name, exact: true });
+    await row.click();
+    await expect(row).toBeChecked();
+  }
+  await closePanel(panel);
+}
+
+/** The threads of the sounds that are on. */
+const threads = (page) =>
+  page.getByRole("list", { name: "Sounds that are on" }).getByRole("slider");
 
 const playbackState = (page) => page.evaluate(() => navigator.mediaSession.playbackState);
 
@@ -32,16 +57,19 @@ test("loads with the mixer and credits", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "ringrelief", level: 1 })).toBeVisible();
   await expect(page.getByRole("button", { name: "Play" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "On now (0)" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Sound credits" })).toBeVisible();
+  await expect(page.getByText("No sounds are on.")).toBeVisible();
+
+  const sounds = await openPanel(page, "Sounds", "Sounds");
+  const credits = sounds.getByRole("heading", { name: "Sound credits" });
+  await credits.scrollIntoViewIfNeeded();
+  await expect(credits).toBeInViewport();
 });
 
 test("plays generated noise and a recording", async ({ page }) => {
   await page.goto("/");
   const loop = page.waitForResponse((response) => response.url().includes("/sounds/"));
-  await turnOn(page, "Pink noise");
-  await turnOn(page, "Steady spring rain in a city");
-  await expect(page.getByRole("heading", { name: "On now (2)" })).toBeVisible();
+  await turnOn(page, "Pink noise", "Steady spring rain in a city");
+  await expect(threads(page)).toHaveCount(2);
 
   await page.getByRole("button", { name: "Play" }).click();
   expect((await loop).status()).toBe(200);
@@ -53,25 +81,31 @@ test("plays generated noise and a recording", async ({ page }) => {
   await expect.poll(() => playbackState(page)).toBe("paused");
 });
 
-test("sliders move by the distance dragged, and scrolling over one leaves it alone", async ({
+test("sliders move by the distance dragged, and swiping up over one leaves it alone", async ({
   page,
   context,
 }) => {
   await page.goto("/");
   await turnOn(page, "Pink noise");
-  const volume = page
-    .getByRole("region", { name: "Pink noise" })
-    .getByRole("slider", { name: "Volume" });
-  const track = volume.locator("..");
-  await track.scrollIntoViewIfNeeded();
   const { width } = page.viewportSize();
-  expect(await track.boundingBox()).toMatchObject({ x: 0, width });
+  const instrument = page.getByRole("region", { name: "In hand" });
+  const level = page.getByRole("slider", { name: "Pink noise level", exact: true });
+  const thread = level.locator("..");
+  const rail = page.getByTestId("rail");
+  const fineScale = instrument
+    .getByRole("slider", { name: "Pink noise level, fine" })
+    .locator("..");
+  for (const track of [thread, rail, fineScale]) {
+    const box = await track.boundingBox();
+    expect(box.x).toBeCloseTo(0, 0);
+    expect(box.width).toBeCloseTo(width, 0);
+  }
 
   // Real touches, so the browser decides between scrolling and dragging as on a phone.
   const touchscreen = await context.newCDPSession(page);
-  async function swipe(dx, dy, beforeLifting = async () => {}) {
+  async function swipe(track, dx, dy) {
     const box = await track.boundingBox();
-    const start = { x: width / 4, y: box.y + box.height / 2 };
+    const start = { x: width / 2 - dx / 2, y: box.y + box.height / 2 };
     const send = (type, touchPoints) =>
       touchscreen.send("Input.dispatchTouchEvent", { type, touchPoints });
     await send("touchStart", [start]);
@@ -79,69 +113,92 @@ test("sliders move by the distance dragged, and scrolling over one leaves it alo
       const at = { x: start.x + (dx * step) / 10, y: start.y + (dy * step) / 10 };
       await send("touchMove", [at]);
     }
-    await beforeLifting();
     await send("touchEnd", []);
   }
-  const level = async () => Number(await volume.inputValue());
+  const value = async () => Number(await level.inputValue());
+  const start = await value();
 
-  await swipe(width / 4, 0);
-  await expect.poll(level).toBeGreaterThan(65);
-  expect(await level()).toBeLessThan(80);
+  await swipe(thread, width / 4, 0);
+  await expect.poll(value).toBeGreaterThan(start + 15);
+  const afterThread = await value();
+  expect(afterThread).toBeLessThan(start + 30);
 
-  await swipe(-width / 8, 0, () => expect(page.getByText("10× finer")).toBeVisible());
-  await expect(page.getByText("10× finer")).toBeHidden();
+  await swipe(rail, -width / 4, 0);
+  await expect.poll(value).toBeLessThan(afterThread - 15);
+  const afterRail = await value();
+  expect(afterRail).toBeGreaterThan(afterThread - 30);
 
-  const before = await level();
-  const scrollY = () => page.evaluate(() => window.scrollY);
-  const scrolledFrom = await scrollY();
-  await swipe(12, -200);
-  await expect.poll(scrollY).toBeGreaterThan(scrolledFrom);
-  expect(await level()).toBe(before);
+  // The same distance on the fine scale is a small part of that.
+  await swipe(fineScale, width / 4, 0);
+  await expect.poll(value).not.toBe(afterRail);
+  const afterFine = await value();
+  expect(Math.abs(afterFine - afterRail)).toBeLessThan(8);
+
+  for (const track of [thread, rail, fineScale]) {
+    await swipe(track, 12, -200);
+    await swipe(track, 12, 200);
+  }
+  // Long enough for a change or a scroll to show.
+  await page.waitForTimeout(500);
+  expect(await value()).toBe(afterFine);
+
+  const screen = await page.evaluate(() => {
+    window.scrollTo(0, 500);
+    const { scrollHeight, scrollWidth, clientHeight, clientWidth } = document.documentElement;
+    return {
+      y: window.scrollY,
+      tall: scrollHeight > clientHeight,
+      wide: scrollWidth > clientWidth,
+    };
+  });
+  expect(screen).toEqual({ y: 0, tall: false, wide: false });
 });
 
-test("browses every sound in the sheet", async ({ page }) => {
+test("browses every sound in the panel", async ({ page }) => {
+  const name = "Night insects (Lebanon)";
   await page.goto("/");
-  const night = page.getByRole("group", { name: /Crickets and night insects/ });
-  await night.getByRole("button", { name: /more Crickets and night insects sounds/ }).click();
-  const sheet = page.getByRole("dialog", { name: "All sounds" });
-  await expect(sheet).toBeVisible();
+  const sounds = await openPanel(page, "Sounds", "Sounds");
+  const row = sounds.getByRole("switch", { name });
+  await expect(row).toBeHidden(); // it opens on the starred sounds
 
-  await sheet.getByRole("searchbox", { name: "Search sounds" }).fill("lebanon");
-  await sheet.getByRole("switch", { name: "Night insects (Lebanon)" }).click();
-  await sheet
-    .getByRole("button", { name: "Show Night insects (Lebanon) on the main screen" })
-    .click();
-  await sheet.getByRole("button", { name: "Done" }).click();
-  await expect(sheet).toBeHidden();
+  await sounds.getByRole("searchbox", { name: "Search sounds" }).fill("lebanon");
+  await row.click();
+  await expect(row).toBeChecked();
+  await sounds.getByRole("button", { name: `Star ${name}` }).click();
+  await closePanel(sounds);
+  await expect(threads(page)).toHaveCount(1);
 
-  await expect(night.getByRole("button", { name: "Night insects (Lebanon)" })).toHaveAttribute(
-    "aria-pressed",
-    "true",
-  );
-  await expect(page.getByRole("heading", { name: "On now (1)" })).toBeVisible();
-  // Starred, so it stays on the main screen after a reload even though it's off by then.
-  await page.getByRole("button", { name: "Turn off Night insects (Lebanon)" }).click();
+  // Starred, so it is offered first after a reload even though it's off by then.
+  await page.getByRole("button", { name: `Turn off ${name}` }).click();
   await page.reload();
-  await expect(night.getByRole("button", { name: "Night insects (Lebanon)" })).toBeVisible();
+  await expect(page.getByText("No sounds are on.")).toBeVisible();
+  await openPanel(page, "Sounds", "Sounds");
+  await expect(row).toBeVisible();
+  await expect(row).not.toBeChecked();
 });
 
 test("keeps settings and saved mixes across a reload", async ({ page }) => {
   await page.goto("/");
   await turnOn(page, "Brown noise");
-  await page.getByLabel("Mix name").fill("Evening");
-  await page.getByRole("button", { name: "Save current mix" }).click();
+  const mixes = await openPanel(page, "Mixes", "Saved mixes");
+  await mixes.getByLabel("Mix name").fill("Evening");
+  await mixes.getByRole("button", { name: "Save current mix" }).click();
+  await expect(mixes.getByRole("button", { name: "Load Evening" })).toBeVisible();
 
   await page.reload();
-  await expect(page.getByRole("heading", { name: "On now (1)" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Load Evening" })).toBeVisible();
+  await expect(threads(page)).toHaveCount(1);
+  await expect(page.getByRole("slider", { name: "Brown noise level", exact: true })).toBeVisible();
+  await openPanel(page, "Mixes", "Saved mixes");
+  await expect(mixes.getByRole("button", { name: "Load Evening" })).toBeVisible();
 });
 
 test("opens a shared mix link in another browser", async ({ page, context, browser }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.goto("/");
-  await turnOn(page, "White noise");
-  await turnOn(page, "Pure tone");
-  await page.getByRole("button", { name: "Copy link to current mix" }).click();
+  await turnOn(page, "White noise", "Pure tone");
+  const mixes = await openPanel(page, "Mixes", "Saved mixes");
+  await mixes.getByRole("button", { name: "Copy link to current mix" }).click();
+  await expect(mixes.getByText(/^Link copied/)).toBeVisible();
   const link = await page.evaluate(() => navigator.clipboard.readText());
   expect(link).toContain("#mix=");
 
@@ -151,7 +208,7 @@ test("opens a shared mix link in another browser", async ({ page, context, brows
   await otherPage.goto(link);
   const banner = otherPage.getByRole("region", { name: "Shared mix" });
   await banner.getByRole("button", { name: "Load it" }).click();
-  await expect(otherPage.getByRole("heading", { name: "On now (2)" })).toBeVisible();
+  await expect(threads(otherPage)).toHaveCount(2);
   await expect(otherPage).toHaveURL(/\/$/);
   await other.close();
 });
@@ -173,8 +230,7 @@ test("works offline after the first visit", async ({ page, context }) => {
 
   await page.reload();
   await expect(page.getByRole("heading", { name: "ringrelief", level: 1 })).toBeVisible();
-  await turnOn(page, "Pink noise");
-  await turnOn(page, "Ocean waves");
+  await turnOn(page, "Pink noise", "Ocean waves");
   await page.getByRole("button", { name: "Play" }).click();
   await expect(page.getByRole("button", { name: "Pause" })).toBeVisible();
   await expect.poll(() => playbackState(page)).toBe("playing");
