@@ -85,11 +85,14 @@ export function useMixer() {
   const [mixName, setMixName] = useState(/** @type {string | null} */ (null));
   /** The most the master volume can be set to on this device, or null for no limit. */
   const [volumeCap, setVolumeCap] = useState(() => loadVolumeCap(storage));
+  /** Counts loaded mixes, so that steps back to values of another mix can be forgotten. */
+  const [mixCount, setMixCount] = useState(0);
 
   /** @param {import("./mixer-state").MixerAction} action */
   function dispatch(action) {
     // Any change to the mix makes an open offer to undo stale.
     if (action.type !== "play" && action.type !== "pause") setRecent(null);
+    if (action.type === "loadMix") setMixCount((count) => count + 1);
     dispatchAction(action);
   }
 
@@ -364,6 +367,9 @@ export function useMixer() {
 
   return {
     state,
+    mixCount,
+    /** Where gentle drift has each sound now, as a gain per sound id; empty before Play. */
+    readDrift: () => (engineRef.current?.isInitialized ? engineRef.current.driftLevels() : {}),
     error,
     dismissError: clearError,
     /** Loads the recordings that failed again; undefined when the error is about something

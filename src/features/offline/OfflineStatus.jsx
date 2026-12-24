@@ -33,7 +33,7 @@ export function OfflineStatus({ enabled = process.env.NODE_ENV === "production" 
     return null;
   }
   return (
-    <p role="status" className="ml-auto text-xs text-muted">
+    <p role="status" className="text-muted">
       {offlineLabel(progress)}
     </p>
   );

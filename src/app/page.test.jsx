@@ -1,14 +1,18 @@
-import { render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { render, screen, waitFor } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
 import HomePage from "./page";
 
-// The mixer is client-only and covered by its own tests.
-vi.mock("@/features/mixer/ClientMixer", () => ({ default: () => null }));
+const mainHeading = () => screen.getByRole("heading", { level: 1, name: "ringrelief" });
 
 describe("HomePage", () => {
-  it("renders the app name as the main heading", () => {
+  // The mixer renders in the browser only, so the name has to be there before it as well.
+  it("renders the app name as the main heading, before and after the mixer arrives", async () => {
     render(<HomePage />);
+    expect(mainHeading()).toBeInTheDocument();
 
-    expect(screen.getByRole("heading", { level: 1, name: "ringrelief" })).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Play" })).toBeInTheDocument(), {
+      timeout: 5000,
+    });
+    expect(mainHeading()).toBeInTheDocument();
   });
 });

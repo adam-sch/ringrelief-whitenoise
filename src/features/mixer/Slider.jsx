@@ -182,6 +182,8 @@ export function Slider({
         "--at": position(value),
         "--from": Math.min(position(value), position(origin)),
         "--to": Math.max(position(value), position(origin)),
+        // From the lowest value, the filled part comes in from the edge of the screen.
+        "--lead": origin === min ? "var(--slider-inset)" : "0px",
       }}
     >
       <input

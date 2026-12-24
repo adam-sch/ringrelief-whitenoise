@@ -44,6 +44,28 @@ describe("syncEngine", () => {
     expect(engine.hasChannel("pink-noise")).toBe(false);
   });
 
+  it("tells the engine whether a new sound joins the others or replaces one", () => {
+    const pink = apply(createInitialState(), { type: "toggleSound", id: "pink-noise" });
+    syncEngine(engine, pink);
+    const addChannel = vi.spyOn(engine, "addChannel");
+
+    const both = apply(pink, { type: "toggleSound", id: "white-noise" });
+    syncEngine(engine, both);
+    expect(addChannel).toHaveBeenLastCalledWith("white-noise", expect.anything(), {
+      replaces: false,
+    });
+
+    const brown = apply(
+      both,
+      { type: "toggleSound", id: "white-noise" },
+      { type: "toggleSound", id: "brown-noise" },
+    );
+    syncEngine(engine, brown);
+    expect(addChannel).toHaveBeenLastCalledWith("brown-noise", expect.anything(), {
+      replaces: true,
+    });
+  });
+
   it("passes tone frequency through, on creation and on change", () => {
     const on = apply(createInitialState(), { type: "toggleSound", id: "tone" });
     syncEngine(engine, on);
@@ -186,7 +208,10 @@ describe("syncEngine", () => {
 
     syncEngine(engine, on, sounds);
 
-    expect(addChannel).toHaveBeenCalledWith("loud", expect.objectContaining({ gainDb: -7.5 }));
+    expect(addChannel.mock.calls[0].slice(0, 2)).toEqual([
+      "loud",
+      expect.objectContaining({ gainDb: -7.5 }),
+    ]);
     expect(addChannel.mock.calls[1][1].gainDb).toBeUndefined();
   });
 

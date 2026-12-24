@@ -1,0 +1,704 @@
+/*
+ * Panels over the mixer (src/features/mixer/panels/), and the notices above the mix.
+ * Plain words on the night: a word is a button, amber is what is chosen, ivory is the
+ * one main thing. No boxes.
+ */
+@layer components {
+  .panel {
+    position: absolute;
+    inset: 0;
+    z-index: 20;
+    display: flex;
+    flex-direction: column;
+    font-size: 1.0625rem;
+    line-height: 1.35;
+    color: var(--foreground);
+    opacity: 0;
+    visibility: hidden;
+    translate: 0 18px;
+    /* Out quickly and in slowly, so two panels' words are never on top of each other. */
+    transition:
+      opacity 240ms var(--ease-calm),
+      translate var(--duration-sheet) var(--ease-calm),
+      visibility 0s var(--duration-sheet);
+  }
+
+  /* The sky goes on behind the words, dimmed; what the panel covers has faded away. */
+  .panel::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: rgb(20 26 22 / 0.62);
+    mask-image: linear-gradient(transparent, #000 72px calc(100% - 40px), transparent);
+  }
+
+  /* On a wide window it has sides, and those melt away too. */
+  @media (width >= 48rem) {
+    .panel::before {
+      inset-inline: -4rem;
+      mask-image:
+        linear-gradient(transparent, #000 72px calc(100% - 40px), transparent),
+        linear-gradient(90deg, transparent, #000 5rem calc(100% - 5rem), transparent);
+      mask-composite: intersect;
+    }
+  }
+
+  .panel[data-open] {
+    opacity: 1;
+    visibility: visible;
+    translate: 0 0;
+    transition-duration: var(--duration-sheet), var(--duration-sheet), 0s;
+    transition-delay: 180ms, 120ms, 0s;
+  }
+
+  .panel-top {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: space-between;
+    padding: 6px calc(var(--edge) - 14px) 0 var(--edge);
+  }
+
+  .panel-top h2 {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 1.1875rem;
+    font-weight: 500;
+    color: var(--ivory);
+    outline: none;
+  }
+
+  /* Its children keep to the edge; sliders reach through it to both sides of the screen. */
+  .panel-body {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    min-height: 0;
+    padding-inline: var(--edge);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
+  }
+
+  .panel-body:has(.panel-scroll) {
+    overflow: hidden;
+  }
+
+  .panel .slider {
+    margin-inline: calc(var(--edge) * -1);
+  }
+
+  .panel :is(label, output) {
+    font-size: 1.0625rem;
+  }
+
+  .panel output {
+    color: var(--ivory);
+  }
+
+  .panel-scroll {
+    flex: 1 1 0;
+    min-height: 0;
+    margin-inline: calc(var(--edge) * -1);
+    padding: 0 var(--edge) 32px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
+    mask-image: linear-gradient(transparent, #000 10px calc(100% - 32px), transparent);
+  }
+
+  /* ---- words ---- */
+
+  .panel-word {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    min-width: 44px;
+    min-height: 46px;
+    padding: 0 14px;
+    font-size: 1.0625rem;
+    color: var(--muted);
+    white-space: nowrap;
+    cursor: pointer;
+  }
+
+  .panel-word:disabled {
+    opacity: 0.45;
+    cursor: default;
+  }
+
+  .panel-word-main {
+    color: var(--ivory);
+  }
+
+  .panel-word[aria-pressed="true"],
+  .panel-word:has(input:checked) {
+    color: var(--star);
+    font-weight: 500;
+  }
+
+  /* Lines its text up with the text around it. */
+  .panel-word-start {
+    align-self: flex-start;
+    justify-content: flex-start;
+    margin-left: -14px;
+    white-space: normal;
+    text-align: left;
+  }
+
+  .panel-words {
+    display: flex;
+    flex-wrap: wrap;
+    margin-inline: -14px;
+  }
+
+  /* A hover ring suits a box, not a word. Touch screens would keep it after a tap. */
+  :is(.panel, .notices) button:not(:disabled):hover {
+    box-shadow: none;
+  }
+
+  @media (hover: hover) {
+    :is(.panel, .notices) .panel-word:not(:disabled, [aria-pressed="true"]):hover {
+      color: var(--ivory);
+    }
+  }
+
+  .panel :is(button, label, input, summary):is(:focus-visible, :has(:focus-visible)) {
+    outline: 2px solid var(--muted);
+    outline-offset: -3px;
+    border-radius: 8px;
+  }
+
+  .panel-note {
+    display: block;
+    padding-block: 4px 8px;
+    font-size: 1rem;
+    line-height: 1.4;
+    color: var(--muted);
+  }
+
+  .panel-note:empty {
+    display: none;
+  }
+
+  .panel-figure {
+    font-size: 2.75rem;
+    font-weight: 500;
+    line-height: 3.5rem;
+    letter-spacing: -0.01em;
+    font-variant-numeric: tabular-nums;
+    color: var(--ivory);
+  }
+
+  .panel-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-right: -14px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* What appears inside an open panel fades in. */
+  .panel-arrive {
+    transition: opacity var(--duration-sheet) var(--ease-calm);
+  }
+
+  @starting-style {
+    .panel-arrive {
+      opacity: 0;
+    }
+  }
+
+  /* A line that is a switch: its words on the left, its state on the right. */
+  .panel-switch {
+    display: flex;
+    gap: 16px;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    min-height: 48px;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .panel-state {
+    flex: none;
+    color: var(--muted);
+    transition: color var(--duration-calm) var(--ease-calm);
+  }
+
+  [aria-checked="true"] > .panel-state {
+    color: var(--star);
+    font-weight: 500;
+  }
+
+  .hold .panel-switch {
+    transition: color var(--duration-calm) var(--ease-calm);
+  }
+
+  .hold-value {
+    flex: none;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .hold .panel-switch[aria-pressed="true"] {
+    color: var(--star);
+  }
+
+  /* Only a line to write on. */
+  .panel-field {
+    width: 100%;
+    min-width: 0;
+    height: 46px;
+    font-size: 1.0625rem;
+    color: var(--ivory);
+    background-color: transparent;
+    border-bottom: 1px solid var(--fill);
+  }
+
+  .panel-field::placeholder {
+    color: var(--muted);
+    opacity: 1;
+  }
+
+  .panel-field:focus-visible {
+    outline: none !important;
+    border-color: var(--star);
+    border-radius: 0 !important;
+  }
+
+  /* ---- sleep timer: the moon over the slider ---- */
+
+  .night-arc {
+    position: relative;
+    height: 96px;
+    margin: 8px calc(var(--edge) * -1) 0;
+    flex: none;
+    transition: opacity var(--duration-sheet) var(--ease-calm);
+  }
+
+  .night-arc > svg {
+    width: 100%;
+    height: 100%;
+  }
+
+  .night-arc polyline {
+    fill: none;
+    stroke: var(--rail);
+    stroke-width: 1.5;
+    stroke-dasharray: 1 7;
+    stroke-linecap: round;
+    vector-effect: non-scaling-stroke;
+  }
+
+  /* The stretch of night ahead. */
+  .night-arc .night-arc-ahead {
+    stroke: var(--ember);
+    stroke-width: 2;
+    clip-path: inset(0 calc(100% - var(--at) * 100%) 0 0);
+    transition: clip-path 300ms ease-out;
+  }
+
+  .night-arc-moon {
+    position: absolute;
+    top: 0;
+    left: calc(14px + var(--at) * (100% - 28px));
+    width: 30px;
+    height: 30px;
+    margin: -15px;
+    translate: 0 var(--lift);
+    fill: var(--star);
+    transition:
+      translate 300ms ease-out,
+      left 300ms ease-out,
+      opacity var(--duration-sheet) var(--ease-calm);
+  }
+
+  .night-arc[data-off] .night-arc-moon {
+    opacity: 0.35;
+  }
+
+  /* ---- gentle drift ---- */
+
+  .drift-wave {
+    height: 60px;
+    margin: 6px calc(var(--edge) * -1);
+    flex: none;
+    overflow: hidden;
+    opacity: 0.6;
+    transition: opacity var(--duration-sheet) var(--ease-calm);
+    mask-image: linear-gradient(90deg, transparent, #000 15% 85%, transparent);
+  }
+
+  .drift-wave[data-on] {
+    opacity: 1;
+  }
+
+  .drift-wave svg {
+    animation: drift-wave var(--pace) linear infinite;
+  }
+
+  .drift-wave path {
+    fill: none;
+    stroke: var(--fill);
+    stroke-width: 3;
+    stroke-linecap: round;
+    transform: scaleY(calc(0.15 + var(--height) * 1.9)) skewX(var(--lean));
+    transform-origin: 0 50%;
+    transition:
+      transform var(--duration-sheet) var(--ease-calm),
+      stroke var(--duration-sheet) var(--ease-calm);
+  }
+
+  .drift-wave[data-on] path {
+    stroke: var(--ember);
+  }
+
+  @keyframes drift-wave {
+    from {
+      transform: translateX(calc(var(--wave) * -1));
+    }
+  }
+
+  /* ---- sounds ---- */
+
+  .sounds {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .views {
+    display: flex;
+    flex: none;
+    margin: 4px calc(var(--edge) * -1) 0;
+    padding-inline: calc(var(--edge) - 14px);
+    overflow-x: auto;
+    scrollbar-width: none;
+    mask-image: linear-gradient(90deg, transparent, #000 14px calc(100% - 28px), transparent);
+  }
+
+  .panel-scroll h3 {
+    padding-top: 18px;
+    font-size: 1rem;
+    color: var(--muted);
+  }
+
+  .panel-scroll section:first-child h3 {
+    padding-top: 10px;
+  }
+
+  /* Rows out of sight are not laid out or painted, which keeps the long list quick. */
+  .sound-row {
+    position: relative;
+    display: flex;
+    align-items: stretch;
+    margin-inline: calc(var(--edge) * -1) -12px;
+    padding-left: var(--edge);
+    content-visibility: auto;
+    contain-intrinsic-height: auto 60px;
+  }
+
+  .sound-switch {
+    display: flex;
+    flex: 1 1 0;
+    gap: 12px;
+    align-items: center;
+    justify-content: space-between;
+    min-width: 0;
+    min-height: 60px;
+    padding-block: 8px;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .sound-switch[aria-checked="true"] {
+    color: var(--ivory);
+  }
+
+  /* A sound that is on gets its thread. */
+  .sound-row::after {
+    content: "";
+    position: absolute;
+    right: 12px;
+    bottom: 2px;
+    left: 0;
+    height: 3px;
+    border-radius: 0 2px 2px 0;
+    background-image: linear-gradient(90deg, var(--ember), var(--star));
+    scale: 0 1;
+    transform-origin: 0 50%;
+    opacity: 0;
+    transition:
+      scale 900ms var(--ease-calm),
+      opacity 900ms var(--ease-calm);
+  }
+
+  .sound-row:has([aria-checked="true"])::after {
+    scale: 1 1;
+    opacity: 0.8;
+  }
+
+  .sound-words {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .sound-plus {
+    font-size: 1.5rem;
+    line-height: 1;
+  }
+
+  .sound-credit {
+    font-size: 1rem;
+    line-height: 1.3;
+    color: var(--muted);
+  }
+
+  .star {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 48px;
+  }
+
+  .star svg {
+    width: 22px;
+    height: 22px;
+    fill: transparent;
+    stroke: var(--muted);
+    stroke-width: 1.5;
+    stroke-linejoin: round;
+    transition:
+      fill var(--duration-sheet) var(--ease-calm),
+      stroke var(--duration-sheet) var(--ease-calm),
+      rotate 900ms var(--ease-calm);
+  }
+
+  .star[aria-pressed="true"] svg {
+    fill: var(--star);
+    stroke: var(--star);
+    rotate: 90deg;
+  }
+
+  /* ---- saved mixes ---- */
+
+  .mix-form {
+    display: flex;
+    gap: 4px;
+    align-items: center;
+    margin-right: -14px;
+    padding-block: 6px 10px;
+  }
+
+  .mix {
+    position: relative;
+    margin-inline: calc(var(--edge) * -1);
+  }
+
+  .mix-load {
+    display: block;
+    width: 100%;
+    padding: 12px 0 16px;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .mix-name {
+    display: block;
+    padding: 0 104px 8px var(--edge);
+    overflow: hidden;
+    font-size: 1.125rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .mix-load[aria-current] .mix-name {
+    font-weight: 500;
+    color: var(--ivory);
+  }
+
+  .mix-loaded {
+    font-weight: 400;
+    color: var(--star);
+  }
+
+  .mix-delete {
+    position: absolute;
+    top: 1px;
+    right: calc(var(--edge) - 14px);
+  }
+
+  .swatch {
+    display: block;
+  }
+
+  /* As on the mixer: as long and as thick as it is loud. */
+  .swatch-thread {
+    display: block;
+    width: calc(11px + var(--level) * (100% - 22px));
+    height: calc(3px + var(--level) * 7px);
+    margin-block: 0 5px;
+    border-radius: 0 5px 5px 0;
+    background-color: var(--fill);
+    transition: background-color var(--duration-sheet) var(--ease-calm);
+  }
+
+  .mix-load[aria-current] .swatch-thread {
+    background-color: var(--star);
+    background-image: linear-gradient(90deg, var(--ember), var(--star));
+  }
+
+  .swatch-names {
+    display: block;
+    padding: 4px var(--edge) 0;
+    font-size: 1rem;
+    color: var(--muted);
+  }
+
+  .mix-extra {
+    padding-top: 10px;
+  }
+
+  .recent {
+    margin-right: -14px;
+  }
+
+  .notice .recent {
+    margin-right: 0;
+  }
+
+  /* The credits at the end of the sounds. */
+  .panel-scroll details {
+    margin-top: 20px;
+    font-size: 1rem !important; /* over the utility class it has */
+  }
+
+  /* ---- one sound ---- */
+
+  .exact {
+    display: flex;
+    gap: 4px;
+    align-items: center;
+    min-height: 48px;
+    margin-right: -14px;
+  }
+
+  .exact label {
+    margin-right: auto;
+  }
+
+  .exact .panel-field {
+    width: 4.5rem;
+    text-align: right;
+    appearance: textfield;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .exact .panel-field::-webkit-inner-spin-button {
+    display: none;
+  }
+
+  .exact .panel-word {
+    font-size: 1.375rem;
+    color: var(--foreground);
+  }
+
+  .choice {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    margin-right: -14px;
+  }
+
+  .choice legend {
+    float: left;
+    margin-right: auto;
+  }
+
+  .filter-curve {
+    display: block;
+    width: calc(100% + var(--edge) * 2);
+    height: 44px;
+    margin-inline: calc(var(--edge) * -1);
+  }
+
+  .filter-curve polyline {
+    fill: none;
+    stroke: var(--ember);
+    stroke-width: 2;
+    stroke-linejoin: round;
+    vector-effect: non-scaling-stroke;
+  }
+
+  .finder h3 {
+    color: var(--foreground);
+  }
+
+  .finder strong {
+    font-weight: 500;
+    color: var(--ivory);
+  }
+
+  .finder-steps {
+    display: flex;
+    gap: 6px;
+    padding-block: 10px;
+  }
+
+  .finder-steps span {
+    flex: 1;
+    height: 3px;
+    border-radius: 2px;
+    background-color: var(--rail);
+    transition: background-color 900ms var(--ease-calm);
+  }
+
+  .finder-steps [data-done] {
+    background-color: var(--star);
+  }
+
+  /* ---- notices ---- */
+
+  .notices {
+    padding-inline: var(--edge);
+    font-size: 1rem;
+  }
+
+  .notice {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    margin-right: -14px;
+    transition: opacity var(--duration-sheet) var(--ease-calm);
+  }
+
+  .notice > p {
+    flex: 1 1 8rem;
+    min-width: 0;
+    padding-block: 4px;
+    overflow-wrap: anywhere;
+  }
+
+  .notice-problem > p {
+    color: var(--danger);
+  }
+
+  @starting-style {
+    .notice {
+      opacity: 0;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .drift-wave svg {
+    animation: none;
+  }
+}

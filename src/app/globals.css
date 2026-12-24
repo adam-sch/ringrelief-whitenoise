@@ -1,41 +1,48 @@
 @import "tailwindcss";
+@import "./styles/loom.css";
+@import "./styles/panels.css";
+@import "./styles/sky.css";
 
 /*
- * Theme: "Pine night" (docs/PLAN.md §7, decision 27). A deep forest green rather than
- * the midnight blue of most sleep apps, linen text, soft sage accents, a faint linen
- * weave, and borders that shade from pine to moss. Everything changes slowly, since
- * the app is used while falling asleep. For the same reason nothing is bright: text stays
- * at 0.46 relative luminance or less, larger fills far below that. Tailwind v4 reads the tokens below (@theme).
+ * Theme: "Loom" (docs/PLAN.md §7, decision 39), a night sky over deep pine. Sounds are
+ * sage threads, words are linen, and amber marks only what is in hand. The app is used
+ * while falling asleep, so nothing is bright (0.42 relative luminance at most, except
+ * for one off-white number or icon at a time), nothing flashes, and everything changes slowly. Tailwind v4
+ * reads the tokens below (@theme).
  */
 :root {
   color-scheme: dark;
-  --background: #161c18;
-  --foreground: #b9b5a6;
-  /* Secondary text; 5:1 on a card. */
-  --muted: #8f9486;
-  --card: #1d2520;
+  --background: #171e19;
+  /* The top of the sky; also the phone's browser bar (layout.jsx). */
+  --sky: #121916;
+  --foreground: #b1aa99;
+  /* Off-white, for the one thing that matters most on a screen: the big number, Play. */
+  --ivory: #d3ccba;
+  /* Names and labels at rest; 5:1 on the page. */
+  --muted: #969889;
+  /* Raised surfaces: panels and the fine scale. */
+  --card: #1e2620;
   --line: #34423a;
+  /* The empty part of a thread, and tick marks. */
+  --rail: #4a5349;
   /* Thin lines only: focus rings and the border of what is selected. */
   --accent: #7f9a7b;
-  /* Filled parts of controls, and borders that must stand out: 3:1 on a card. */
+  /* Filled parts of controls, and borders that must stand out: 3:1 on a panel. */
   --fill: #5f785d;
   --knob: #161c18;
-  /* The empty part of a slider. */
-  --rail: #4a5b50;
   --chip-on: #2f4236;
   --chip-on-ink: #b9b5a6;
   --danger: #c08775;
-  /* Starred sounds: the moon's amber. */
-  --star: #b5843f;
-  /* Card borders shade along this ramp. */
-  --ramp-start: #2c3a31;
-  --ramp-mid: #46604f;
-  --ramp-end: #7e8f6a;
-  --thread: rgb(228 224 210 / 0.022);
-  /* Slow, calm transitions for color changes. */
-  --ease-calm: cubic-bezier(0.4, 0, 0.2, 1);
-  --duration-calm: 900ms;
-  /* The sound browser sheet slides a little quicker than colors fade. */
+  /* What is in hand, starred sounds, the moon. */
+  --star: #be8d42;
+  /* Moonrise orange: amber warms into it, never the other way round. */
+  --ember: #c4713a;
+  /* Space between the screen edge and words. Threads and sliders ignore it. */
+  --edge: 20px;
+  --ease-calm: cubic-bezier(0.4, 0.05, 0.2, 1);
+  /* Taking something in hand, colors changing. */
+  --duration-calm: 420ms;
+  /* Panels, and things that come and go. */
   --duration-sheet: 600ms;
 }
 
@@ -51,9 +58,9 @@
   --color-chip-on-ink: var(--chip-on-ink);
   --color-danger: var(--danger);
   --color-star: var(--star);
-  --color-ramp-mid: var(--ramp-mid);
-  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
-  --font-display: var(--font-fraunces), Georgia, serif;
+  --color-ember: var(--ember);
+  --color-ivory: var(--ivory);
+  --font-sans: var(--font-figtree), Roboto, system-ui, sans-serif;
 }
 
 @layer base {
@@ -64,12 +71,20 @@
     border-color: var(--line);
   }
 
+  /* The glow around the moon and the knot goes past the edges of a phone. The browser hands
+     the first of these to the viewport, where it alone would still widen the page, so the body
+     needs its own. */
+  html,
   body {
+    overflow-x: clip;
+  }
+
+  /* On html, not body: the night sky lies between the two (sky.css). */
+  html {
     background-color: var(--background);
-    /* A faint linen weave. */
-    background-image:
-      repeating-linear-gradient(0deg, var(--thread) 0 1px, transparent 1px 4px),
-      repeating-linear-gradient(90deg, var(--thread) 0 1px, transparent 1px 5px);
+  }
+
+  body {
     color: var(--foreground);
     font-family: var(--font-sans);
   }
@@ -77,7 +92,6 @@
   h1,
   h2,
   h3 {
-    font-family: var(--font-display);
     font-weight: 500;
   }
 
@@ -91,9 +105,12 @@
     transition-duration: var(--duration-calm);
   }
 
-  button:not(:disabled):hover,
-  summary:hover {
-    box-shadow: 0 0 0 4px rgb(157 187 152 / 0.12);
+  /* Touch screens keep "hover" on whatever was tapped last, so only for a mouse. */
+  @media (hover: hover) {
+    button:not(:disabled):hover,
+    summary:hover {
+      color: var(--ivory);
+    }
   }
 
   :focus-visible {
@@ -117,38 +134,6 @@
 }
 
 @layer components {
-  /* A card whose 1px border shades along the ramp (a gradient border keeps the radius). */
-  .card {
-    border: 1px solid transparent;
-    border-radius: 1rem;
-    background:
-      linear-gradient(var(--card), var(--card)) padding-box,
-      linear-gradient(160deg, var(--ramp-start), var(--ramp-mid) 55%, var(--ramp-end)) border-box;
-  }
-
-  /* The Playback bar stays in view, unless the screen is too short to spare the room. */
-  @media (height >= 36rem) {
-    .pinned {
-      position: sticky;
-      top: 0;
-      z-index: 10;
-    }
-
-    /* Keep what the keyboard moves to clear of it (11rem tall). */
-    html:has(.pinned) {
-      scroll-padding-top: 11.5rem;
-    }
-  }
-
-  /* On a phone, a card that holds sliders runs edge to edge, so they can too. */
-  @media (width < 48rem) {
-    .card-wide {
-      margin-inline: -1rem;
-      border-inline-width: 0;
-      border-radius: 0;
-    }
-  }
-
   /*
    * A slider (src/features/mixer/Slider.jsx). It reaches through the 1rem gutter around
    * it to both screen edges. `--at`, `--from` and `--to` are positions from 0 to 1.
@@ -184,37 +169,40 @@
     content: "";
     position: absolute;
     top: 50%;
-    height: 6px;
-    border-radius: 3px;
+    height: 3px;
     translate: 0 -50%;
   }
 
   .slider-rail::before {
-    inset-inline: 0;
+    /* On past the handle's last stops, to both edges of the screen. */
+    inset-inline: calc(var(--slider-inset) * -1);
+    height: 1.5px;
     background-color: var(--rail);
   }
 
   .slider-fill {
-    left: calc(var(--from) * 100%);
+    left: calc(var(--from) * 100% - var(--lead));
     right: calc((1 - var(--to)) * 100%);
-    background-color: var(--fill);
+    background: linear-gradient(90deg, #7d4524, var(--ember) 45%, var(--star));
   }
 
   .slider-handle {
     position: absolute;
     top: 50%;
     left: calc(var(--at) * 100%);
-    width: 22px;
-    height: 22px;
-    border-radius: 9999px;
+    /* The same knot as in the instrument. */
+    width: 18px;
+    height: 18px;
+    border-radius: 4px;
     translate: -50% -50%;
-    background-color: var(--star);
-    box-shadow: 0 0 0 4px var(--background);
-    transition: box-shadow var(--duration-sheet) var(--ease-calm);
+    rotate: 45deg;
+    background: linear-gradient(135deg, #d09c4c, var(--ember));
+    box-shadow: 0 0 22px 6px rgb(196 113 58 / 0.14);
+    transition: scale 300ms var(--ease-calm);
   }
 
   .slider[data-dragging] .slider-handle {
-    box-shadow: 0 0 0 6px rgb(181 132 63 / 0.25);
+    scale: 1.15;
   }
 
   .slider:has(input:focus-visible) {
@@ -242,120 +230,6 @@
     line-height: 1;
     color: var(--muted);
   }
-
-  /*
-   * The sound browser: a modal <dialog> that slides up from the bottom. Opening and
-   * closing both animate: `display` and `overlay` transition discretely so the dialog
-   * stays visible until the slide ends, and @starting-style gives the opening frame.
-   */
-  .sheet {
-    margin: auto auto 0;
-    padding: 0;
-    width: 100%;
-    max-width: 48rem;
-    height: 88dvh;
-    max-height: 88dvh;
-    border-bottom-width: 0;
-    border-radius: 1.25rem 1.25rem 0 0;
-    color: var(--foreground);
-    box-shadow: 0 -12px 40px rgb(0 0 0 / 0.35);
-    translate: 0 100%;
-    transition-property: translate, overlay, display;
-    transition-duration: var(--duration-sheet);
-    transition-timing-function: var(--ease-calm);
-    transition-behavior: allow-discrete;
-  }
-
-  .sheet[open] {
-    translate: 0 0;
-  }
-
-  .sheet::backdrop {
-    background-color: rgb(10 14 12 / 0);
-    transition-property: background-color, overlay, display;
-    transition-duration: var(--duration-sheet);
-    transition-timing-function: var(--ease-calm);
-    transition-behavior: allow-discrete;
-  }
-
-  .sheet[open]::backdrop {
-    background-color: rgb(10 14 12 / 0.6);
-  }
-
-  @starting-style {
-    .sheet[open] {
-      translate: 0 100%;
-    }
-
-    .sheet[open]::backdrop {
-      background-color: rgb(10 14 12 / 0);
-    }
-  }
-
-  /* Keep the page behind still while the sheet is open. */
-  html:has(.sheet[open]) {
-    overflow: hidden;
-  }
-
-  /* An on/off switch: a 44px tap target around a small track and knob. */
-  .switch {
-    position: relative;
-    flex-shrink: 0;
-    width: 3.5rem;
-    height: 2.75rem;
-  }
-
-  .switch::before,
-  .switch::after {
-    content: "";
-    position: absolute;
-    top: 50%;
-    border-radius: 9999px;
-    transition-property: background-color, border-color, left;
-    transition-duration: var(--duration-calm);
-    transition-timing-function: var(--ease-calm);
-  }
-
-  .switch::before {
-    left: 0.25rem;
-    width: 3rem;
-    height: 1.75rem;
-    translate: 0 -50%;
-    border: 1px solid var(--line);
-  }
-
-  .switch::after {
-    left: 0.5rem;
-    width: 1.125rem;
-    height: 1.125rem;
-    translate: 0 -50%;
-    background-color: var(--muted);
-  }
-
-  .switch[aria-checked="true"]::before {
-    background-color: var(--fill);
-    border-color: var(--fill);
-  }
-
-  .switch[aria-checked="true"]::after {
-    left: 1.875rem;
-    background-color: var(--knob);
-  }
-}
-
-/* The logo's moon rises a few pixels and settles again, slowly. */
-@keyframes moon-rise {
-  0%,
-  100% {
-    transform: translateY(4px);
-  }
-  50% {
-    transform: translateY(-5px);
-  }
-}
-
-.moon-rise {
-  animation: moon-rise 14s ease-in-out infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {

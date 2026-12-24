@@ -56,6 +56,9 @@ export function syncEngine(engine, state, sounds = SOUNDS) {
     engine.removeFailedChannels(); // each Play tries recordings that failed to load again
   }
 
+  // Another mix was loaded: a slow start would leave a gap between the two.
+  const replaces = sounds.some(({ id }) => engine.hasChannel(id) && !state.sounds[id].enabled);
+
   for (const sound of sounds) {
     const settings = state.sounds[sound.id];
     const hasChannel = engine.hasChannel(sound.id);
@@ -63,7 +66,7 @@ export function syncEngine(engine, state, sounds = SOUNDS) {
     if (!settings.enabled) {
       if (hasChannel) engine.removeChannel(sound.id);
     } else if (!hasChannel) {
-      engine.addChannel(sound.id, toChannelSpec(sound, settings));
+      engine.addChannel(sound.id, toChannelSpec(sound, settings), { replaces });
     } else {
       engine.setChannelVolume(sound.id, settings.volume);
       engine.setChannelBalance(sound.id, settings.balance);

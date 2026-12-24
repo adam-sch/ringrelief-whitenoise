@@ -57,7 +57,8 @@ rejected, and never leave either only in a chat.
   can't import from `src/`). See `docs/decisions/0001-noise-worklet-in-public.md`.
 - Record significant technical decisions as short ADRs in `docs/decisions/`.
 - Tailwind v4, configured in `src/app/globals.css` (`@theme`). No `tailwind.config.js`.
-  The theme is "Pine night" (PLAN §7, decision 27). It is used in the dark while falling
+  The theme is "Loom" (PLAN §7, decisions 39 and 40); each part of the screen has its
+  own file in `src/app/styles/`. It is used in the dark while falling
   asleep: nothing bright, no flashes, slow transitions, sliders the full screen width.
 - Tests are colocated as `*.test.js` / `*.test.jsx` (Vitest + React Testing Library). Query by role/label,
   not by class or test id.
@@ -70,3 +71,11 @@ rejected, and never leave either only in a chat.
   Media Session).
 - Audio parameter changes must ramp (`setTargetAtTime` etc.) — never set `.value`
   directly on a playing node (causes clicks).
+
+<!-- BEGIN:nextjs-agent-upgrade -->
+
+## Next.js upgrade reminders
+
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+
+<!-- END:nextjs-agent-upgrade -->

@@ -5,6 +5,7 @@ import {
   MASTER_RISE_TIME_CONSTANT,
   NOISE_WORKLET_URL,
   RAMP_TIME_CONSTANT,
+  SOUND_RISE_TIME_CONSTANT,
 } from "./constants";
 import { createDrift } from "./drift";
 import { createLimiter } from "./limiter";
@@ -424,8 +425,10 @@ export function createAudioEngine({
    *
    * @param {string} id
    * @param {ChannelSpec} spec
+   * @param {{ replaces?: boolean }} [options] `replaces`: it takes the place of a sound that is
+   *   fading out, so it comes in as fast as that one goes
    */
-  function addChannel(id, spec) {
+  function addChannel(id, spec, { replaces = false } = {}) {
     const ctx = requireContext();
     if (channels.has(id)) {
       throw new Error(`A channel with id "${id}" already exists`);
@@ -449,7 +452,9 @@ export function createAudioEngine({
     }
     driftGain.connect(gain).connect(balance.input);
     balance.output.connect(master);
-    rampParam(ctx, gain.gain, volumeToGain(spec.volume), FADE_TIME_CONSTANT);
+    // Joining sounds that are playing already, it comes in slowly rather than startling.
+    const timeConstant = playing && !replaces ? SOUND_RISE_TIME_CONSTANT : FADE_TIME_CONSTANT;
+    rampParam(ctx, gain.gain, volumeToGain(spec.volume), timeConstant);
 
     /** @type {Channel} */
     const channel = {
@@ -669,6 +674,13 @@ export function createAudioEngine({
     /** How far and how often it moves. */
     setDriftShape: drift.setShape,
     setChannelSteady,
+    /**
+     * Where gentle drift has each sound right now, for showing it.
+     *
+     * @returns {Record<string, number>} gain per channel id; 1 is the level as set
+     */
+    driftLevels: () =>
+      Object.fromEntries(Array.from(channels, ([id, { drift }]) => [id, drift.gain.value])),
     addChannel,
     removeChannel,
     removeFailedChannels,

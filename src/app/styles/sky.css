@@ -1,0 +1,274 @@
+/*
+ * The night sky and the moon (src/features/sky/). Dark enough for a bedroom: the largest
+ * stars stay under 0.3 relative luminance, clouds far below it. Everything that moves is
+ * a transform or an opacity on its own layer, so nothing is painted again while it moves.
+ */
+.sky {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  background: linear-gradient(var(--sky), #151d19 34%, var(--background) 62%, #1c241d);
+}
+
+.sky > * {
+  position: absolute;
+}
+
+.sky-stars {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: var(--ivory);
+}
+
+.sky-warm {
+  fill: #d9a066;
+}
+
+/* Three larger stars that swell and settle very slowly. */
+.sky-twinkle {
+  top: 3.2%;
+  left: 58%;
+  width: 3px;
+  height: 3px;
+  border-radius: 9999px;
+  background: var(--ivory);
+  opacity: 0.6;
+  animation: sky-twinkle 11s ease-in-out infinite;
+}
+
+.sky-twinkle + .sky-twinkle {
+  top: 17.5%;
+  left: 44%;
+  background: #d9a066;
+  animation-duration: 17s;
+  animation-delay: -6s;
+}
+
+.sky-twinkle + .sky-twinkle + .sky-twinkle {
+  top: 27%;
+  left: 71%;
+  background: var(--ivory);
+  animation-duration: 14s;
+  animation-delay: -9s;
+}
+
+@keyframes sky-twinkle {
+  50% {
+    opacity: 0.22;
+  }
+}
+
+/* One slow, faint streak about every minute and a half; invisible the rest of the time. */
+.sky-shooting {
+  top: 9%;
+  left: 70%;
+  width: 74px;
+  height: 1px;
+  background: linear-gradient(90deg, rgb(211 204 186 / 0.5), transparent);
+  rotate: -24deg;
+  opacity: 0;
+  animation: sky-shooting 97s linear infinite;
+  animation-delay: -60s;
+}
+
+@keyframes sky-shooting {
+  0%,
+  96% {
+    opacity: 0;
+    transform: none;
+  }
+  97.2% {
+    opacity: 0.55;
+  }
+  99%,
+  100% {
+    opacity: 0;
+    transform: translateX(-190px);
+  }
+}
+
+/* The pictures repeat every 900px (make-clouds.mjs), so moving by that much is seamless. */
+.sky-clouds {
+  left: 0;
+  width: calc(100% + 900px);
+  height: 240px;
+  background-size: 900px 240px;
+  animation: sky-clouds 420s linear infinite;
+  will-change: transform;
+}
+
+.sky-clouds-far {
+  top: 1%;
+  background-image: url("../../features/sky/clouds-far.webp");
+  opacity: 0.3;
+}
+
+.sky-clouds-near {
+  bottom: 96px;
+  background-image: url("../../features/sky/clouds-near.webp");
+  opacity: 0.17;
+  animation-duration: 260s;
+  animation-direction: reverse;
+}
+
+@keyframes sky-clouds {
+  to {
+    transform: translateX(-900px);
+  }
+}
+
+/* The last orange of the evening, behind the hills. */
+.sky-afterglow {
+  inset: auto 0 0;
+  height: 300px;
+  background: linear-gradient(transparent, rgb(196 113 58 / 0.07) 45%, rgb(196 113 58 / 0.19) 78%);
+}
+
+.sky-hills {
+  inset: auto 0 0;
+  width: 100%;
+  height: 150px;
+  fill: #222d25;
+}
+
+.sky-hills path:nth-child(2) {
+  fill: #1a231d;
+}
+
+.sky-hills path:nth-child(3) {
+  fill: #131a16;
+}
+
+.sky-pines {
+  /* On the far ridge, between the words of the row in front of it. */
+  left: 51%;
+  bottom: 90px;
+  width: 39px;
+  height: 26px;
+  fill: #222d25;
+}
+
+.sky-firefly {
+  left: 17%;
+  bottom: 118px;
+  width: 7px;
+  height: 7px;
+  border-radius: 9999px;
+  background: radial-gradient(
+    rgb(214 154 74 / 0.95) 18%,
+    rgb(196 113 58 / 0.25) 45%,
+    transparent 70%
+  );
+  opacity: 0.55;
+  animation: sky-firefly 23s ease-in-out infinite;
+}
+
+.sky-firefly + .sky-firefly {
+  left: 68%;
+  bottom: 104px;
+  animation-duration: 31s;
+  animation-delay: -12s;
+}
+
+@keyframes sky-firefly {
+  0%,
+  100% {
+    opacity: 0.1;
+    transform: none;
+  }
+  20% {
+    opacity: 0.6;
+    transform: translate(14px, -10px);
+  }
+  45% {
+    opacity: 0.15;
+    transform: translate(34px, 2px);
+  }
+  70% {
+    opacity: 0.55;
+    transform: translate(12px, 9px);
+  }
+}
+
+/* Faint noise, which keeps the dark gradients from showing bands. */
+.sky-grain {
+  inset: 0;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .45 1 0 0 0 -.35'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23g)'/%3E%3C/svg%3E");
+  opacity: 0.05;
+}
+
+/* The night stands still, where it is, unless something plays. */
+html:not([data-playing]) .sky > * {
+  animation-play-state: paused;
+}
+
+/* The moon in the header. With a sleep timer it sinks and turns to ember (Moon.jsx). */
+.moon {
+  position: relative;
+  flex-shrink: 0;
+  width: 38px;
+  height: 38px;
+  transform: translateY(calc(var(--set, 0) * 9px)) scale(calc(1 - var(--set, 0) * 0.08));
+  opacity: calc(1 - var(--set, 0) * 0.4);
+  transition-property: transform, opacity;
+  transition-duration: 6s;
+  transition-timing-function: var(--ease-calm);
+}
+
+.moon::before {
+  content: "";
+  position: absolute;
+  inset: -34px;
+  border-radius: 9999px;
+  background: radial-gradient(rgb(196 113 58 / 0.2), rgb(196 113 58 / 0.06) 45%, transparent 70%);
+}
+
+.moon svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  animation: moon-rock 46s ease-in-out infinite;
+}
+
+.moon-ember {
+  opacity: var(--set, 0);
+  transition: opacity 6s var(--ease-calm);
+}
+
+html:not([data-playing]) .moon svg {
+  animation-play-state: paused;
+}
+
+@keyframes moon-rock {
+  0%,
+  100% {
+    transform: rotate(-4deg);
+  }
+  50% {
+    transform: rotate(5deg);
+  }
+}
+
+/* A mix as a constellation (Constellation.jsx). */
+.constellation {
+  fill: #c4bdab;
+}
+
+.constellation line {
+  stroke: var(--muted);
+  stroke-opacity: 0.5;
+  stroke-width: 1px;
+  vector-effect: non-scaling-stroke;
+}
+
+.constellation circle {
+  transition: r var(--duration-sheet) var(--ease-calm);
+}
+
+.constellation .constellation-lead {
+  fill: var(--star);
+}

@@ -15,6 +15,11 @@ if (typeof HTMLDialogElement !== "undefined") {
     this.dispatchEvent(new Event("close"));
   };
   Element.prototype.scrollIntoView ??= function scrollIntoView() {};
+  // jsdom draws nothing: without this it logs an error for every canvas.
+  HTMLCanvasElement.prototype.getContext = () => null;
+  // It has no Web Animations either, so tests run as if reduced motion were asked for:
+  // every glide arrives at once.
+  window.matchMedia = (query) => ({ matches: query.includes("reduced-motion"), media: query });
 }
 
 afterEach(() => {
