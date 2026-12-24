@@ -44,7 +44,8 @@ Owner tags: **[You]** = Adam · **[Claude]** = Claude Code · **[Both]** = needs
 - [x] **[Claude]** Build "One at a time" (decisions 42 and 43, ADR 0008)
 - [ ] **[You]** Approve merging pull request #40 ("One thing at a time") and deploying it with
       `ringrelief-deploy main`; version 1 stays live until then
-- [ ] **[You]** Look at the three designs and choose one, or parts to combine
+- [x] **[Claude]** A fourth design, more daring (decision 44): "The night keeper"
+- [ ] **[You]** Look at the four designs and choose one, or parts to combine
 - [ ] **[You]** Use the new design for a night on the phone and say what to change
 - [ ] **[You]** Try on the phone: the new sliders, the drift controls, a call or alarm interrupting playback, and whether levels sound as before
 - [ ] **[You]** Listen first to these loops, which measurements flagged (nobody has listened): `crickets-montenegro-beach` (sudden wave jumps), `fan-airplane-beijing-moscow` (probable voices), `wind-basement` (buzzer-like bursts), `heartbeat-61` (one beat repeated)
