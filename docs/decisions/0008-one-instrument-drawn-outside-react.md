@@ -25,7 +25,6 @@ night sky. The phone runs this all night, on battery, while it plays audio.
   playing, so the phone composites finished layers and paints nothing.
 - **The threads show the real drift.** The engine reports each sound's drift gain
   (`driftLevels()`), read twice a second while drift is playing.
-
 - **The volume limit is a stop on the scale**, not a shorter scale, so the same place always
   means the same volume.
 

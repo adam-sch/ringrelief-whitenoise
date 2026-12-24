@@ -92,7 +92,9 @@ export function Instrument({
 
   /** A mouse wheel moves the fine scale a step at a time. */
   function handleWheel(event) {
-    wheel.current += event.deltaX - event.deltaY;
+    // Firefox counts a mouse wheel in lines, about 3 for each notch.
+    const unit = event.deltaMode === WheelEvent.DOM_DELTA_LINE ? WHEEL_PX / 3 : 1;
+    wheel.current += (event.deltaX - event.deltaY) * unit;
     const stepsMoved = Math.trunc(wheel.current / WHEEL_PX);
     if (stepsMoved === 0) return;
     wheel.current -= stepsMoved * WHEEL_PX;

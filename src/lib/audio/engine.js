@@ -425,8 +425,10 @@ export function createAudioEngine({
    *
    * @param {string} id
    * @param {ChannelSpec} spec
+   * @param {{ replaces?: boolean }} [options] `replaces`: it takes the place of a sound that is
+   *   fading out, so it comes in as fast as that one goes
    */
-  function addChannel(id, spec) {
+  function addChannel(id, spec, { replaces = false } = {}) {
     const ctx = requireContext();
     if (channels.has(id)) {
       throw new Error(`A channel with id "${id}" already exists`);
@@ -451,7 +453,7 @@ export function createAudioEngine({
     driftGain.connect(gain).connect(balance.input);
     balance.output.connect(master);
     // Joining sounds that are playing already, it comes in slowly rather than startling.
-    const timeConstant = playing ? SOUND_RISE_TIME_CONSTANT : FADE_TIME_CONSTANT;
+    const timeConstant = playing && !replaces ? SOUND_RISE_TIME_CONSTANT : FADE_TIME_CONSTANT;
     rampParam(ctx, gain.gain, volumeToGain(spec.volume), timeConstant);
 
     /** @type {Channel} */

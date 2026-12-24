@@ -540,6 +540,9 @@ describe("createAudioEngine", () => {
       engine.addChannel("pink", { kind: "noise", color: "pink", volume: 1 });
 
       expect(lastChannelGain().gain.setTargetAtTime).toHaveBeenLastCalledWith(1, 0, 0.5);
+
+      engine.addChannel("brown", { kind: "noise", color: "brown", volume: 1 }, { replaces: true });
+      expect(lastChannelGain().gain.setTargetAtTime).toHaveBeenLastCalledWith(1, 0, 0.075);
     });
 
     it("fades a removed channel out before releasing its nodes", () => {
