@@ -13,13 +13,18 @@
     font-size: 1.0625rem;
     line-height: 1.35;
     color: var(--foreground);
-    /* The sky is only just there behind the words. */
-    background-color: rgb(23 30 25 / 0.95);
+    /* The sky goes on behind the words, dimmed; what the panel covers has faded away. */
+    background: linear-gradient(
+      transparent,
+      rgb(20 26 22 / 0.62) 72px calc(100% - 40px),
+      transparent
+    );
     opacity: 0;
     visibility: hidden;
     translate: 0 18px;
+    /* Out quickly and in slowly, so two panels' words are never on top of each other. */
     transition:
-      opacity var(--duration-sheet) var(--ease-calm),
+      opacity 240ms var(--ease-calm),
       translate var(--duration-sheet) var(--ease-calm),
       visibility 0s var(--duration-sheet);
   }
@@ -28,7 +33,8 @@
     opacity: 1;
     visibility: visible;
     translate: 0 0;
-    transition-delay: 0s;
+    transition-duration: var(--duration-sheet), var(--duration-sheet), 0s;
+    transition-delay: 180ms, 120ms, 0s;
   }
 
   .panel-top {

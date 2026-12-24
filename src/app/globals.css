@@ -84,7 +84,6 @@
   h1,
   h2,
   h3 {
-    font-family: var(--font-display);
     font-weight: 500;
   }
 
@@ -162,18 +161,19 @@
     content: "";
     position: absolute;
     top: 50%;
-    height: 6px;
-    border-radius: 3px;
+    height: 3px;
     translate: 0 -50%;
   }
 
   .slider-rail::before {
-    inset-inline: 0;
+    /* On past the handle's last stops, to both edges of the screen. */
+    inset-inline: calc(var(--slider-inset) * -1);
+    height: 1.5px;
     background-color: var(--rail);
   }
 
   .slider-fill {
-    left: calc(var(--from) * 100%);
+    left: calc(var(--from) * 100% - var(--lead));
     right: calc((1 - var(--to)) * 100%);
     background: linear-gradient(90deg, #7d4524, var(--ember) 45%, var(--star));
   }
@@ -182,17 +182,19 @@
     position: absolute;
     top: 50%;
     left: calc(var(--at) * 100%);
-    width: 22px;
-    height: 22px;
-    border-radius: 9999px;
+    /* The same knot as in the instrument. */
+    width: 18px;
+    height: 18px;
+    border-radius: 4px;
     translate: -50% -50%;
-    background-color: var(--star);
-    box-shadow: 0 0 0 4px var(--background);
-    transition: box-shadow var(--duration-sheet) var(--ease-calm);
+    rotate: 45deg;
+    background: linear-gradient(135deg, #d09c4c, var(--ember));
+    box-shadow: 0 0 22px 6px rgb(196 113 58 / 0.14);
+    transition: scale 300ms var(--ease-calm);
   }
 
   .slider[data-dragging] .slider-handle {
-    box-shadow: 0 0 0 6px rgb(181 132 63 / 0.25);
+    scale: 1.15;
   }
 
   .slider:has(input:focus-visible) {

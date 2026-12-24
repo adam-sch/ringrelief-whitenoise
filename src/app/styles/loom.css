@@ -85,6 +85,7 @@
 
     &[inert] {
       opacity: 0;
+      transition-duration: 240ms;
     }
   }
 

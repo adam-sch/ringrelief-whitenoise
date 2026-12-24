@@ -30,7 +30,14 @@ function TimeLeft({ endsAt }) {
     const timer = setInterval(() => setNow(Date.now()), 10_000);
     return () => clearInterval(timer);
   }, []);
-  return shortDuration(Math.max(0, Math.ceil((endsAt - now) / 60_000)));
+  const left = shortDuration(Math.max(0, Math.ceil((endsAt - now) / 60_000)));
+  return (
+    <>
+      <span className="sr-only">Timer, </span>
+      {left}
+      <span className="sr-only"> left</span>
+    </>
+  );
 }
 
 /**
