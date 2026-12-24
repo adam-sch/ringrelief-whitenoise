@@ -1,5 +1,5 @@
 import { Fragment, useId, useState } from "react";
-import { BackupControls } from "./BackupControls";
+import { BackupControls } from "./panels/BackupControls";
 import { RecentChange } from "./RecentChange";
 import { MAX_MIX_NAME_LENGTH, normalizeMixName } from "./saved-mixes";
 
