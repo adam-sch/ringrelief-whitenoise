@@ -42,6 +42,8 @@ Owner tags: **[You]** = Adam · **[Claude]** = Claude Code · **[Both]** = needs
       findings fixed
 - [x] **[Claude]** Three designers with one new design each; prototypes on the same private page
 - [x] **[Claude]** Build "One at a time" (decisions 42 and 43, ADR 0008)
+- [ ] **[You]** Approve merging pull request #40 ("One thing at a time") and deploying it with
+      `ringrelief-deploy main`; version 1 stays live until then
 - [ ] **[You]** Look at the three designs and choose one, or parts to combine
 - [ ] **[You]** Use the new design for a night on the phone and say what to change
 - [ ] **[You]** Try on the phone: the new sliders, the drift controls, a call or alarm interrupting playback, and whether levels sound as before
