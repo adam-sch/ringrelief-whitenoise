@@ -1,1 +1,694 @@
-/* The mixer screen: threads, the instrument and the keys. */
+/*
+ * The mixer screen (src/features/mixer/): threads, the instrument and the keys. One column
+ * as tall as the window, over the night sky. `--inset` is where the knot stops at the
+ * screen's edges (INSET_PX in dial-view.js).
+ */
+@layer components {
+  .loom {
+    --inset: 11px;
+    --fan: clamp(38px, calc((100dvh - 670px) * 0.36), 88px);
+    position: relative;
+    isolation: isolate;
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    max-width: 48rem;
+    height: 100dvh;
+    min-height: 32rem;
+    margin-inline: auto;
+    padding-bottom: env(safe-area-inset-bottom);
+    color: var(--muted);
+    font-size: 17px;
+    line-height: 1.3;
+    font-variant-numeric: tabular-nums;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  .loom button {
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+
+  /* ---- top: the name, or when it all stops ---- */
+  .top {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    height: 68px;
+    padding-inline: var(--edge);
+  }
+
+  .top-words {
+    display: grid;
+    margin-right: auto;
+  }
+
+  .top-words > * {
+    grid-area: 1 / 1;
+    transition: opacity var(--duration-sheet) var(--ease-calm);
+
+    @starting-style {
+      opacity: 0;
+    }
+  }
+
+  .top-words > [data-hidden] {
+    opacity: 0;
+  }
+
+  .top-stops {
+    color: var(--foreground);
+  }
+
+  .top-mix {
+    width: 44px;
+    height: 44px;
+    opacity: 0.8;
+  }
+
+  .stage,
+  .picture,
+  .behind {
+    position: relative;
+    flex: 1 1 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* ---- the picture ---- */
+  .field {
+    flex: 1 1 0;
+    min-height: 0;
+    container-type: size;
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
+    mask-image: linear-gradient(transparent, #000 10px calc(100% - 14px), transparent);
+  }
+
+  .field-empty {
+    flex-direction: row;
+    align-items: center;
+    padding-inline: var(--edge);
+  }
+
+  .field-empty button {
+    min-height: 48px;
+    padding-inline: 14px;
+    color: var(--star);
+  }
+
+  /* Every sound gets an equal share of the height, and the picture scrolls past that. */
+  .row {
+    --height: clamp(50px, calc(100cqh / var(--count)), 92px);
+    flex: none;
+    height: var(--height);
+    overflow: hidden;
+    transition:
+      height var(--duration-sheet) var(--ease-calm),
+      opacity var(--duration-sheet) var(--ease-calm);
+
+    &:first-child {
+      margin-top: auto;
+    }
+
+    &[data-leaving] {
+      height: 0;
+      opacity: 0;
+    }
+
+    @starting-style {
+      height: 0;
+      opacity: 0;
+    }
+  }
+
+  .thread {
+    position: relative;
+    height: 100%;
+    touch-action: pan-y;
+    cursor: grab;
+  }
+
+  .thread-words {
+    position: absolute;
+    inset: auto 0 calc(var(--foot, 20px) + 11px);
+    display: flex;
+    align-items: center;
+    height: 24px;
+    padding-inline: var(--edge);
+    white-space: nowrap;
+    transition: color var(--duration-calm) var(--ease-calm);
+  }
+
+  .row .thread {
+    --foot: clamp(13px, 22cqh / var(--count), 21px);
+  }
+
+  .thread-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .thread-value {
+    margin-left: auto;
+    padding-left: 12px;
+  }
+
+  .thread[data-held] .thread-words {
+    color: var(--foreground);
+  }
+
+  .thread .thread-pitch {
+    height: 48px;
+    padding-inline: 14px;
+    color: var(--foreground);
+
+    &[aria-pressed="true"] {
+      color: var(--star);
+    }
+  }
+
+  .strand {
+    position: absolute;
+    inset: auto 0 var(--foot, 20px);
+    height: 0;
+    transition: opacity var(--duration-calm) var(--ease-calm);
+  }
+
+  .strand-line {
+    position: absolute;
+    inset: -0.5px 0 auto;
+    height: 1px;
+    background: var(--rail);
+  }
+
+  .strand-fill {
+    --thick: calc(3px + 7px * var(--loud));
+    position: absolute;
+    left: 0;
+    top: calc(var(--thick) / -2);
+    width: calc(var(--inset) + (100% - 2 * var(--inset)) * var(--at));
+    height: var(--thick);
+    overflow: hidden;
+    border-radius: 0 5px 5px 0;
+    /* Louder is longer and thicker, so it needn't be as light. */
+    background: linear-gradient(90deg, #55684f, #8b9a80);
+    opacity: calc(1 - 0.4 * var(--loud));
+    transform: scaleY(var(--drift, 1));
+    transition:
+      width 500ms var(--ease-calm),
+      top 500ms var(--ease-calm),
+      height 500ms var(--ease-calm),
+      transform 1s linear,
+      opacity var(--duration-calm) var(--ease-calm);
+
+    /* Moonrise over the thread in hand; a layer of its own, since gradients don't fade. */
+    &::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(90deg, #7d4524, var(--ember) 45%, var(--star));
+      opacity: 0;
+      transition: opacity var(--duration-calm) var(--ease-calm);
+    }
+  }
+
+  .thread[data-held] .strand-fill {
+    opacity: 1;
+
+    &::after {
+      opacity: 1;
+    }
+  }
+
+  /* A finger is on it: it follows at once. */
+  .loom[data-dragging] .strand-fill {
+    transition-duration: 0s, 0s, 0s, 1s, var(--duration-calm);
+  }
+
+  .loom[data-paused] .strand-fill {
+    opacity: 0.55;
+  }
+
+  .loom[data-paused] .thread[data-held] .strand-fill {
+    opacity: 0.75;
+  }
+
+  .row[data-off] .strand-fill {
+    opacity: 0 !important;
+  }
+
+  .master {
+    --foot: 13px;
+    flex: none;
+    height: 56px;
+    margin-top: 6px;
+  }
+
+  .master .thread-words {
+    bottom: 23px;
+    color: var(--foreground);
+  }
+
+  .master .strand-fill {
+    --thick: 3px;
+    border-radius: 0;
+    overflow: visible;
+    background: #8b8c7c;
+    opacity: 1;
+  }
+
+  .master .strand-fill::before {
+    content: "";
+    position: absolute;
+    z-index: 1;
+    right: -2px;
+    top: -6.5px;
+    width: 4px;
+    height: 16px;
+    border-radius: 2px;
+    background: var(--foreground);
+  }
+
+  /* The native control under a thread or a scale: for keys and screen readers only. */
+  .range {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    margin: 0;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .thread:has(.range:focus-visible),
+  .tape:has(.range:focus-visible) {
+    outline: 2px solid var(--accent);
+    outline-offset: -3px;
+    border-radius: 6px;
+  }
+
+  /* ---- the instrument ---- */
+  .instrument {
+    flex: none;
+    position: relative;
+    margin-top: 12px;
+  }
+
+  .say {
+    position: relative;
+    height: 88px;
+  }
+
+  .say-words {
+    position: absolute;
+    inset: 0;
+    padding: 4px var(--edge) 0;
+    white-space: nowrap;
+  }
+
+  .say-title {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 18px;
+    font-weight: 400;
+    line-height: 26px;
+    color: var(--foreground);
+  }
+
+  .say-number {
+    display: inline-block;
+    font-size: 44px;
+    font-weight: 500;
+    line-height: 54px;
+    letter-spacing: -0.01em;
+    color: var(--ivory);
+    transition: opacity var(--duration-calm) var(--ease-calm);
+
+    & small {
+      font-size: 24px;
+      font-weight: 400;
+      letter-spacing: 0;
+      white-space: pre;
+      color: var(--foreground);
+    }
+
+    &[data-word] {
+      font-size: 34px;
+    }
+  }
+
+  .say-steps {
+    position: absolute;
+    right: 6px;
+    bottom: 3px;
+    display: flex;
+  }
+
+  .say-steps button {
+    height: 48px;
+    padding-inline: 14px;
+    color: var(--foreground);
+    opacity: 1;
+
+    @starting-style {
+      opacity: 0;
+    }
+  }
+
+  .rail {
+    position: relative;
+    z-index: 1;
+    height: 56px;
+    touch-action: pan-y;
+    cursor: grab;
+  }
+
+  .rail-line,
+  .rail-lead {
+    position: absolute;
+    left: 0;
+    top: 27px;
+    width: 100%;
+    height: 1.5px;
+    background: var(--rail);
+  }
+
+  .rail-lead {
+    top: 26.5px;
+    height: 3px;
+    background: linear-gradient(90deg, #7d4524, var(--ember) 45%, var(--star));
+    transform-origin: 0 0;
+  }
+
+  .knot {
+    position: absolute;
+    left: -12px;
+    top: 16px;
+    width: 24px;
+    height: 24px;
+
+    &::before {
+      content: "";
+      position: absolute;
+      inset: 3px;
+      border-radius: 4px;
+      background: linear-gradient(135deg, #d09c4c, var(--ember));
+      rotate: 45deg;
+      transition: scale 300ms var(--ease-calm);
+    }
+
+    /* A little warmth around it, like a lamp in fog. */
+    &::after {
+      content: "";
+      position: absolute;
+      z-index: -1;
+      inset: -22px;
+      border-radius: 50%;
+      background: radial-gradient(closest-side, rgb(196 113 58 / 0.22), transparent);
+      transition: scale var(--duration-sheet) var(--ease-calm);
+    }
+  }
+
+  .loom[data-dragging] .instrument .knot::before {
+    scale: 1.15;
+  }
+
+  .loom[data-dragging] .instrument .knot::after {
+    scale: 1.4;
+  }
+
+  .fan {
+    display: block;
+    width: 100%;
+    height: calc(var(--fan) + 28px);
+    margin-top: -28px;
+    pointer-events: none;
+  }
+
+  .tape {
+    position: relative;
+    height: 66px;
+    /* Only as much of a surface as the marks need; the sky goes on behind it. */
+    background: linear-gradient(90deg, transparent, rgb(38 47 40 / 0.75) 22% 78%, transparent);
+    touch-action: pan-y;
+    cursor: grab;
+  }
+
+  .tape canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+
+  .pin {
+    position: absolute;
+    left: -1.25px;
+    top: 0;
+    width: 2.5px;
+    height: 25px;
+    background: linear-gradient(var(--ember), var(--star));
+
+    &::before {
+      content: "";
+      position: absolute;
+      left: -3.75px;
+      top: -5px;
+      width: 10px;
+      height: 10px;
+      border-radius: 2px;
+      background: var(--ember);
+      rotate: 45deg;
+    }
+  }
+
+  .ghost {
+    pointer-events: none;
+  }
+
+  .rail-lead,
+  .knot,
+  .fan,
+  .say-number,
+  .pin {
+    transition: opacity var(--duration-calm) var(--ease-calm);
+  }
+
+  .instrument[data-unlit] :is(.rail-lead, .knot, .fan, .say-number, .pin) {
+    opacity: 0.5;
+  }
+
+  .ways {
+    display: flex;
+    height: 50px;
+    padding-inline: 8px;
+  }
+
+  .ways button {
+    min-width: 48px;
+    height: 50px;
+    padding-inline: 11px;
+    white-space: nowrap;
+
+    &[aria-pressed="true"],
+    &[aria-expanded="true"] {
+      color: var(--ivory);
+    }
+  }
+
+  .ways .ways-power {
+    margin-left: auto;
+  }
+
+  .instrument[data-unlit] .ways-power {
+    color: var(--star);
+  }
+
+  /* ---- the keys ---- */
+  .keys {
+    flex: none;
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    height: 72px;
+    padding: 0 6px 8px;
+  }
+
+  .keys button {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    font-size: 16px;
+    line-height: 1;
+    white-space: nowrap;
+
+    &[data-active] {
+      color: var(--foreground);
+    }
+
+    &[aria-expanded="true"] {
+      color: var(--star);
+    }
+  }
+
+  .keys svg {
+    width: 24px;
+    height: 22px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.75;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .keys path {
+    transition: opacity var(--duration-sheet) var(--ease-calm);
+  }
+
+  .key-wave:not([data-on]),
+  .key-flat:not([data-on]) {
+    opacity: 0;
+  }
+
+  .keys .key-play {
+    position: relative;
+    color: var(--ivory);
+
+    & svg {
+      width: 34px;
+      height: 34px;
+      fill: currentColor;
+      stroke: none;
+    }
+
+    /* A thin moonrise ring that breathes while it plays. */
+    &::before {
+      content: "";
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 58px;
+      height: 58px;
+      border-radius: 50%;
+      border: 1.5px solid var(--ember);
+      translate: -50% -50%;
+      opacity: 0.35;
+      transition: opacity var(--duration-sheet) var(--ease-calm);
+    }
+
+    &[data-playing]::before {
+      animation: breathe 11s ease-in-out infinite;
+    }
+  }
+
+  .key-play[data-playing] .key-play-icon,
+  .key-play:not([data-playing]) .key-pause-icon {
+    opacity: 0;
+  }
+
+  /* ---- while a finger sets something, everything else goes quiet but stays readable ---- */
+  .top,
+  .keys,
+  .ways,
+  .row,
+  .master {
+    transition: opacity var(--duration-calm) var(--ease-calm);
+  }
+
+  .row {
+    transition:
+      height var(--duration-sheet) var(--ease-calm),
+      opacity var(--duration-sheet) var(--ease-calm);
+  }
+
+  .loom[data-dragging]
+    :is(.top, .keys, .ways, .row:not(:has([data-held])), .master:not([data-held])) {
+    opacity: 0.6;
+  }
+
+  /* ---- untouched for a while: the controls sink back and leave the sky ---- */
+  .stage,
+  .keys,
+  .top {
+    transition: opacity var(--duration-calm) var(--ease-calm);
+  }
+
+  [data-resting] :is(.stage, .keys, .top) {
+    opacity: 0.5;
+    transition-duration: 6s;
+  }
+
+  @media (height < 820px) {
+    .top {
+      height: 52px;
+    }
+
+    .say {
+      height: 78px;
+    }
+
+    .say-words {
+      padding-top: 0;
+    }
+
+    .say-number {
+      line-height: 50px;
+    }
+
+    .rail {
+      height: 52px;
+      margin-top: -2px;
+    }
+
+    .tape {
+      height: 62px;
+    }
+
+    .master {
+      height: 52px;
+      margin-top: 0;
+    }
+
+    .ways,
+    .ways button {
+      height: 48px;
+    }
+
+    .keys {
+      height: 66px;
+      padding-bottom: 4px;
+    }
+
+    .keys .key-play::before {
+      width: 52px;
+      height: 52px;
+    }
+  }
+
+  @media (width < 380px) {
+    .ways {
+      padding-inline: 10px 4px;
+    }
+
+    .ways button {
+      padding-inline: 9px;
+    }
+  }
+}
+
+@keyframes breathe {
+  0%,
+  100% {
+    opacity: 0.25;
+  }
+  50% {
+    opacity: 0.6;
+  }
+}

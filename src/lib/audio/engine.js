@@ -669,6 +669,13 @@ export function createAudioEngine({
     /** How far and how often it moves. */
     setDriftShape: drift.setShape,
     setChannelSteady,
+    /**
+     * Where gentle drift has each sound right now, for showing it.
+     *
+     * @returns {Record<string, number>} gain per channel id; 1 is the level as set
+     */
+    driftLevels: () =>
+      Object.fromEntries(Array.from(channels, ([id, { drift }]) => [id, drift.gain.value])),
     addChannel,
     removeChannel,
     removeFailedChannels,

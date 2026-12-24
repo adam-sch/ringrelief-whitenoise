@@ -70,3 +70,11 @@ rejected, and never leave either only in a chat.
   Media Session).
 - Audio parameter changes must ramp (`setTargetAtTime` etc.) — never set `.value`
   directly on a playing node (causes clicks).
+
+<!-- BEGIN:nextjs-agent-upgrade -->
+
+## Next.js upgrade reminders
+
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+
+<!-- END:nextjs-agent-upgrade -->
