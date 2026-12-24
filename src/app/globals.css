@@ -71,12 +71,12 @@
     border-color: var(--line);
   }
 
-  body {
+  /* On html, not body: the night sky lies between the two (sky.css). */
+  html {
     background-color: var(--background);
-    /* A faint linen weave. */
-    background-image:
-      repeating-linear-gradient(0deg, var(--thread) 0 1px, transparent 1px 4px),
-      repeating-linear-gradient(90deg, var(--thread) 0 1px, transparent 1px 5px);
+  }
+
+  body {
     color: var(--foreground);
     font-family: var(--font-sans);
   }
