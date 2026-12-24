@@ -33,11 +33,10 @@ Owner tags: **[You]** = Adam · **[Claude]** = Claude Code · **[Both]** = needs
 
 ## Now
 
-- [ ] **[You]** Choose among the three Loom versions (Thread, Ribbon, Swatch), or name the parts to combine (decision 38):
-      https://claude.ai/artifact/PkBdtVmvgsysYMq8oxdXH8 (private). Sources and briefs: `~/.local/share/ringrelief-sounds/concepts/`
-      on hamhub (`l1`–`l3.html`, `BRIEF-LOOM.md`). Two rounds with a critique between them; touch was only simulated.
-      Known gaps: Thread has one-step undo and its fan holds still during a drag; Ribbon's master has no fan;
-      Swatch's master has no fine scale
+- [x] **[You]** Choose the design: Loom 3 "Swatch" (decision 39). The prototypes stay at
+      https://claude.ai/artifact/PkBdtVmvgsysYMq8oxdXH8 (private)
+- [x] **[Claude]** Build it as version 1 (decisions 39 and 40, ADR 0008)
+- [ ] **[You]** Use version 1 for a night on the phone and say what to change
 - [ ] **[You]** Try on the phone: the new sliders, the drift controls, a call or alarm interrupting playback, and whether levels sound as before
 - [ ] **[You]** Listen first to these loops, which measurements flagged (nobody has listened): `crickets-montenegro-beach` (sudden wave jumps), `fan-airplane-beijing-moscow` (probable voices), `wind-basement` (buzzer-like bursts), `heartbeat-61` (one beat repeated)
 - [ ] **[You]** Then these, which have events that could wake a sleeper: `thunder-storm`, `purr-loud`, `claude-fireplace`, `ocean-almeria`, `thunder-distant-storm`, `wind-cactus`, `thunder-country`
@@ -45,8 +44,7 @@ Owner tags: **[You]** = Adam · **[Claude]** = Claude Code · **[Both]** = needs
 - [x] **[Claude]** Service worker never mixes two versions of the app; sounds have versioned addresses (ADR 0006)
 - [x] **[Claude]** Protect saved mixes: several tabs, undo, backup and restore (decision 35)
 - [x] **[Claude]** Errors, double taps, pitch finder and search in the dark (decision 36)
-- [ ] **[Claude]** Build the chosen design
-- [ ] **[Claude]** Less scrolling: saved mixes nearer the top, balance and filter folded (wait for the chosen design)
+- [x] **[Claude]** Less scrolling: version 1 is one screen
 - [x] **[Claude]** Sliders: hold still for finer steps, ignore the roll of a lifting finger (decision 32)
 - [x] **[Claude]** Update dependencies; CI cancels superseded runs
 - [ ] **[Claude]** CI: pin actions to commit SHAs
