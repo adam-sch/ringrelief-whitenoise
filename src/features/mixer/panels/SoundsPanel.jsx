@@ -168,7 +168,7 @@ function SoundRow({ sound, on, starred, onToggle, onStarToggle }) {
             </span>
           )}
         </span>
-        <span aria-hidden="true" className="panel-state">
+        <span aria-hidden="true" className={on ? "panel-state" : "panel-state sound-plus"}>
           {on ? "On" : "+"}
         </span>
       </button>

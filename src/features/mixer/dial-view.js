@@ -117,8 +117,8 @@ export function createDialView(root) {
 
   const width = () => root.clientWidth;
   const along = (value) => {
-    const { scale, max } = picture;
-    return (value - scale.min) / Math.max(max - scale.min, 1e-6);
+    const { min, max } = picture.scale;
+    return (value - min) / (max - min);
   };
   const xOf = (value) => INSET_PX + along(value) * (width() - 2 * INSET_PX);
 
@@ -158,10 +158,11 @@ export function createDialView(root) {
     context.font = `400 17px ${css.fontFamily}`;
     context.fillStyle = color("--foreground");
     for (const { at, size, label } of scale.ticks(middle - reach, middle + reach)) {
-      if (at > picture.max + 1e-6) continue;
       const x = xOnTape(at);
       const away = Math.abs(x - half) / half;
-      const strength = clamp(1.1 - away * away * 0.6, 0, 1);
+      // Past the volume limit the scale goes on, but faintly: it can't be reached.
+      const within = at > picture.max + 1e-6 ? 0.35 : 1;
+      const strength = clamp(1.1 - away * away * 0.6, 0, 1) * within;
       context.globalAlpha = strength * [0.4, 0.65, 0.95][size];
       context.fillRect(x - 0.75, 0, 1.5, [8, 13, 19][size]);
       if (label) {
@@ -179,8 +180,8 @@ export function createDialView(root) {
     const h = parts.fan.clientHeight;
     const context = prepare(parts.fan, w, h);
     if (!context) return;
-    const x = xOf(clamp(middle, scale.min, picture.max)) + slip;
-    const piece = Math.max(6, (w / scale.px / (picture.max - scale.min || 1)) * (w - 2 * INSET_PX));
+    const x = xOf(clamp(middle, scale.min, scale.max)) + slip;
+    const piece = Math.max(6, (w / scale.px / (scale.max - scale.min)) * (w - 2 * INSET_PX));
     const gradient = context.createLinearGradient(0, 0, 0, h);
     gradient.addColorStop(0, color("--star"));
     gradient.addColorStop(1, color("--ember"));

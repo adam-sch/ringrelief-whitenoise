@@ -5,6 +5,7 @@ import {
   MASTER_RISE_TIME_CONSTANT,
   NOISE_WORKLET_URL,
   RAMP_TIME_CONSTANT,
+  SOUND_RISE_TIME_CONSTANT,
 } from "./constants";
 import { createDrift } from "./drift";
 import { createLimiter } from "./limiter";
@@ -449,7 +450,9 @@ export function createAudioEngine({
     }
     driftGain.connect(gain).connect(balance.input);
     balance.output.connect(master);
-    rampParam(ctx, gain.gain, volumeToGain(spec.volume), FADE_TIME_CONSTANT);
+    // Joining sounds that are playing already, it comes in slowly rather than startling.
+    const timeConstant = playing ? SOUND_RISE_TIME_CONSTANT : FADE_TIME_CONSTANT;
+    rampParam(ctx, gain.gain, volumeToGain(spec.volume), timeConstant);
 
     /** @type {Channel} */
     const channel = {

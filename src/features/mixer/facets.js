@@ -15,7 +15,7 @@ export const MASTER = "master";
  * @property {string} title e.g. "Brown noise balance"
  * @property {string} label for screen readers
  * @property {import("./scales").Scale} scale
- * @property {number} max the scale's end, or the volume limit
+ * @property {number} max how far it can be set: the scale's end, or the volume limit
  * @property {number} value in the scale's units
  * @property {boolean} on whether the sound is on
  */

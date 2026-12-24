@@ -106,9 +106,20 @@ describe("Mixer", () => {
       const { user, page } = setUp();
       await page.toggle("Pink noise", "White noise");
       await user.dblClick(screen.getByRole("button", { name: "Turn off White noise" }));
-      // The second tap turned it on again; it never reaches another sound.
-      expect(page.isOn("White noise")).toBe(true);
+      // The second tap neither turns it on again nor reaches another sound.
+      expect(page.isOn("White noise")).toBe(false);
       expect(page.isOn("Pink noise")).toBe(true);
+    });
+
+    it("moves the fine scale a step for each notch of a mouse wheel", async () => {
+      const { page } = setUp();
+      await page.toggle("White noise");
+      const before = Number(page.level("White noise").value);
+
+      fireEvent.wheel(page.fine(), { deltaY: -100 });
+      fireEvent.wheel(page.fine(), { deltaY: -100 });
+
+      expect(Number(page.level("White noise").value)).toBeCloseTo(before + 0.2);
     });
 
     it("offers the sounds and holds the master volume once the last one is gone", async () => {
@@ -221,7 +232,7 @@ describe("Mixer", () => {
       await user.click(master);
       expect(page.fine()).toHaveAttribute("max", "40");
 
-      drag(screen.getByTestId("rail"), 50); // the rail ends at the limit: 10 px per cent
+      drag(screen.getByTestId("rail"), 20); // the rail goes on past the limit: 4 px per cent
       expect(page.shown()).toEqual(["Master volume", "35.0%"]);
       drag(screen.getByTestId("rail"), 180);
       expect(page.shown()).toEqual(["Master volume", "40.0%"]);
@@ -727,7 +738,7 @@ describe("Mixer", () => {
     await user.click(tone.getByRole("button", { name: "Sounds the same" }));
 
     expect(tone.getByText(/Closest match/)).toHaveTextContent("4757 Hz");
-    await user.click(tone.getByRole("button", { name: "Try an octave lower" }));
+    await user.click(tone.getByRole("button", { name: "Octave lower" }));
     expect(page.fine()).toHaveAttribute("aria-valuetext", "2379 Hz");
   });
 

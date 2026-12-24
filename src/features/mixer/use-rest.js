@@ -5,8 +5,9 @@ export const REST_AFTER_MS = 60_000;
 
 /**
  * Marks the page for the styles: `data-playing` while playing, and `data-resting` once
- * nobody has touched it for a while, when the controls dim and leave the sky. Any touch or
- * key brings them back, and does what it normally does as well.
+ * nobody has touched it for a while, when the controls dim and leave the sky. The first
+ * touch only brings them back (loom.css lets it through to Play and Pause alone), so that
+ * nothing is changed by feel in the dark. A key does what it normally does as well.
  *
  * @param {boolean} playing
  */

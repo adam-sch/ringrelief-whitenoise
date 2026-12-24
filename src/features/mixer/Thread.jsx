@@ -41,7 +41,7 @@ export function Thread({
     value,
     min: SCALES.level.min,
     max,
-    pxPerUnit: (element) => (element.clientWidth - 2 * INSET_PX) / Math.max(max, 1e-6),
+    pxPerUnit: (element) => (element.clientWidth - 2 * INSET_PX) / SCALES.level.max,
     snap: (next, from) => snapToScale(SCALES.level, next, from),
     onStart: () => {
       onHold();
@@ -59,8 +59,9 @@ export function Thread({
     <div
       className={`thread ${className}`}
       data-held={held ? "" : undefined}
+      data-limited={max < SCALES.level.max ? "" : undefined}
       onClick={onHold}
-      style={{ "--at": max > 0 ? value / max : 0, "--loud": value / 100 }}
+      style={{ "--loud": value / SCALES.level.max, "--limit": max / SCALES.level.max }}
       {...drag}
     >
       <RangeInput

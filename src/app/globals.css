@@ -72,6 +72,14 @@
   }
 
   /* On html, not body: the night sky lies between the two (sky.css). */
+  /* The glow around the moon and the knot goes past the edges of a phone. The browser hands
+     the first of these to the viewport, where it alone would still widen the page, so the body
+     needs its own. */
+  html,
+  body {
+    overflow-x: clip;
+  }
+
   html {
     background-color: var(--background);
   }

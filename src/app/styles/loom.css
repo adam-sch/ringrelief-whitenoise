@@ -14,7 +14,7 @@
     width: 100%;
     max-width: 48rem;
     height: 100dvh;
-    min-height: 32rem;
+    min-height: 30rem;
     margin-inline: auto;
     padding-bottom: env(safe-area-inset-bottom);
     color: var(--muted);
@@ -23,13 +23,6 @@
     font-variant-numeric: tabular-nums;
     user-select: none;
     -webkit-user-select: none;
-  }
-
-  /* The glow around the moon and the knot goes past the edges of a phone. */
-  @media (width < 50rem) {
-    .loom {
-      overflow: clip;
-    }
   }
 
   .loom button {
@@ -100,11 +93,12 @@
 
   /* What a panel covers makes room for it, so that nothing shines through. */
   .behind {
-    transition: opacity var(--duration-sheet) var(--ease-calm);
+    /* Waits until the panel's words are gone, as a panel waits for these. */
+    transition: opacity var(--duration-sheet) var(--ease-calm) 180ms;
 
     &[inert] {
       opacity: 0;
-      transition-duration: 240ms;
+      transition: opacity 240ms var(--ease-calm);
     }
   }
 
@@ -112,13 +106,15 @@
   .field {
     flex: 1 1 0;
     min-height: 0;
-    container-type: size;
     display: flex;
     flex-direction: column;
     overflow-y: auto;
     overscroll-behavior: contain;
     scrollbar-width: none;
-    mask-image: linear-gradient(transparent, #000 10px calc(100% - 14px), transparent);
+
+    &[data-more] {
+      mask-image: linear-gradient(transparent, #000 10px calc(100% - 26px), transparent);
+    }
   }
 
   .field-empty {
@@ -135,9 +131,8 @@
 
   /* Every sound gets an equal share of the height, and the picture scrolls past that. */
   .row {
-    --height: clamp(50px, calc(100cqh / var(--count)), 92px);
     flex: none;
-    height: var(--height);
+    height: var(--row, 80px); /* set by Field.jsx */
     overflow: hidden;
     transition:
       height var(--duration-sheet) var(--ease-calm),
@@ -177,7 +172,7 @@
   }
 
   .row .thread {
-    --foot: clamp(13px, 22cqh / var(--count), 21px);
+    --foot: clamp(13px, calc(var(--row, 80px) * 0.22), 21px);
   }
 
   .thread-name {
@@ -223,7 +218,7 @@
     position: absolute;
     left: 0;
     top: calc(var(--thick) / -2);
-    width: calc(var(--inset) + (100% - 2 * var(--inset)) * var(--at));
+    width: calc(var(--inset) + (100% - 2 * var(--inset)) * var(--loud));
     height: var(--thick);
     overflow: hidden;
     border-radius: 0 5px 5px 0;
@@ -319,8 +314,37 @@
   .thread:has(.range:focus-visible),
   .tape:has(.range:focus-visible) {
     outline: 2px solid var(--accent);
-    outline-offset: -3px;
+    outline-offset: -1px;
     border-radius: 6px;
+  }
+
+  /* With a maximum volume, the line goes on past it, but faintly, behind a small stop. */
+  [data-limited] .strand-line,
+  [data-limited] .rail-line {
+    background: linear-gradient(
+      90deg,
+      var(--rail) calc(var(--stop) - 1px),
+      var(--foreground) calc(var(--stop) - 1px) calc(var(--stop) + 1px),
+      rgb(74 83 73 / 0.35) calc(var(--stop) + 1px)
+    );
+  }
+
+  [data-limited] {
+    --stop: calc(var(--inset) + (100% - 2 * var(--inset)) * var(--limit));
+  }
+
+  [data-limited]::after {
+    content: "";
+    position: absolute;
+    left: var(--stop);
+    bottom: calc(var(--foot, 27px) - 5px);
+    width: 1.5px;
+    height: 11px;
+    background: var(--foreground);
+  }
+
+  .rail[data-limited]::after {
+    z-index: -1; /* behind the knot */
   }
 
   /* ---- the instrument ---- */
@@ -664,6 +688,11 @@
     transition-duration: 6s;
   }
 
+  /* The first touch only wakes the screen; Play and Pause work at once. */
+  [data-resting] :is(.stage, .keys button:not(.key-play)) {
+    pointer-events: none;
+  }
+
   @media (height < 820px) {
     .top {
       height: 52px;
@@ -711,7 +740,110 @@
     }
   }
 
+  /* A phone on its side: the picture on the left, the instrument on the right. */
+  @media (height < 32rem) and (width >= 36rem) {
+    .loom {
+      --fan: 22px;
+      max-width: 64rem;
+      min-height: 0;
+    }
+
+    .top {
+      height: 44px;
+    }
+
+    .stage > .behind {
+      display: grid;
+      grid-template: auto minmax(0, 1fr) auto / 1fr 1fr;
+      column-gap: 24px;
+    }
+
+    .stage > .behind > .notices {
+      grid-area: 1 / 1;
+    }
+
+    .picture {
+      grid-area: 2 / 1 / 4 / 2;
+    }
+
+    .instrument {
+      grid-area: 1 / 2 / 3 / 3;
+      align-self: end;
+      margin-top: 0;
+    }
+
+    .master {
+      grid-area: 3 / 2;
+    }
+
+    .say {
+      height: 70px;
+    }
+
+    .say-number {
+      font-size: 38px;
+      line-height: 42px;
+    }
+
+    .rail {
+      height: 46px;
+      margin-top: -4px;
+    }
+
+    .knot {
+      top: 11px;
+    }
+
+    .rail-line {
+      top: 22px;
+    }
+
+    .rail-lead {
+      top: 21.5px;
+    }
+
+    .fan {
+      height: calc(var(--fan) + 23px);
+      margin-top: -23px;
+    }
+
+    .tape {
+      height: 54px;
+    }
+
+    .ways,
+    .ways button {
+      height: 44px;
+    }
+
+    .keys {
+      height: 58px;
+    }
+
+    .keys button {
+      gap: 4px;
+    }
+
+    .keys .key-play::before {
+      width: 46px;
+      height: 46px;
+    }
+  }
+
   @media (width < 380px) {
+    .say-number small {
+      font-size: 20px;
+    }
+
+    .say-steps button {
+      padding-inline: 10px;
+    }
+
+    /* Both would run into the number; going back and going to the middle matter more. */
+    .say-steps:has(.say-rest) .say-redo {
+      display: none;
+    }
+
     .ways {
       padding-inline: 10px 4px;
     }

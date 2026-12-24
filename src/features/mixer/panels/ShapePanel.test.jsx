@@ -116,7 +116,7 @@ describe("ShapePanel", () => {
     expect(hz()).toBe(1414);
     await user.click(button("Sounds the same"));
     expect(screen.getByText(/Closest match/)).toHaveTextContent("1414 Hz");
-    await user.click(button("Try an octave higher"));
+    await user.click(button("Octave higher"));
     expect(hz()).toBe(2828);
     await user.click(button("Start over"));
     expect(button("Start")).toBeInTheDocument();

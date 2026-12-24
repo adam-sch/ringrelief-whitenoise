@@ -532,6 +532,16 @@ describe("createAudioEngine", () => {
       expect(gain.setTargetAtTime).toHaveBeenLastCalledWith(0.125, 0, expect.any(Number));
     });
 
+    it("brings a sound in slowly when it joins others that are playing", async () => {
+      engine.addChannel("white", { kind: "noise", color: "white", volume: 1 });
+      expect(lastChannelGain().gain.setTargetAtTime).toHaveBeenLastCalledWith(1, 0, 0.075);
+
+      await engine.play();
+      engine.addChannel("pink", { kind: "noise", color: "pink", volume: 1 });
+
+      expect(lastChannelGain().gain.setTargetAtTime).toHaveBeenLastCalledWith(1, 0, 0.5);
+    });
+
     it("fades a removed channel out before releasing its nodes", () => {
       engine.addChannel("brown", { kind: "noise", color: "brown", volume: 1 });
       const [generator] = context.workletNodes;

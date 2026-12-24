@@ -96,6 +96,7 @@ function Timer({ endsAt, onStart, onCancel }) {
           <button
             key={choice.minutes}
             type="button"
+            aria-pressed={minutes === choice.minutes}
             onClick={() => set(choice.minutes)}
             aria-label={`Stop after ${choice.spoken}`}
             className="panel-word"

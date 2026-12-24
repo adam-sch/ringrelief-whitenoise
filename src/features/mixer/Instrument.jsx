@@ -1,8 +1,12 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
+import { clamp } from "@/lib/audio/params";
 import { createDialView, INSET_PX } from "./dial-view";
 import { RangeInput } from "./RangeInput";
 import { snapToScale } from "./scales";
 import { useDrag } from "./use-drag";
+
+/** Wheel travel for one step; a notch of a mouse wheel is usually 100 or 120. */
+const WHEEL_PX = 100;
 
 /**
  * The one place where a value is set exactly, whatever it belongs to: its name and number,
@@ -80,10 +84,21 @@ export function Instrument({
   const rail = useDrag(
     dragOptions(
       "rail",
-      (element) => (element.clientWidth - 2 * INSET_PX) / Math.max(max - scale.min, 1e-6),
+      (element) => (element.clientWidth - 2 * INSET_PX) / (scale.max - scale.min),
     ),
   );
   const tape = useDrag(dragOptions("tape", () => scale.px));
+  const wheel = useRef(0);
+
+  /** A mouse wheel moves the fine scale a step at a time. */
+  function handleWheel(event) {
+    wheel.current += event.deltaX - event.deltaY;
+    const stepsMoved = Math.trunc(wheel.current / WHEEL_PX);
+    if (stepsMoved === 0) return;
+    wheel.current -= stepsMoved * WHEEL_PX;
+    onStep(clamp(snapToScale(scale, value + stepsMoved * scale.step, value), scale.min, max));
+  }
+
   const canReset = scale.rest !== undefined && value !== scale.rest;
 
   return (
@@ -100,13 +115,14 @@ export function Instrument({
         </div>
         <div className="say-steps">
           {canReset && (
-            <button type="button" onClick={() => onReset(scale.rest)}>
+            <button type="button" className="say-rest" onClick={() => onReset(scale.rest)}>
               {scale.restName}
             </button>
           )}
           {steps.future.length > 0 && (
             <button
               type="button"
+              className="say-redo"
               onClick={onRedo}
               aria-label={`Redo to ${scale.text(steps.future.at(-1))}`}
             >
@@ -124,13 +140,20 @@ export function Instrument({
           )}
         </div>
       </div>
-      <div className="rail" data-testid="rail" aria-hidden="true" {...rail}>
+      <div
+        className="rail"
+        data-testid="rail"
+        aria-hidden="true"
+        data-limited={max < scale.max ? "" : undefined}
+        style={{ "--limit": (max - scale.min) / (scale.max - scale.min) }}
+        {...rail}
+      >
         <div className="rail-line" />
         <div data-part="lead" className="rail-lead" />
         <div data-part="knot" className="knot" />
       </div>
       <canvas data-part="fan" aria-hidden="true" className="fan" />
-      <div className="tape" {...tape}>
+      <div className="tape" onWheel={handleWheel} {...tape}>
         <RangeInput
           label={`${label}, fine`}
           scale={scale}

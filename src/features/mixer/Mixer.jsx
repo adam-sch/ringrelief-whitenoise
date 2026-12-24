@@ -46,6 +46,11 @@ export default function Mixer({ credits, status }) {
   useRest(state.playing);
   useSpaceKey(mixer.togglePlayback);
 
+  // A note about the last change goes away with the next one. If that is a drag, it waits
+  // for the finger to lift, or the threads would move up underneath it.
+  const [note, setNote] = useState(mixer.recent);
+  if (dragging === null && note !== mixer.recent) setNote(mixer.recent);
+
   const activeSounds = SOUNDS.filter((sound) => state.sounds[sound.id].enabled);
   const held = whatIsHeld();
   const heldValue = describeHeld(state, held, volumeCap);
@@ -187,7 +192,7 @@ export default function Mixer({ credits, status }) {
             sharedLink={mixer.sharedLink}
             onAcceptShared={mixer.acceptSharedMix}
             onDismissShared={mixer.dismissSharedMix}
-            recent={panel === "mixes" ? null : mixer.recent}
+            recent={panel === "mixes" ? null : note}
             onUndo={mixer.undoRecent}
             savingFailed={mixer.savingFailed}
           />
@@ -270,7 +275,8 @@ export default function Mixer({ credits, status }) {
                 <button
                   type="button"
                   className="ways-power"
-                  onClick={() => {
+                  onClick={(event) => {
+                    if (event.detail > 1) return; // a double tap would turn it on again
                     take(held.id, held.facet); // so it stays in view, with "Turn on"
                     mixer.toggleSound(heldSound.id);
                   }}

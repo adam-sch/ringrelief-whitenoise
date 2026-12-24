@@ -86,5 +86,8 @@ export const FADE_TIME_CONSTANT = 0.075;
  */
 export const MASTER_RISE_TIME_CONSTANT = 0.3;
 
+/** How slowly a sound joins others that are playing: most of the way after about 1.5 s. */
+export const SOUND_RISE_TIME_CONSTANT = 0.5;
+
 /** How long a fade takes to become inaudible: 8 time constants ≈ −70 dB. */
 export const FADE_DURATION_MS = FADE_TIME_CONSTANT * 8 * 1000;

@@ -13,12 +13,6 @@
     font-size: 1.0625rem;
     line-height: 1.35;
     color: var(--foreground);
-    /* The sky goes on behind the words, dimmed; what the panel covers has faded away. */
-    background: linear-gradient(
-      transparent,
-      rgb(20 26 22 / 0.62) 72px calc(100% - 40px),
-      transparent
-    );
     opacity: 0;
     visibility: hidden;
     translate: 0 18px;
@@ -27,6 +21,27 @@
       opacity 240ms var(--ease-calm),
       translate var(--duration-sheet) var(--ease-calm),
       visibility 0s var(--duration-sheet);
+  }
+
+  /* The sky goes on behind the words, dimmed; what the panel covers has faded away. */
+  .panel::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: rgb(20 26 22 / 0.62);
+    mask-image: linear-gradient(transparent, #000 72px calc(100% - 40px), transparent);
+  }
+
+  /* On a wide window it has sides, and those melt away too. */
+  @media (width >= 48rem) {
+    .panel::before {
+      inset-inline: -4rem;
+      mask-image:
+        linear-gradient(transparent, #000 72px calc(100% - 40px), transparent),
+        linear-gradient(90deg, transparent, #000 5rem calc(100% - 5rem), transparent);
+      mask-composite: intersect;
+    }
   }
 
   .panel[data-open] {
@@ -253,6 +268,7 @@
   .panel-field:focus-visible {
     outline: none !important;
     border-color: var(--star);
+    border-radius: 0 !important;
   }
 
   /* ---- sleep timer: the moon over the slider ---- */
@@ -432,6 +448,11 @@
     display: flex;
     flex-direction: column;
     min-width: 0;
+  }
+
+  .sound-plus {
+    font-size: 1.5rem;
+    line-height: 1;
   }
 
   .sound-credit {

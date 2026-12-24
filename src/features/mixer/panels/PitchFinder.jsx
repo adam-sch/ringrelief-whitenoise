@@ -100,7 +100,7 @@ export function PitchFinder({ frequency, onFrequencyChange, playing, search, onS
               onClick={() => onFrequencyChange(frequency / 2)}
               className="panel-word"
             >
-              Try an octave lower
+              Octave lower
             </button>
             <button
               type="button"
@@ -108,7 +108,7 @@ export function PitchFinder({ frequency, onFrequencyChange, playing, search, onS
               onClick={() => onFrequencyChange(frequency * 2)}
               className="panel-word"
             >
-              Try an octave higher
+              Octave higher
             </button>
             {backButton}
             <button type="button" onClick={() => onSearch(null)} className="panel-word">
