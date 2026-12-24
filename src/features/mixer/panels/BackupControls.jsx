@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
-import { backupFileName } from "./backup";
-import { RecentChange } from "./RecentChange";
+import { backupFileName } from "../backup";
+import { RecentChange } from "../RecentChange";
 
 /** How long the browser gets to start a download before its data is released. */
 const DOWNLOAD_GRACE_MS = 60_000;
@@ -12,7 +12,7 @@ const DOWNLOAD_GRACE_MS = 60_000;
  * @param {() => string} props.onBackup returns the text of the backup file
  * @param {(text: string) => void} props.onRestore throws an Error with a message for the
  *   user, and changes nothing, if the file is bad
- * @param {import("./RecentChange").Recent | null} props.recent shown here after a restore
+ * @param {import("../RecentChange").Recent | null} props.recent shown here after a restore
  * @param {() => void} props.onUndo
  */
 export function BackupControls({ onBackup, onRestore, recent, onUndo }) {
@@ -47,20 +47,16 @@ export function BackupControls({ onBackup, onRestore, recent, onUndo }) {
   }
 
   return (
-    <div className="flex flex-col gap-1 text-sm">
-      <div className="flex flex-wrap items-center gap-2">
-        <button type="button" onClick={handleBackup} className="min-h-11 rounded-md border px-3">
+    <div className="mix-extra">
+      <div className="panel-words">
+        <button type="button" onClick={handleBackup} className="panel-word">
           Back up
         </button>
-        <button
-          type="button"
-          onClick={() => fileRef.current.click()}
-          className="min-h-11 rounded-md border px-3"
-        >
+        <button type="button" onClick={() => fileRef.current.click()} className="panel-word">
           Restore
         </button>
-        <p className="min-w-40 flex-1 opacity-75">Mixes and stars are kept only in this browser.</p>
       </div>
+      <p className="panel-note">Mixes and stars are kept only in this browser.</p>
       {/* The button above opens this input's file picker. */}
       <input
         ref={fileRef}
@@ -71,7 +67,7 @@ export function BackupControls({ onBackup, onRestore, recent, onUndo }) {
         className="hidden"
       />
       {error && (
-        <p role="alert" className="text-danger">
+        <p role="alert" className="panel-note text-danger">
           {error}
         </p>
       )}

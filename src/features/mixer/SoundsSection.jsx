@@ -80,7 +80,7 @@ export function SoundsSection({ isOn, onToggle, stars, onStarsChange }) {
                 <button
                   type="button"
                   onClick={() => setBrowser({ open: true, category: category.id })}
-                  className="min-h-10 rounded-full border border-dashed border-ramp-mid px-3.5 py-1.5 text-sm text-muted"
+                  className="border-ramp-mid min-h-10 rounded-full border border-dashed px-3.5 py-1.5 text-sm text-muted"
                 >
                   {hidden} more <span className="sr-only">{category.label} sounds</span>
                   <span aria-hidden="true"> ›</span>

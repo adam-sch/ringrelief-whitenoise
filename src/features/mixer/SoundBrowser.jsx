@@ -77,7 +77,7 @@ export function SoundBrowser({
       className="sheet card"
     >
       <div className="flex h-full flex-col gap-3 px-4 pt-3">
-        <div aria-hidden="true" className="h-1 w-10 self-center rounded-full bg-ramp-mid" />
+        <div aria-hidden="true" className="bg-ramp-mid h-1 w-10 self-center rounded-full" />
         <div className="flex items-center justify-between">
           <h2 id={headingId} className="text-xl">
             All sounds

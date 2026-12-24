@@ -25,13 +25,13 @@
 export function RecentChange({ recent, onUndo }) {
   const { kind, name, missing, summary, undo } = recent;
   return (
-    <div className="flex min-h-11 items-center gap-2 text-sm">
+    <div className="recent flex min-h-11 min-w-0 flex-1 items-center gap-2">
       <p role="status" className="min-w-0 flex-1 wrap-break-word">
         {summary ?? `${kind === "deleted" ? "Deleted" : "Loaded"} ${name ?? "the shared mix"}.`}
         {missing > 0 && ` ${missingSoundsText(missing)}`}
       </p>
       {undo && (
-        <button type="button" onClick={onUndo} className="min-h-11 shrink-0 rounded-md border px-4">
+        <button type="button" onClick={onUndo} className="panel-word panel-word-main">
           Undo
         </button>
       )}
