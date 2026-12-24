@@ -84,6 +84,10 @@
     opacity: 0.8;
   }
 
+  .stage {
+    outline: none;
+  }
+
   .stage,
   .picture,
   .behind {

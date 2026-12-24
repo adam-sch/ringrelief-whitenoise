@@ -26,8 +26,17 @@ export function useHistory(epoch) {
   const lastPress = useRef({ key: "", time: 0 });
   const all = history.epoch === epoch ? history.steps : {};
 
-  /** @param {string} key @param {Steps} steps */
-  const store = (key, steps) => setHistory({ epoch, steps: { ...all, [key]: steps } });
+  /**
+   * Works from the newest state, so two values can change in the same moment.
+   *
+   * @param {string} key
+   * @param {(steps: Steps) => Steps} change
+   */
+  const update = (key, change) =>
+    setHistory((current) => {
+      const steps = current.epoch === epoch ? current.steps : {};
+      return { epoch, steps: { ...steps, [key]: change(steps[key] ?? NO_STEPS) } };
+    });
 
   return {
     /** @param {string} key */
@@ -38,8 +47,7 @@ export function useHistory(epoch) {
      */
     record(key, from) {
       lastPress.current.key = "";
-      const { past } = all[key] ?? NO_STEPS;
-      store(key, { past: [...past, from].slice(-MAX_STEPS), future: [] });
+      update(key, ({ past }) => ({ past: [...past, from].slice(-MAX_STEPS), future: [] }));
     },
     /** Like `record`, but a run of quick presses counts as one change. */
     recordPress(key, from) {
@@ -54,16 +62,22 @@ export function useHistory(epoch) {
      * @returns {number | undefined} the value to go back to
      */
     undo(key, now) {
-      const { past, future } = all[key] ?? NO_STEPS;
+      const { past } = all[key] ?? NO_STEPS;
       if (past.length === 0) return undefined;
-      store(key, { past: past.slice(0, -1), future: [...future, now] });
+      update(key, (steps) => ({
+        past: steps.past.slice(0, -1),
+        future: [...steps.future, now],
+      }));
       return past.at(-1);
     },
     /** @param {string} key @param {number} now @returns {number | undefined} */
     redo(key, now) {
-      const { past, future } = all[key] ?? NO_STEPS;
+      const { future } = all[key] ?? NO_STEPS;
       if (future.length === 0) return undefined;
-      store(key, { past: [...past, now], future: future.slice(0, -1) });
+      update(key, (steps) => ({
+        past: [...steps.past, now],
+        future: steps.future.slice(0, -1),
+      }));
       return future.at(-1);
     },
   };

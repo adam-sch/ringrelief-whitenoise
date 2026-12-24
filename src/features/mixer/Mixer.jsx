@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { SOUNDS } from "@/data/sounds";
 import { Constellation } from "@/features/sky/Constellation";
 import { Moon } from "@/features/sky/Moon";
@@ -67,6 +67,14 @@ export default function Mixer({ credits, status }) {
     return { id: activeSounds[0]?.id ?? MASTER, facet: "level" };
   }
 
+  const stageRef = useRef(/** @type {HTMLDivElement | null} */ (null));
+
+  /** The error takes its buttons with it, so focus moves close by. @param {() => void} act */
+  function closeError(act) {
+    act();
+    stageRef.current.focus({ preventScroll: true });
+  }
+
   /** @param {string} id @param {Facet} facet */
   const take = (id, facet) => setWanted({ id, facet, mixCount: mixer.mixCount });
 
@@ -101,6 +109,12 @@ export default function Mixer({ credits, status }) {
       onStep(value) {
         if (value === now()) return;
         history.recordPress(key, now());
+        set(value);
+      },
+      /** Back to neutral with a button: always a step of its own. */
+      onReset(value) {
+        if (value === now()) return;
+        history.record(key, now());
         set(value);
       },
       onUndo: () => set(history.undo(key, now())),
@@ -163,12 +177,12 @@ export default function Mixer({ credits, status }) {
         <Moon endsAt={state.playing ? sleepEndsAt : null} />
       </header>
 
-      <div className="stage">
+      <div ref={stageRef} tabIndex={-1} className="stage">
         <div className="behind" inert={covered}>
           <Notices
             error={mixer.error}
-            onReload={mixer.reloadFailedSounds}
-            onDismiss={mixer.dismissError}
+            onReload={mixer.reloadFailedSounds && (() => closeError(mixer.reloadFailedSounds))}
+            onDismiss={() => closeError(mixer.dismissError)}
             sharedLink={mixer.sharedLink}
             onAcceptShared={mixer.acceptSharedMix}
             onDismissShared={mixer.dismissSharedMix}
@@ -208,8 +222,8 @@ export default function Mixer({ credits, status }) {
                   take(heldSound.id, "frequency");
                 }}
                 onReset={() => {
-                  setters(heldSound.id, "tone").onStep(0);
-                  if (settings.shift !== undefined) setters(heldSound.id, "shift").onStep(0);
+                  setters(heldSound.id, "tone").onReset(0);
+                  if (settings.shift !== undefined) setters(heldSound.id, "shift").onReset(0);
                 }}
                 onSteadyChange={
                   state.drift ? (steady) => mixer.setSoundSteady(heldSound.id, steady) : undefined

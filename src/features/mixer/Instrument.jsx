@@ -19,6 +19,7 @@ import { useDrag } from "./use-drag";
  * @param {(value: number) => void} props.onChange
  * @param {(from: number) => void} props.onChanged after a drag, with the value from before
  * @param {(value: number) => void} props.onStep a change by key or button, in one step
+ * @param {(value: number) => void} props.onReset back to where the value has no effect
  * @param {import("./use-history").Steps} props.steps
  * @param {() => void} props.onUndo
  * @param {() => void} props.onRedo
@@ -31,6 +32,7 @@ export function Instrument({
   onChange,
   onChanged,
   onStep,
+  onReset,
   steps,
   onUndo,
   onRedo,
@@ -98,7 +100,7 @@ export function Instrument({
         </div>
         <div className="say-steps">
           {canReset && (
-            <button type="button" onClick={() => onStep(scale.rest)}>
+            <button type="button" onClick={() => onReset(scale.rest)}>
               {scale.restName}
             </button>
           )}
