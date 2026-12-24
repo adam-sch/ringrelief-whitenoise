@@ -79,6 +79,15 @@
     flex-direction: column;
   }
 
+  /* What a panel covers makes room for it, so that nothing shines through. */
+  .behind {
+    transition: opacity var(--duration-sheet) var(--ease-calm);
+
+    &[inert] {
+      opacity: 0;
+    }
+  }
+
   /* ---- the picture ---- */
   .field {
     flex: 1 1 0;

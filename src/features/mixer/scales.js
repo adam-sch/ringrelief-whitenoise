@@ -1,6 +1,8 @@
 import { MAX_SHIFT_SEMITONES } from "@/lib/audio/constants";
 import { clamp } from "@/lib/audio/params";
+import { describeBalance, describeShift, describeTone } from "./describe";
 import { FREQUENCY_RANGE } from "./mixer-state";
+import { roundToStep } from "./slider-drag";
 
 /**
  * The kinds of value the instrument can set, in units that are even to the ear or the eye:
@@ -57,21 +59,8 @@ function evenTicks({ min, max, minor, mid, major, label }) {
   };
 }
 
-/** @param {number} value @param {string} negative @param {string} positive @param {string} zero */
-function sided(value, negative, positive, zero) {
-  if (Math.abs(value) < 0.05) return zero;
-  return `${value < 0 ? negative : positive} ${trim(Math.abs(value))}%`;
-}
-
 /** @param {number} value @returns {string} to a tenth, without a trailing zero */
 const trim = (value) => value.toFixed(1).replace(".0", "");
-
-/** @param {number} semitones */
-function shiftText(semitones) {
-  const whole = Math.round(semitones);
-  if (whole === 0) return "Original";
-  return `${whole > 0 ? "+" : "−"}${Math.abs(whole)} semitone${Math.abs(whole) === 1 ? "" : "s"}`;
-}
 
 /** Marks at round numbers of Hz, although the scale itself is in cents. */
 function pitchTicks(from, to) {
@@ -141,7 +130,7 @@ export const SCALES = Object.freeze({
     page: 10,
     rest: 0,
     restName: "Center",
-    text: (value) => sided(value, "Left", "Right", "Center"),
+    text: (value) => describeBalance(roundToStep(value, 0.1)),
     ticks: evenTicks({
       ...SIDES,
       minor: 0.5,
@@ -172,7 +161,7 @@ export const SCALES = Object.freeze({
     page: 10,
     rest: 0,
     restName: "Neutral",
-    text: (value) => sided(value, "Darker", "Brighter", "Neutral"),
+    text: (value) => describeTone(Math.round(value)),
     ticks: evenTicks({
       ...SIDES,
       minor: 1,
@@ -189,7 +178,7 @@ export const SCALES = Object.freeze({
     page: 3,
     rest: 0,
     restName: "Original",
-    text: shiftText,
+    text: (value) => describeShift(Math.round(value)),
     ticks: evenTicks({
       ...SHIFT,
       minor: 0.25,

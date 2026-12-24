@@ -197,10 +197,7 @@ export default function Mixer({ credits, status }) {
                 settings={settings}
                 held={held.facet}
                 onHold={(facet) => take(heldSound.id, facet)}
-                onFilterChange={(filter) => {
-                  mixer.setSoundFilter(heldSound.id, filter);
-                  if (filter !== "none") take(heldSound.id, "frequency");
-                }}
+                onFilterChange={(filter) => mixer.setSoundFilter(heldSound.id, filter)}
                 onWidthChange={(width) => mixer.setSoundWidth(heldSound.id, width)}
                 onFrequencyChange={(hz) => {
                   history.record(
@@ -209,6 +206,10 @@ export default function Mixer({ credits, status }) {
                   );
                   mixer.setSoundFrequency(heldSound.id, hz);
                   take(heldSound.id, "frequency");
+                }}
+                onReset={() => {
+                  setters(heldSound.id, "tone").onStep(0);
+                  if (settings.shift !== undefined) setters(heldSound.id, "shift").onStep(0);
                 }}
                 onSteadyChange={
                   state.drift ? (steady) => mixer.setSoundSteady(heldSound.id, steady) : undefined

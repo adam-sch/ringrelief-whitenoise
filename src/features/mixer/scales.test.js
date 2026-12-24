@@ -6,9 +6,9 @@ describe("SCALES", () => {
     expect(SCALES.level.text(4.2)).toBe("4.2%");
     expect(SCALES.level.text(46)).toBe("46.0%");
     expect(SCALES.balance.text(0)).toBe("Center");
-    expect(SCALES.balance.text(-12.5)).toBe("Left 12.5%");
-    expect(SCALES.balance.text(20)).toBe("Right 20%");
-    expect(SCALES.tone.text(40)).toBe("Brighter 40%");
+    expect(SCALES.balance.text(-12.5)).toBe("12.5% left");
+    expect(SCALES.balance.text(20)).toBe("20% right");
+    expect(SCALES.tone.text(40)).toBe("40% brighter");
     expect(SCALES.shift.text(0)).toBe("Original");
     expect(SCALES.shift.text(1)).toBe("+1 semitone");
     expect(SCALES.shift.text(-3)).toBe("−3 semitones");

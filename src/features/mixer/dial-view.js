@@ -68,6 +68,7 @@ function prepare(canvas, width, height) {
 
 /** Fades the old picture out over the new one. @param {HTMLElement} element @param {HTMLElement} ghost */
 function crossFade(element, ghost) {
+  if (!element.animate) return;
   ghost.removeAttribute("data-part");
   for (const inner of ghost.querySelectorAll("[data-part]")) inner.removeAttribute("data-part");
   ghost.setAttribute("aria-hidden", "true");
