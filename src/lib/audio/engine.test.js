@@ -78,6 +78,12 @@ describe("createAudioEngine", () => {
       await engine.init();
       expect(engine.isInitialized).toBe(true);
     });
+
+    it("says what is wrong on a page without https, where browsers have no worklets", async () => {
+      context.audioWorklet = undefined;
+
+      await expect(engine.init()).rejects.toThrow("https");
+    });
   });
 
   it("requires init before use", () => {

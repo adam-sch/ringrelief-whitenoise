@@ -161,6 +161,8 @@ export function createAudioEngine({
     initPromise ??= (async () => {
       const ctx = createContext();
       try {
+        // Browsers leave it out on a page that came over plain http (other than localhost).
+        if (!ctx.audioWorklet) throw new Error("this page has to be opened over https");
         await ctx.audioWorklet.addModule(workletUrl);
       } catch (error) {
         initPromise = null;
