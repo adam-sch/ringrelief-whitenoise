@@ -1,6 +1,6 @@
 import { approach, clamp, hash, mix } from "../kit/math";
 import { cloudLayer, FLAME_PICTURES, flameLayer, glowLayer } from "../kit/nature";
-import { CAT, KEEPER_SITTING, LANTERN, spriteLayer } from "../kit/sprites";
+import { CAT, KEEPER_SITTING, LANTERN, PALETTE, spriteLayer } from "../kit/sprites";
 import {
   bandLayer,
   bankAt,
@@ -43,6 +43,8 @@ const RESTING_LAMP = 0.8;
 /** A value on the move sends out a ring at most this often, s. */
 const RING_EVERY_S = 0.85;
 const NIGHT = "#0a0f0d";
+/** The sprites, with nothing brighter than the words. */
+const DIM = { ...PALETTE, z: "#b5ae99", f: "#d6a65a" };
 /** Nothing behind words gets brighter than this. */
 const UNDER_WORDS = "#5c3a2a";
 
@@ -78,7 +80,6 @@ export function scene(kit) {
   }
   const glowOf = (radius, flat = 1) =>
     keep(`glow ${radius} ${flat}`, () => glowLayer(radius, { flat }));
-  const spriteOf = (name, rows) => keep(name, () => spriteLayer(rows));
 
   let layout;
   let plan;
@@ -281,11 +282,23 @@ export function scene(kit) {
     g.fillRect(x - 1, y + 13, 13, 5);
     g.fillStyle = "#6b5239";
     g.fillRect(x - 1, y + 12, 13, 2);
-    g.drawImage(spriteOf("keeper", KEEPER_SITTING), x, y + breath);
-    g.drawImage(spriteOf("cat", CAT), x + 3, y + 1 + breath);
+    g.drawImage(
+      keep("keeper", () => spriteLayer(KEEPER_SITTING, { palette: DIM })),
+      x,
+      y + breath,
+    );
+    g.drawImage(
+      keep("cat", () => spriteLayer(CAT, { palette: DIM })),
+      x + 3,
+      y + 1 + breath,
+    );
     glow(g, glowOf(13), x - 5, y + 15, 0.9 * lamp * free);
     g.globalAlpha = free;
-    g.drawImage(spriteOf("lantern", LANTERN), x - 7, y + 13);
+    g.drawImage(
+      keep("lantern", () => spriteLayer(LANTERN, { palette: DIM })),
+      x - 7,
+      y + 13,
+    );
     if (asleep > 0.02) {
       g.globalAlpha = asleep * free;
       g.fillStyle = "#4a2c18";
@@ -440,6 +453,9 @@ export function scene(kit) {
       const y = (band.bottom + held.knob.y) / 2;
       glow(g, glowOf(24, 0.7), light.x, y, 0.8 * light.strength);
       glow(g, glowOf(19), held.knob.x, held.knob.y, 0.7 * light.strength);
+      g.globalAlpha = light.strength;
+      drawLight(g, Math.round(light.x), band.bottom + 1, held.knob.y - 3, ticks, { kind: "low" });
+      g.globalAlpha = 1;
       return;
     }
     const dye = dyeOf(held, sounds);
@@ -504,14 +520,24 @@ export function scene(kit) {
     }
   }
 
+  /** On a phone that lies on its side the keys stand over the hills. */
+  function darkenKeys(g) {
+    const { right } = layout.column;
+    const top = plan.shore - 26;
+    g.fillStyle = NIGHT;
+    g.globalAlpha = 0.16;
+    for (let i = 0; i < 4; i++) g.fillRect(right, top + i * 3, layout.width - right, layout.height);
+    g.globalAlpha = 1;
+  }
+
   /** Words on the water: the light is held down behind them. */
   function calmWords(g, quiet) {
     g.globalCompositeOperation = "darken";
     g.fillStyle = UNDER_WORDS;
     for (const { left, top, right, bottom } of quiet) {
       const x = Math.floor(left) - 2;
-      const y = Math.floor(top);
-      g.fillRect(x, y, Math.ceil(right) + 2 - x, Math.ceil(bottom) - y);
+      const y = Math.floor(top) - 2;
+      g.fillRect(x, y, Math.ceil(right) + 2 - x, Math.ceil(bottom) + 2 - y);
     }
     g.globalCompositeOperation = "source-over";
   }
@@ -550,6 +576,12 @@ export function scene(kit) {
       g.drawImage(nearHill, 0, 0);
       drawWeather(g, { ticks, rowsEnd, isHidden });
       drawKeeper(g, { ticks, rowsEnd });
+      if (plan.dusk > 0) {
+        g.globalAlpha = plan.dusk;
+        g.fillStyle = NIGHT;
+        g.fillRect(0, 0, layout.width, plan.shore);
+        g.globalAlpha = 1;
+      }
       darkenRows(g, rows, rowsEnd);
       if (held && held.place !== "master") {
         glow(g, glowOf(19), held.knob.x, held.knob.y, 0.9 * light.strength * held.seen);
@@ -558,6 +590,7 @@ export function scene(kit) {
       drawGlints(g, ticks);
       drawHand(g, { held, playing: frame.playing, still, ticks, sounds, quiet });
       calmWords(g, quiet);
+      if (layout.shape === "side") darkenKeys(g);
       drawKey(g, ticks);
     },
   };

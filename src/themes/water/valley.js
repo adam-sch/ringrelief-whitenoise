@@ -27,6 +27,8 @@ export function planValley({ width, height, px, shape, column, foot }) {
     keeper: { x: Math.round(width * 0.47), y: shore - 22 },
     tall: 0.6 + room,
     wide: false,
+    /** Words and bars fill more of a small screen, so its valley is darker: how much, 0 to 1. */
+    dusk: 0.36 * clamp((330_000 - width * height * px * px) / 170_000, 0, 1),
     /** The moon stands beside the rows, not below them. */
     isBeside: shape === "side" || side > 60,
     side,

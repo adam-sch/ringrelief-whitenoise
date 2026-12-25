@@ -15,7 +15,7 @@ const FAINT_LIGHT = {
   warm: "#7a4422",
   bright: "#7a4422",
 };
-/** The same behind words, so that they can still be read. */
+/** Behind words, so that they can still be read, and with the master volume in hand. */
 const UNDER_WORDS = { dark: "#2e1f15", low: "#4a2c18", warm: "#5a331c", bright: "#623b20" };
 const MOONLIGHT = { dark: "#262a20", low: "#3a3725", warm: "#544a2f", bright: "#6b5c38" };
 
@@ -131,14 +131,14 @@ export function rimLayer(radius, thick, isLit) {
  * @param {number} ticks
  * @param {{
  *   grown?: number,
- *   kind?: "bright" | "faint" | "moon",
+ *   kind?: "bright" | "faint" | "moon" | "low",
  *   quiet?: import("../scene-types").Box[],
  * }} [options] `grown` is how much of it is there, from the shore down; it is dim behind the
  *   boxes of `quiet`
  */
 export function drawLight(g, x, top, bottom, ticks, options = {}) {
   const { grown = 1, kind = "bright", quiet = [] } = options;
-  const colors = { bright: LIGHT, faint: FAINT_LIGHT, moon: MOONLIGHT }[kind];
+  const colors = { bright: LIGHT, faint: FAINT_LIGHT, moon: MOONLIGHT, low: UNDER_WORDS }[kind];
   const length = bottom - top;
   for (let j = 0; j <= length * grown; j++) {
     const y = top + j;
