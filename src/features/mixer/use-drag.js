@@ -24,8 +24,21 @@ const TRAIL_MS = 500;
  * @param {(value: number) => void} options.onMove
  * @param {(from: number | null, to?: number) => void} options.onEnd with the values from
  *   before and after the drag, or null if it was undone or cut short
+ * @param {(element: HTMLElement) => boolean} [options.ignores] true for a touch that was
+ *   meant for something else, such as a row that is still moving
  */
-export function useDrag({ target, value, min, max, pxPerUnit, snap, onStart, onMove, onEnd }) {
+export function useDrag({
+  target,
+  value,
+  min,
+  max,
+  pxPerUnit,
+  snap,
+  onStart,
+  onMove,
+  onEnd,
+  ignores = () => false,
+}) {
   const drag = useRef(
     /** @type {{ pointerId: number, startX: number, startY: number, x: number, from: number, value: number, scale: number, farthest: number, state: "waiting" | "drag" | "other", trail: import("./drag").TrailPoint[] } | null} */ (
       null
@@ -49,6 +62,10 @@ export function useDrag({ target, value, min, max, pxPerUnit, snap, onStart, onM
   function onPointerDown(event) {
     if (!event.isPrimary || event.button !== 0) return;
     if (drag.current?.state === "drag") undo(); // the end of the last one never arrived
+    if (ignores(event.currentTarget)) {
+      drag.current = null;
+      return;
+    }
     drag.current = {
       pointerId: event.pointerId,
       startX: event.clientX,

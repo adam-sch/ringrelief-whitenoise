@@ -7,20 +7,25 @@ export const MASTER = "master";
 /** The id that stands for the gentle drift, whose facets are the parts of its shape. */
 export const DRIFT = "drift";
 
+/** The id that stands for the sleep timer, which is no part of the mix. */
+export const TIMER = "timer";
+
 /**
  * What is in hand: one value of one sound, or of the whole mix.
  *
  * @typedef {keyof typeof SCALES} Facet
  * @typedef {{ id: string, facet: Facet }} Held
  *
- * @typedef {object} HeldValue everything the instrument needs to show and set it
+ * @typedef {object} HeldValue everything a bar and its scale need to show and set it
  * @property {string} key unique per sound and facet
- * @property {string} title e.g. "Brown noise balance"
+ * @property {string} name on the bar itself, e.g. "Balance"
+ * @property {string} title away from its bar, e.g. "Brown noise balance"
  * @property {string} label for screen readers
  * @property {import("./scales").Scale} scale
  * @property {number} max how far it can be set: the scale's end, or the volume limit
  * @property {number} value in the scale's units
- * @property {boolean} on whether the sound is on
+ * @property {boolean} on false for a sound that is off
+ * @property {string | null} category of the sound, for its dye
  */
 
 /** @param {number} percent @returns {number} without floating-point residue */
@@ -106,8 +111,8 @@ export const DRIFT_NAMES = Object.freeze({
 
 /** @param {import("@/data/sounds").Sound} sound @param {Facet} facet */
 function facetName(sound, facet) {
-  if (facet === "frequency") return sound.kind === "tone" ? "pitch" : "filter";
-  return facet === "shift" ? "pitch shift" : facet;
+  if (facet === "frequency") return sound.kind === "tone" ? "Pitch" : "Filter";
+  return { level: "Level", balance: "Balance", tone: "Tone", shift: "Pitch shift" }[facet];
 }
 
 /**
@@ -119,22 +124,43 @@ function facetName(sound, facet) {
 export function describeHeld(state, { id, facet }, volumeCap) {
   const scale = SCALES[facet];
   const value = readFacet(state, id, facet);
-  const base = { key: `${id}:${facet}`, scale, max: scale.max, value, on: true };
+  const base = { key: `${id}:${facet}`, scale, max: scale.max, value, on: true, category: null };
   if (id === MASTER) {
-    if (facet === "balance") return { ...base, title: "Master balance", label: "Master balance" };
+    const isBalance = facet === "balance";
+    const title = isBalance ? "Master balance" : "Master volume";
+    const names = { name: isBalance ? "Balance" : title, title, label: title };
+    if (isBalance) return { ...base, ...names };
     const max = tidy((volumeCap ?? 1) * 100);
-    const title = "Master volume";
-    return { ...base, title, label: title, max, value: Math.min(value, max) };
+    return { ...base, ...names, max, value: Math.min(value, max) };
   }
   if (id === DRIFT) {
-    return { ...base, title: "Gentle drift", label: DRIFT_NAMES[facet], on: state.drift };
+    const label = DRIFT_NAMES[facet];
+    return { ...base, name: label, title: label, label };
   }
   const sound = SOUNDS.find((entry) => entry.id === id);
   const name = facetName(sound, facet);
+  const label = `${sound.label} ${name.toLowerCase()}`;
   return {
     ...base,
-    title: facet === "level" ? sound.label : `${sound.label} ${name}`,
-    label: `${sound.label} ${name}`,
+    name: facet === "level" ? sound.label : name,
+    title: facet === "level" ? sound.label : label,
+    label,
     on: state.sounds[id].enabled,
+    category: sound.category,
+  };
+}
+
+/** @param {number} minutes on the sleep timer @returns {HeldValue} */
+export function describeTimer(minutes) {
+  const scale = SCALES.timer;
+  const names = { name: "Stop after", title: "Sleep timer", label: "Stop after" };
+  return {
+    key: `${TIMER}:timer`,
+    ...names,
+    scale,
+    max: scale.max,
+    value: minutes,
+    on: true,
+    category: null,
   };
 }

@@ -1,0 +1,473 @@
+/*
+ * Sheets over the rows (panels/Panel.jsx), what stands in them, and the notices. Plain words:
+ * a word is a button, the held color marks what is chosen, ivory the one main thing.
+ */
+@layer components {
+  .sheet {
+    position: absolute;
+    inset: auto 0 0;
+    z-index: 20;
+    display: flex;
+    flex-direction: column;
+    max-height: 100%;
+    background-color: var(--sheet);
+    outline: none;
+    opacity: 0;
+    visibility: hidden;
+    translate: 0 18px;
+    /* Out quickly and in slowly, so two sheets' words are never on top of each other. */
+    transition:
+      opacity 240ms var(--ease-calm),
+      translate var(--duration-sheet) var(--ease-calm),
+      visibility 0s 240ms;
+  }
+
+  .sheet[data-full] {
+    height: 100%;
+  }
+
+  .sheet[data-open] {
+    opacity: 1;
+    visibility: visible;
+    translate: 0 0;
+    transition-duration: var(--duration-calm), var(--duration-sheet), 0s;
+    transition-delay: 60ms, 0s, 0s;
+  }
+
+  .sheet-head {
+    display: flex;
+    flex: none;
+    align-items: center;
+    min-height: 60px;
+    padding-left: var(--edge);
+
+    & h2 {
+      flex: 1 1 0;
+      min-width: 0;
+      padding-block: 8px;
+      overflow-wrap: anywhere;
+      font-size: 1.1875rem;
+      line-height: 1.3;
+      outline: none;
+    }
+
+    & button {
+      flex: none;
+      min-height: 48px;
+      padding: 0 var(--edge) 0 14px;
+      font-size: 1rem;
+    }
+
+    & .sheet-back {
+      display: grid;
+      place-items: center;
+      width: 48px;
+      margin-left: calc(var(--edge) * -1);
+      padding: 0;
+    }
+
+    & svg {
+      width: 20px;
+      height: 20px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.7;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+  }
+
+  .sheet-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    padding-bottom: 24px;
+    overflow: hidden auto;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
+    mask-image: linear-gradient(transparent, #000 8px calc(100% - 20px), transparent);
+    padding-top: 8px;
+  }
+
+  /* A bar that opens in its row needs room there, and the sheet must not grow for it. */
+  .mixer[data-way="row"] .sheet-rows {
+    padding-bottom: 48px;
+  }
+
+  .sheet-part {
+    padding-inline: var(--edge);
+    transition: transform var(--duration-room) var(--ease-room);
+  }
+
+  .sheet-part h3 {
+    padding-top: 6px;
+    font-size: 1.0625rem;
+  }
+
+  /* ---- words ---- */
+
+  .panel-word {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    min-width: 44px;
+    min-height: 46px;
+    padding: 0 14px;
+    font-size: 1rem;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+
+  .panel-word:disabled {
+    opacity: 0.45;
+  }
+
+  .panel-word-main {
+    color: var(--ivory);
+  }
+
+  .panel-word:has(input:checked) {
+    font-weight: 600;
+    color: var(--ivory);
+    box-shadow: inset 0 -2px var(--held);
+  }
+
+  .panel-word:has(:focus-visible) {
+    outline: 2px solid var(--accent);
+    outline-offset: -3px;
+  }
+
+  /* Lines its text up with the text around it. */
+  .panel-word-start {
+    justify-content: flex-start;
+    margin-left: -14px;
+    text-align: left;
+    white-space: normal;
+  }
+
+  .panel-words {
+    display: flex;
+    flex-wrap: wrap;
+    margin-inline: -14px;
+  }
+
+  .panel-note {
+    display: block;
+    padding-block: 4px 8px;
+    font-size: 0.9375rem;
+    line-height: 1.45;
+    color: var(--muted);
+  }
+
+  .panel-note:empty {
+    display: none;
+  }
+
+  .panel-figure {
+    font-size: 2.25rem;
+    line-height: 1.3;
+    letter-spacing: -0.01em;
+    color: var(--ivory);
+  }
+
+  /* What appears inside an open sheet fades in. */
+  .panel-arrive {
+    transition: opacity var(--duration-sheet) var(--ease-calm);
+
+    @starting-style {
+      opacity: 0;
+    }
+  }
+
+  /* A line that is a switch: its words on the left, its state on the right. */
+  .panel-switch {
+    display: flex;
+    gap: 16px;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    min-height: 56px;
+    text-align: left;
+  }
+
+  .sheet-body > .panel-switch {
+    padding: 4px var(--edge) 12px;
+    font-size: 0.9375rem;
+    line-height: 1.45;
+    color: var(--muted);
+  }
+
+  .panel-state {
+    flex: none;
+    font-size: 1.0625rem;
+    color: var(--muted);
+    transition: color var(--duration-calm) var(--ease-calm);
+  }
+
+  [aria-checked="true"] > .panel-state {
+    font-weight: 600;
+    color: var(--ivory);
+  }
+
+  /* Only a line to write on. */
+  .panel-field {
+    width: 100%;
+    min-width: 0;
+    height: max(46px, 2.875rem);
+    font-size: 1.0625rem;
+    color: var(--ivory);
+    background-color: transparent;
+    border-bottom: 1px solid var(--fill);
+    border-radius: 0;
+    user-select: text;
+  }
+
+  .panel-field::placeholder {
+    color: var(--muted);
+    opacity: 1;
+  }
+
+  .panel-field:focus-visible {
+    border-color: var(--held);
+    outline: none;
+  }
+
+  /* ---- the sleep timer ---- */
+
+  .quick {
+    display: flex;
+    flex-wrap: wrap;
+    padding: 0 calc(var(--edge) - 12px) 10px;
+  }
+
+  .quick button {
+    flex: 1 1 auto;
+    min-height: 48px;
+    padding-inline: 6px;
+    font-size: 1rem;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+
+  .quick button[aria-pressed="true"] {
+    font-weight: 600;
+    color: var(--ivory);
+  }
+
+  /* As tall with a timer as without one, so nothing moves when it is set. */
+  .timer-end {
+    display: flex;
+    gap: 8px;
+    align-items: flex-start;
+    justify-content: space-between;
+    min-height: max(5.5rem, 60px);
+  }
+
+  .timer-end .panel-word {
+    margin-right: -14px;
+  }
+
+  .drift-end {
+    min-height: 46px;
+  }
+
+  /* ---- one sound ---- */
+
+  .detail-end {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin: 6px -14px 4px 0;
+  }
+
+  .detail-end .panel-word {
+    color: var(--foreground);
+  }
+
+  .star {
+    display: inline-flex;
+    gap: 10px;
+    align-items: center;
+    min-height: 48px;
+    padding-right: 14px;
+    font-size: 1rem;
+    color: var(--muted);
+  }
+
+  .star svg {
+    width: 18px;
+    height: 18px;
+    fill: transparent;
+    stroke: var(--muted);
+    stroke-width: 1.5;
+    stroke-linejoin: round;
+    transition:
+      fill var(--duration-sheet) var(--ease-calm),
+      stroke var(--duration-sheet) var(--ease-calm);
+  }
+
+  .star[aria-pressed="true"] svg {
+    fill: var(--star);
+    stroke: var(--star);
+  }
+
+  /* Small on purpose: it is needed, but nobody reads it to fall asleep. */
+  .sound-credit {
+    padding-top: 6px;
+    overflow-wrap: anywhere;
+    font-size: 0.8125rem;
+    line-height: 1.55;
+    color: var(--muted);
+    user-select: text;
+  }
+
+  .sound-credit a {
+    text-decoration: underline;
+    text-decoration-color: var(--rail);
+    text-underline-offset: 3px;
+  }
+
+  .exact {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    align-items: center;
+    min-height: 48px;
+    margin-right: -14px;
+  }
+
+  .exact label {
+    margin-right: auto;
+  }
+
+  .exact .panel-field {
+    width: 5.5ch;
+    min-width: 4.5rem;
+    text-align: right;
+    appearance: textfield;
+  }
+
+  .exact .panel-field::-webkit-inner-spin-button {
+    display: none;
+  }
+
+  .exact .panel-word {
+    font-size: 1.375rem;
+    color: var(--foreground);
+  }
+
+  .choice {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    margin-right: -14px;
+  }
+
+  .choice legend {
+    float: left;
+    margin-right: auto;
+  }
+
+  .filter-curve {
+    display: block;
+    width: 100%;
+    height: 40px;
+  }
+
+  .filter-curve polyline {
+    fill: none;
+    stroke: var(--knob);
+    stroke-width: 2;
+    stroke-linejoin: round;
+    vector-effect: non-scaling-stroke;
+  }
+
+  .finder {
+    padding-bottom: 12px;
+  }
+
+  .finder strong {
+    font-weight: 600;
+    color: var(--ivory);
+  }
+
+  .finder-steps {
+    display: flex;
+    gap: 6px;
+    padding-block: 12px;
+  }
+
+  .finder-steps span {
+    flex: 1;
+    height: 3px;
+    background-color: var(--trough);
+    transition: background-color 900ms var(--ease-calm);
+  }
+
+  .finder-steps [data-done] {
+    background-color: var(--held);
+  }
+
+  /* ---- notices: a strip just above the foot, over whatever is there; it moves nothing ---- */
+
+  .notices {
+    position: absolute;
+    inset: auto 0 0;
+    z-index: 30;
+    max-height: 60%;
+    padding: 6px var(--edge);
+    overflow-y: auto;
+    font-size: 0.9375rem;
+    line-height: 1.4;
+    background-color: var(--card);
+  }
+
+  .notice {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    margin-right: -14px;
+    transition: opacity var(--duration-sheet) var(--ease-calm);
+
+    @starting-style {
+      opacity: 0;
+    }
+  }
+
+  .notice > p {
+    flex: 1 1 9rem;
+    min-width: 0;
+    padding-block: 6px;
+    overflow-wrap: anywhere;
+  }
+
+  .notice-problem > p {
+    color: var(--danger);
+  }
+
+  .recent {
+    display: flex;
+    flex: 1;
+    gap: 8px;
+    align-items: center;
+    min-width: 0;
+    min-height: 46px;
+  }
+
+  .recent > p {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .sheet .recent {
+    margin-right: -14px;
+  }
+
+  /* ---- little height: the sheet's own head takes less ---- */
+  @media (height <= 560px) {
+    .sheet-head {
+      min-height: 48px;
+    }
+  }
+}
