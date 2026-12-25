@@ -3,6 +3,31 @@
 Running task list. See [`docs/PLAN.md`](docs/PLAN.md) for context.
 Owner tags: **[You]** = Adam · **[Claude]** = Claude Code · **[Both]** = needs discussion
 
+## Waiting on Adam
+
+Decide:
+
+- [ ] **[You]** The sleep timer, as it has always been: Pause or a reload cancels it without a word, and
+      it counts down before Play is pressed. Keep it so, or let it wait and go on?
+
+On the phone:
+
+- [ ] **[You]** Use the new design for a night on the phone and say what to change
+- [ ] **[You]** Try on the phone: the new sliders, the drift controls, a call or alarm interrupting playback, and whether levels sound as before
+- [ ] **[You]** On the phone: Android's Back goes one step back, and the first touch on the dimmed screen only wakes it
+- [ ] **[You]** On the phone: open the app once online, wait for "Works offline", then try it with Tailscale off
+- [ ] **[You]** Try it on your Android phone at `https://hamhub.taileaf539.ts.net:8443` (Tailscale on)
+- [ ] **[You]** Check that playback continues on Android with the screen off
+- [ ] **[You]** On the phone: lock-screen controls appear, and play/pause from them works
+
+By ear, or whenever:
+
+- [ ] **[You]** Listen first to these loops, which measurements flagged (nobody has listened): `crickets-montenegro-beach` (sudden wave jumps), `fan-airplane-beijing-moscow` (probable voices), `wind-basement` (buzzer-like bursts), `heartbeat-61` (one beat repeated)
+- [ ] **[You]** Then these, which have events that could wake a sleeper: `thunder-storm`, `purr-loud`, `claude-fireplace`, `ocean-almeria`, `thunder-distant-storm`, `wind-cactus`, `thunder-country`
+- [ ] **[You]** Remove recordings you don't like (delete the catalog entry, its file in `public/sounds/`, and its row in `docs/sounds.md`)
+- [ ] **[You]** Try Claude's corner; keep, change, or drop each feature
+- [ ] **[You]** Listen to the new loops and prune; adjust curated picks with stars
+
 ## Now — Foundation (Phase 1)
 
 - [x] **[You]** Review plan and answer open questions
@@ -59,8 +84,6 @@ Owner tags: **[You]** = Adam · **[Claude]** = Claude Code · **[Both]** = needs
 - [ ] **[Claude]** Known limits of the themes, all small: in very large desktop windows Lantern is
       slightly over its drawing budget; the longest names are cut after two lines in narrow places;
       with many sounds the rows cover most of the picture
-- [ ] **[You]** The sleep timer, as it has always been: Pause or a reload cancels it without a word, and
-      it counts down before Play is pressed. Keep it so, or let it wait and go on?
 - [ ] **[Claude]** Small things from the last test: a long mix name is cut while it is saved; "Find my
       pitch" can be answered while nothing plays; the lines about the themes could be plainer
 - [ ] **[Both]** Never tried with the themes: a real phone, a whole night, battery use, Firefox,
@@ -68,10 +91,6 @@ Owner tags: **[You]** = Adam · **[Claude]** = Claude Code · **[Both]** = needs
       opening, keeps its mix, and plays without the server)
 - [x] **[Claude]** The lifting-finger fix (a slow drag lost up to 2%), live with the themes
 - [x] **[Claude]** A fourth design, more daring (decision 44): "The night keeper"
-- [ ] **[You]** Use the new design for a night on the phone and say what to change
-- [ ] **[You]** Try on the phone: the new sliders, the drift controls, a call or alarm interrupting playback, and whether levels sound as before
-- [ ] **[You]** Listen first to these loops, which measurements flagged (nobody has listened): `crickets-montenegro-beach` (sudden wave jumps), `fan-airplane-beijing-moscow` (probable voices), `wind-basement` (buzzer-like bursts), `heartbeat-61` (one beat repeated)
-- [ ] **[You]** Then these, which have events that could wake a sleeper: `thunder-storm`, `purr-loud`, `claude-fireplace`, `ocean-almeria`, `thunder-distant-storm`, `wind-cactus`, `thunder-country`
 - [x] **[Claude]** Full-width sliders with fine steps, dimmer theme (decision 32)
 - [x] **[Claude]** Service worker never mixes two versions of the app; sounds have versioned addresses (ADR 0006)
 - [x] **[Claude]** Protect saved mixes: several tabs, undo, backup and restore (decision 35)
@@ -79,7 +98,6 @@ Owner tags: **[You]** = Adam · **[Claude]** = Claude Code · **[Both]** = needs
 - [x] **[Claude]** Less scrolling: version 1 is one screen
 - [x] **[Claude]** Sliders: hold still for finer steps, ignore the roll of a lifting finger (decision 32)
 - [x] **[Claude]** Update dependencies; CI cancels superseded runs
-- [ ] **[You]** On the phone: Android's Back goes one step back, and the first touch on the dimmed screen only wakes it
 - [ ] **[Claude]** Two tabs at once: the one used last overwrites the current mix of the other, and the maximum volume is not shared until a reload (low)
 - [ ] **[Claude]** CI: pin actions to commit SHAs
 - [ ] **[Both]** Ideas, not decided: quieter playback instead of a stop after the sleep timer; slow swelling of a sound's level; releasing the app to others
@@ -98,7 +116,6 @@ Owner tags: **[You]** = Adam · **[Claude]** = Claude Code · **[Both]** = needs
 - [x] **[Claude]** "What Claude would listen to": 6 loops picked by Claude (stream, waves, fireplace, steam train, underwater lake, cat purr)
 - [x] **[Claude]** `tools/sounds/grab.py`: bulk-download originals by category into a local library, best first in tranches
 - [x] **[Claude]** Loops prepared from the original files and added to the catalog (`docs/sounds.md`)
-- [ ] **[You]** Remove recordings you don't like (delete the catalog entry, its file in `public/sounds/`, and its row in `docs/sounds.md`)
 - [x] **[Claude]** Smooth the join of every recorded loop while loading (ADR 0003)
 - [x] **[Claude]** Band-pass / notch filter and pitch control on every recording
 - [x] **[Claude]** Simple UI pass: on/off chips per category, controls only for sounds that are on, pinned Play bar, easier balance (‹ / › 10% steps, center snap)
@@ -112,7 +129,6 @@ Owner tags: **[You]** = Adam · **[Claude]** = Claude Code · **[Both]** = needs
 - [x] **[Claude]** Claude's corner 2: lock-screen previous/next through saved mixes, gentle drift, Space to play/pause (PLAN §7, decision 24)
 - [x] **[Claude]** Shape the drift: how far, how often, side to side, steady sounds (PLAN §7, decision 31)
 - [x] **[Claude]** Share a mix between devices with a link (decision 26)
-- [ ] **[You]** Try Claude's corner; keep, change, or drop each feature
 - [x] **[Claude]** Pitch shift for recordings, darker/brighter tone for every sound except the pure tone (ADR 0005)
 - [x] **[Claude]** Frequency matching: guided "Find my pitch" on the Pure tone card (decision 25)
 - [x] **[Claude]** Volume cap per device, output limiter, slow rise of the master volume (Phase 6, ADR 0007)
@@ -122,15 +138,10 @@ Owner tags: **[You]** = Adam · **[Claude]** = Claude Code · **[Both]** = needs
 - [x] **[Claude]** Offline: service worker saves the app and every sound (decision 28, ADR 0006)
 - [x] **[Claude]** Browse sounds: top picks per category on the main screen, "All sounds" sheet with search, stars (decision 29)
 - [x] **[Claude]** Turn the downloaded library (112 originals) into loops: 50 added, 93 in total (decision 30)
-- [ ] **[You]** Listen to the new loops and prune; adjust curated picks with stars
-- [ ] **[You]** On the phone: open the app once online, wait for "Works offline", then try it with Tailscale off
 - [x] **[Claude]** Playwright smoke tests (Phase 7): load, play noise + a loop, reload keeps settings, share link, offline; run in CI
 - [ ] **[Claude]** Add `.claude/skills/` / `.claude/agents/` / `.mcp.json` once a workflow repeats (e.g. Playwright MCP for UI checks)
 
 ## End — Android testing
 
-- [ ] **[You]** Try it on your Android phone at `https://hamhub.taileaf539.ts.net:8443` (Tailscale on)
-- [ ] **[You]** Check that playback continues on Android with the screen off
 - [x] **[Claude]** Handle the OS suspending audio (phone call, other app): playback resumes by itself when the interruption ends
 - [x] **[Claude]** Media Session lock-screen controls via a media-element output (ADR 0004)
-- [ ] **[You]** On the phone: lock-screen controls appear, and play/pause from them works
