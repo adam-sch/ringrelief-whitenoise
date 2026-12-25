@@ -11,7 +11,8 @@ function keyBar(props) {
       onTogglePlayback={() => {}}
       drift={false}
       sleepEndsAt={null}
-      home
+      mixName={null}
+      open={null}
       onOpen={() => {}}
       {...props}
     />
@@ -25,17 +26,21 @@ afterEach(() => {
 });
 
 describe("KeyBar", () => {
-  it("opens the timer and the drift, from the home screen only", async () => {
+  it("opens a sheet with each key, and says which one is open", async () => {
     const user = userEvent.setup();
     const onOpen = vi.fn();
     const { rerender } = render(keyBar({ onOpen }));
-    for (const name of ["Timer", "Drift off"]) await user.click(key(name));
-    expect(onOpen.mock.calls.flat()).toEqual(["timer", "drift"]);
+    for (const name of ["Timer", "Drift off", "Mixes", "Add"]) await user.click(key(name));
+    expect(onOpen.mock.calls.flat()).toEqual(["timer", "drift", "mixes", "sounds"]);
 
-    rerender(keyBar({ home: false }));
-    expect(key("Timer")).toHaveAttribute("inert");
-    expect(key("Drift off")).toHaveAttribute("inert");
-    expect(key("Play")).not.toHaveAttribute("inert");
+    rerender(keyBar({ open: "drift" }));
+    expect(key("Drift off")).toHaveAttribute("aria-expanded", "true");
+    expect(key("Timer")).toHaveAttribute("aria-expanded", "false");
+  });
+
+  it("shows the name of the mix that is loaded", () => {
+    render(keyBar({ mixName: "Bedtime" }));
+    expect(key("Mixes, Bedtime is loaded")).toHaveTextContent("Bedtime");
   });
 
   it("names what pressing play will do, and whether the drift is on", async () => {

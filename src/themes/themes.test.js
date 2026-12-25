@@ -56,7 +56,8 @@ describe("the list", () => {
 describe("colors", () => {
   it("are written nowhere but in the themes", () => {
     // Themes write art colors in their scenes; everything else uses the tokens.
-    const files = ["src/themes", "src/features/theme"].flatMap((folder) =>
+    const folders = ["src/themes", "src/features/theme", "src/app", "src/features/mixer"];
+    const files = folders.flatMap((folder) =>
       readdirSync(folder, { recursive: true }).map((name) => path.join(folder, name)),
     );
     const others = files.filter((file) => /\.(css|jsx)$/.test(file) && !/\.test\.jsx$/.test(file));

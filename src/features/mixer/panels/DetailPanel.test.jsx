@@ -3,50 +3,55 @@ import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { SOUNDS } from "@/data/sounds";
-import { defaultSoundSettings } from "../mixer-state";
-import { ShapePanel } from "./ShapePanel";
-
-const onHold = vi.fn();
+import { createInitialState, defaultSoundSettings } from "../mixer-state";
+import { fakeBind } from "../testing/fake-bind";
+import { DetailPanel } from "./DetailPanel";
 
 /** @param {{ id: string, open?: boolean, initial?: object }} props */
 function Harness({ id, open = true, initial, ...props }) {
   const sound = SOUNDS.find((s) => s.id === id);
   const [settings, setSettings] = useState({ ...defaultSoundSettings(sound), ...initial });
   const change = (key) => (value) => setSettings((current) => ({ ...current, [key]: value }));
+  const start = createInitialState();
+  const state = { ...start, sounds: { ...start.sounds, [id]: settings } };
   return (
-    <ShapePanel
-      open={open}
-      onClose={() => {}}
-      sound={sound}
-      settings={settings}
-      onHold={onHold}
-      onFilterChange={change("filter")}
-      onWidthChange={change("width")}
-      onFrequencyChange={change("frequency")}
-      onSteadyChange={change("steady")}
-      onReset={() => setSettings((current) => ({ ...current, tone: 0, shift: 0 }))}
-      playing
-      starred={false}
-      onStarToggle={() => {}}
-      onPower={() => {}}
-      {...props}
-    />
+    <>
+      <p role="note">{Math.round(settings.frequency)}</p>
+      <DetailPanel
+        open={open}
+        onClose={() => {}}
+        sound={sound}
+        settings={settings}
+        bind={(facet) => fakeBind(id, facet, { state })}
+        onFilterChange={change("filter")}
+        onWidthChange={change("width")}
+        onFrequencyChange={change("frequency")}
+        onSteadyChange={change("steady")}
+        onReset={() => setSettings((current) => ({ ...current, tone: 0, shift: 0 }))}
+        playing
+        starred={false}
+        onStarToggle={() => {}}
+        onPower={() => {}}
+        {...props}
+      />
+    </>
   );
 }
 
 const recording = SOUNDS.find((sound) => sound.kind === "recording").id;
 const button = (name) => screen.getByRole("button", { name });
+const { label } = SOUNDS.find((sound) => sound.id === recording);
+const bar = (name) => screen.queryByRole("slider", { name });
 
-describe("ShapePanel", () => {
+describe("DetailPanel", () => {
   it("chooses a filter, then offers its frequency", async () => {
     const user = userEvent.setup();
     render(<Harness id="pink-noise" />);
     expect(screen.queryByRole("radio", { name: "Medium" })).toBeNull();
+    expect(bar("Pink noise filter")).toBeNull();
 
     await user.click(screen.getByRole("radio", { name: "Notch" }));
-    expect(onHold).not.toHaveBeenCalled();
-    await user.click(button("Filter frequency 1000 Hz"));
-    expect(onHold).toHaveBeenCalledExactlyOnceWith("frequency");
+    expect(bar("Pink noise filter")).toHaveAttribute("aria-valuetext", "1000 Hz");
     expect(screen.getByRole("group", { name: "Filter" })).toHaveAccessibleDescription(
       "Removes the sound around the filter frequency.",
     );
@@ -57,14 +62,16 @@ describe("ShapePanel", () => {
   it("offers a pitch shift for recordings only, and resets the shape", async () => {
     const user = userEvent.setup();
     const { unmount } = render(<Harness id="pink-noise" />);
-    expect(screen.queryByRole("button", { name: /Pitch shift/ })).toBeNull();
+    expect(bar(/pitch shift$/)).toBeNull();
     unmount();
 
     render(<Harness id={recording} initial={{ tone: -0.4, shift: 3 }} />);
-    expect(button("Tone 40% darker")).toBeInTheDocument();
-    expect(button("Pitch shift +3 semitones")).toBeInTheDocument();
+    expect(bar(`${label} tone`)).toHaveAttribute("aria-valuetext", "40% darker");
+    const shift = bar(`${label} pitch shift`);
+    expect(shift).toHaveAttribute("aria-valuetext", "+3 semitones");
+    expect(shift).toHaveAccessibleDescription("Higher also plays faster; lower plays slower.");
     await user.click(button("Reset shape"));
-    expect(button("Pitch shift Original")).toBeInTheDocument();
+    expect(shift).toHaveAttribute("aria-valuetext", "Original");
     expect(screen.queryByRole("button", { name: "Reset shape" })).toBeNull();
   });
 
@@ -74,7 +81,7 @@ describe("ShapePanel", () => {
     const onPower = vi.fn();
     const initial = { enabled: true };
     render(<Harness id={recording} {...{ initial, onStarToggle, onPower }} />);
-    const { label, credit } = SOUNDS.find((sound) => sound.id === recording);
+    const { credit } = SOUNDS.find((sound) => sound.id === recording);
     expect(screen.getByRole("link", { name: `“${credit.title}”` })).toHaveAttribute(
       "href",
       credit.url,
@@ -120,7 +127,7 @@ describe("ShapePanel", () => {
   it("finds the pitch of a ringing by higher / lower answers, and goes back", async () => {
     const user = userEvent.setup();
     const { rerender } = render(<Harness id="tone" />);
-    const hz = () => screen.getByRole("spinbutton").valueAsNumber;
+    const hz = () => Number(screen.getByRole("note").textContent);
     await user.click(button("Start"));
     expect(hz()).toBe(1414);
     await user.click(button("Ringing is higher"));

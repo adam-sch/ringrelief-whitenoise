@@ -109,7 +109,9 @@ describe("Mixer", () => {
       await page.turnOff("White noise");
       await page.open("Saved mixes");
       await page.close();
-      expect(screen.queryByRole("button", { name: "Turn on White noise" })).toBeNull();
+      await waitFor(() =>
+        expect(screen.queryByRole("button", { name: "Turn on White noise" })).toBeNull(),
+      );
       expect(page.isOn("Pink noise")).toBe(true);
     });
 

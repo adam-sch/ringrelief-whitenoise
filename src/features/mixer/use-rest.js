@@ -8,11 +8,11 @@ export const WAKING_MS = 350;
 
 /**
  * Marks the page for the styles: `data-playing` while playing, and `data-resting` once
- * nobody has touched it for a while, when the words dim and leave the threads and the moon.
+ * nobody has touched it for a while, when the words dim and leave the bars and Play.
  * They stay dim when the sleep timer stops the sound, so the room doesn't get brighter.
  *
  * The first touch only brings them back, so that nothing is changed by feel in the dark:
- * until its click has come, `data-waking` lets it through to the moon alone (loom.css). A
+ * until its click has come, `data-waking` lets it through to Play alone (layout.css). A
  * key does what it normally does as well.
  *
  * @param {boolean} playing

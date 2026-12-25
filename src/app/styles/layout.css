@@ -37,7 +37,7 @@
     overscroll-behavior: contain;
     scrollbar-width: none;
     /* The rows go on below the foot: they fade there. */
-    mask-image: linear-gradient(#000 calc(100% - 16px), transparent);
+    mask-image: linear-gradient(black calc(100% - 16px), transparent);
   }
 
   .foot {
@@ -193,7 +193,7 @@
   }
 
   [data-resting] {
-    & :is(.head, .key, .dial > *, .thread .bar-words, .turn-on) {
+    & :is(.head, .key, .dial > *, .lane .bar-words, .turn-on) {
       opacity: 0.32;
       transition-duration: 6s;
     }
