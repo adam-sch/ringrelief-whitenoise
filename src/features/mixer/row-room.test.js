@@ -10,7 +10,7 @@ function setUp(count) {
   const view = /** @type {HTMLElement} */ (document.querySelector("[data-scrolls]"));
   const box = /** @type {HTMLElement} */ (view.firstElementChild);
   const rows = /** @type {HTMLElement[]} */ ([...box.children]);
-  const height = () => count * ROW_PX + (parseFloat(box.style.paddingBottom) || 0);
+  const height = () => count * ROW_PX + (parseFloat(box.style.marginBottom) || 0);
   let top = 0;
   Object.defineProperties(view, {
     clientHeight: { get: () => VIEW_PX },
@@ -87,7 +87,7 @@ describe("the room between the rows", () => {
   });
 
   it("pushes no row over what stands above a list that is too short to scroll", async () => {
-    vi.stubGlobal("getComputedStyle", () => ({ position: "static", paddingBottom: "" }));
+    vi.stubGlobal("getComputedStyle", () => ({ position: "static" }));
     const { rows, seen, view, box } = setUp(5);
     const head = document.createElement("header");
     head.dataset.aboveRows = "";
@@ -103,7 +103,7 @@ describe("the room between the rows", () => {
     await Promise.resolve();
     expect(head.style.transform).toBe("");
     vi.advanceTimersByTime(ROOM_MS + 100);
-    expect([view.scrollTop, box.style.paddingBottom]).toEqual([0, ""]);
+    expect([view.scrollTop, box.style.marginBottom]).toEqual([0, ""]);
     expect(seen()).toEqual([0, 1, 2, 3, 4].map((i) => i * ROW_PX));
   });
 

@@ -51,8 +51,6 @@ export function createRowRoom(box, { view, pads }) {
   /** The row that is open. @type {HTMLElement | null} */
   let opened = null;
   let rising = false;
-  /** What the list has at its end anyway, px. */
-  const ownPadding = parseFloat(getComputedStyle(box).paddingBottom) || 0;
   let closing = /** @type {ReturnType<typeof setTimeout> | undefined} */ (undefined);
 
   const rows = () => /** @type {HTMLElement[]} */ ([...box.querySelectorAll("[data-row]")]);
@@ -65,9 +63,13 @@ export function createRowRoom(box, { view, pads }) {
       (element) => getComputedStyle(element).position !== "absolute",
     );
 
-  /** @param {number} px */
+  /**
+   * A margin and not a padding: it is no part of the rows, and pictures go by their box.
+   *
+   * @param {number} px
+   */
   function pad(px) {
-    if (pads) box.style.paddingBottom = px ? `${px + ownPadding}px` : "";
+    if (pads) box.style.marginBottom = px ? `${px}px` : "";
   }
 
   /** How far the view can be scrolled is made enough for this, px. @param {number} top */
@@ -152,7 +154,7 @@ export function createRowRoom(box, { view, pads }) {
     close(row) {
       if (opened !== row) return;
       opened = null;
-      const padding = pads ? (parseFloat(box.style.paddingBottom) || ownPadding) - ownPadding : 0;
+      const padding = pads ? parseFloat(box.style.marginBottom) || 0 : 0;
       const end = Math.max(0, view.scrollHeight - padding - view.clientHeight);
       const over = pads ? Math.max(0, view.scrollTop - end) : 0;
       base = over;
