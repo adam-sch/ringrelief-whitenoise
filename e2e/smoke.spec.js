@@ -123,4 +123,15 @@ test("works offline after the first visit", async ({ page, context }) => {
   await expect(page.getByRole("button", { name: "Pause" })).toBeVisible();
   await expect.poll(() => playbackState(page)).toBe("playing");
   await expect(page.getByRole("alert").filter({ hasText: /\S/ })).toHaveCount(0);
+
+  // Every theme is there as well, and is kept.
+  const themes = await openSheet(page, "Themes", "Themes");
+  for (const name of ["Water", "Timber"]) {
+    await themes.getByRole("button", { name: new RegExp(`^${name}`) }).click();
+    await expect(page.locator("html")).toHaveAttribute("data-theme", name.toLowerCase());
+    await expect(page.locator("html")).toHaveAttribute("data-scene", "on");
+  }
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "timber");
+  await expect(bars(page)).toHaveCount(2);
 });
