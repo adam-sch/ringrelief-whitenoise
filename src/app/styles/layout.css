@@ -193,7 +193,7 @@
   }
 
   [data-resting] {
-    & :is(.head, .key, .dial > *, .thread .bar-words, .turn-on) {
+    & :is(.head, .key, .dial > *, .lane .bar-words, .turn-on) {
       opacity: 0.32;
       transition-duration: 6s;
     }

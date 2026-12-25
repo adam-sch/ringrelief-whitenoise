@@ -1,10 +1,10 @@
 import { useEffect, useEffectEvent } from "react";
 
-/** How often the threads follow the drift, ms; CSS eases between two looks. */
+/** How often the bars follow the drift, ms; CSS eases between two looks. */
 const LOOK_MS = 500;
 
 /**
- * Lets the threads rise and sink with the drift that is really playing, read from the audio
+ * Lets the bars brighten and darken with the drift that is really playing, read from the audio
  * engine. Written to the elements directly: it is only for show, so React needn't render.
  *
  * @param {import("react").RefObject<HTMLElement | null>} rootRef holds elements marked with

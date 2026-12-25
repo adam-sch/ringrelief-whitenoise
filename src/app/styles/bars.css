@@ -112,7 +112,7 @@
 
   /* ---- one bar ---- */
 
-  .thread {
+  .lane {
     --face: 48px;
     --inset: 5px;
     position: relative;
@@ -120,7 +120,7 @@
     transition: transform var(--duration-room) var(--ease-room);
   }
 
-  [data-still] :is(.thread, .thread *, [data-row]) {
+  [data-still] :is(.lane, .lane *, [data-row]) {
     transition: none !important;
   }
 
@@ -259,12 +259,12 @@
       background-color var(--duration-sheet) var(--ease-calm);
   }
 
-  .thread[data-held] .bar-knob {
+  .lane[data-held] .bar-knob {
     background-color: var(--held);
   }
 
   /* With the finger there is nothing between it and the bar. */
-  .thread[data-moving] :is(.bar-fill, .bar-knob) {
+  .lane[data-moving] :is(.bar-fill, .bar-knob) {
     transition-duration: 0s;
   }
 
@@ -274,11 +274,11 @@
     background-color: var(--accent);
   }
 
-  .mixer[data-dragging] .thread:not([data-held]) .bar-track {
+  .mixer[data-dragging] .lane:not([data-held]) .bar-track {
     opacity: 0.5;
   }
 
-  .mixer[data-dragging] :is(.thread:not([data-held]) .bar-words, .turn-on) {
+  .mixer[data-dragging] :is(.lane:not([data-held]) .bar-words, .turn-on) {
     opacity: 0.88;
   }
 
@@ -309,7 +309,7 @@
   }
 
   /* It is not there before the bar is taken, so this is where it comes from. */
-  .thread[data-open] .bar-big {
+  .lane[data-open] .bar-big {
     opacity: 1;
     transform: none;
     transition-delay: 0s, 120ms;
@@ -320,12 +320,12 @@
     }
   }
 
-  .thread:not([data-open]) .bar-big {
+  .lane:not([data-open]) .bar-big {
     position: absolute;
     right: var(--edge);
   }
 
-  .thread[data-open] .bar-value {
+  .lane[data-open] .bar-value {
     position: absolute;
     opacity: 0;
     transform: scale(1.9);
@@ -368,7 +368,7 @@
     transition: opacity 380ms;
   }
 
-  .thread[data-open] .face-plank > canvas {
+  .lane[data-open] .face-plank > canvas {
     transform: none;
 
     @starting-style {
@@ -376,7 +376,7 @@
     }
   }
 
-  .thread[data-open] .face-needle {
+  .lane[data-open] .face-needle {
     opacity: 1;
 
     @starting-style {
@@ -391,14 +391,14 @@
     touch-action: pan-y;
   }
 
-  .thread:not([data-open]) .face-grip,
-  .thread[data-open] .bar::after {
+  .lane:not([data-open]) .face-grip,
+  .lane[data-open] .bar::after {
     display: none;
   }
 
   /* From below its room, and at the foot, it opens upward: the face comes between the words
      and the bar, which stays where it is. */
-  .thread[data-rising] {
+  .lane[data-rising] {
     & .face {
       top: auto;
       bottom: calc(var(--gap) + var(--bar-px));
@@ -439,7 +439,7 @@
   }
 
   /* The slider with the keyboard is at the foot in every theme; here is what it sets. */
-  [data-keys] .mixer:has(.dial .range:focus-visible) .thread[data-open] .face {
+  [data-keys] .mixer:has(.dial .range:focus-visible) .lane[data-open] .face {
     outline: 2px solid var(--accent);
     outline-offset: -2px;
   }
@@ -450,7 +450,7 @@
     padding-top: 14px;
   }
 
-  .master .thread {
+  .master .lane {
     --gap: 0px;
   }
 

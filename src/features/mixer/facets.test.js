@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { describeHeld, hasFacet, MASTER, readFacet, writeFacet } from "./facets";
+import { describeHeld, describeTimer, hasFacet, MASTER, readFacet, writeFacet } from "./facets";
 import { createInitialState, mixerReducer } from "./mixer-state";
 import { hzToCents } from "./scales";
 
@@ -41,6 +41,18 @@ describe("facets", () => {
     expect(hasFacet(filtered, held)).toBe(true);
     expect(hasFacet(initial, { id: "tone", facet: "frequency" })).toBe(true);
     expect(hasFacet(initial, { id: "brown-noise", facet: "shift" })).toBe(false);
+  });
+
+  it("describes the sleep timer like any other value", () => {
+    expect(describeTimer(90)).toMatchObject({ name: "Stop after", value: 90, max: 720, on: true });
+  });
+
+  it("names a bar after its sound, and the others in a sheet after what they set", () => {
+    const name = (id, facet) => describeHeld(state, { id, facet }, null).name;
+    expect(name("tone", "level")).toBe("Pure tone");
+    expect(name("tone", "frequency")).toBe("Pitch");
+    expect(name("brown-noise", "frequency")).toBe("Filter");
+    expect(name(MASTER, "balance")).toBe("Balance");
   });
 
   it("names what is in hand, and ends the master volume at the limit", () => {

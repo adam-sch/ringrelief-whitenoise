@@ -36,7 +36,7 @@ export function Bar({ bind, drift, describedBy }) {
   return (
     <div
       ref={rowRef}
-      className="thread"
+      className="lane"
       data-row=""
       data-bar={key}
       data-held={isHeld ? "" : undefined}
