@@ -23,6 +23,21 @@ describe("SCALES", () => {
     expect(ticks[5].size).toBe(1);
   });
 
+  it("leaves out marks that would run into each other when seen from afar", () => {
+    const at = (px) => SCALES.level.ticks(40, 50, { at: 45, px }).length;
+    expect(at(80)).toBe(101);
+    expect(at(10)).toBe(21);
+    expect(at(4)).toBe(11);
+  });
+
+  it.each(Object.entries(SCALES))("marks the whole range of %s, from end to end", (_, scale) => {
+    const named = scale.whole.filter(({ label }) => label);
+    expect(named.length).toBeGreaterThan(3);
+    const all = scale.whole.map(({ at }) => at);
+    expect(Math.min(...all)).toBeCloseTo(scale.min === 0 && scale.max > 8000 ? 0 : scale.min, 6);
+    expect(Math.max(...all)).toBeCloseTo(scale.max, 6);
+  });
+
   it.each([130, 1000, 6000, 15_000])("labels round frequencies around %i Hz", (hz) => {
     const middle = hzToCents(hz);
     const reach = 206 / SCALES.frequency.px;

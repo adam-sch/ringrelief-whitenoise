@@ -1,0 +1,356 @@
+/*
+ * The part of the foot that belongs to the bar in hand (Dial.jsx). Its three ways follow from
+ * the theme's scale: the needle in the middle, under the knob, or a scale in the row itself,
+ * which leaves one line here.
+ */
+@layer components {
+  .dial {
+    --number: min(2.625rem, 14vw);
+    position: relative;
+    padding-top: 12px;
+    white-space: nowrap;
+  }
+
+  .dial-name {
+    overflow: hidden;
+    line-height: 1.5rem;
+    text-overflow: ellipsis;
+  }
+
+  .dial-actions {
+    display: flex;
+  }
+
+  .dial-actions button {
+    min-width: 48px;
+    min-height: 44px;
+    padding-inline: 12px;
+    font-size: 1rem;
+    color: var(--foreground);
+  }
+
+  .dial-number {
+    font-size: var(--number);
+    line-height: 1;
+    letter-spacing: -0.01em;
+    color: var(--ivory);
+  }
+
+  .dial-number small {
+    padding-left: 3px;
+    font-size: 0.52em;
+    letter-spacing: 0;
+  }
+
+  .dial-number small:first-child {
+    padding: 0 7px 0 0;
+  }
+
+  .dial-number[data-word] {
+    font-size: calc(var(--number) * 0.75);
+  }
+
+  .tape {
+    /* theme: may be transparent below [data-scene="on"], if its picture has a ground there */
+    --scale-ground: var(--card);
+    --scale-fill: var(--dye);
+    --scale-strength: 0.8;
+    position: relative;
+    height: calc(38px + 1.375rem);
+    margin-top: 6px;
+    cursor: grab;
+    touch-action: pan-y;
+    transition:
+      opacity var(--duration-calm) var(--ease-calm),
+      visibility 0s;
+  }
+
+  .tape > canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+
+  .tape-needle {
+    position: absolute;
+    top: 0;
+    left: -5px;
+    width: 10px;
+    height: 26px;
+    background-color: var(--held);
+    border-radius: 2px;
+  }
+
+  [data-keys] .tape:has(.range:focus-visible) {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+  }
+
+  /* A sound that is off has nothing to set, only the way back. */
+  .dial[data-off] .tape {
+    opacity: 0;
+    visibility: hidden;
+    transition-delay: 0s, var(--duration-calm);
+  }
+
+  /* ---- the needle in the middle ---- */
+
+  .dial[data-way="middle"] {
+    display: grid;
+    grid-template: auto minmax(44px, auto) auto / minmax(0, 1fr) auto;
+    align-items: center;
+
+    & .dial-name {
+      grid-area: 1 / 1 / 2 / 3;
+      padding-inline: var(--edge);
+      font-weight: 500;
+    }
+
+    & .dial-actions {
+      grid-area: 2 / 1;
+      /* Only with very large text. */
+      flex-wrap: wrap;
+      padding-left: calc(var(--edge) - 12px);
+    }
+
+    & .dial-number {
+      grid-area: 2 / 2;
+      padding-right: var(--edge);
+    }
+
+    & .tape {
+      grid-area: 3 / 1 / 4 / 3;
+      --scale-glow: 0.3;
+    }
+  }
+
+  /* ---- the needle under the knob ----
+     The number and its buttons keep together on the side where the needle is not; the name
+     stands on the other and wraps. */
+
+  .dial[data-way="under"] {
+    display: grid;
+    grid-template: 24px minmax(44px, auto) auto / minmax(0, 1fr) auto;
+    column-gap: 14px;
+    align-items: center;
+
+    & .dial-name {
+      display: -webkit-box;
+      grid-area: 1 / 1 / 3 / 2;
+      align-self: end;
+      max-height: 100%;
+      margin-bottom: 10px;
+      padding-left: var(--edge);
+      white-space: normal;
+      text-wrap: balance;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+    }
+
+    & .dial-actions {
+      grid-area: 1 / 2;
+      flex-direction: row-reverse;
+      justify-self: end;
+      margin-block: -10px;
+      padding-right: calc(var(--edge) - 12px);
+    }
+
+    & .dial-number {
+      grid-area: 2 / 2;
+      justify-self: end;
+      padding-right: var(--edge);
+    }
+
+    & .tape {
+      grid-area: 3 / 1 / 4 / 3;
+    }
+
+    & :is(.dial-name, .dial-actions, .dial-number) {
+      transition: opacity 380ms var(--ease-calm);
+    }
+
+    &[data-turning] :is(.dial-name, .dial-actions, .dial-number) {
+      pointer-events: none;
+      opacity: 0;
+      transition-duration: 150ms;
+    }
+
+    &[data-side="left"] {
+      grid-template-columns: auto minmax(0, 1fr);
+
+      & .dial-name {
+        grid-area: 1 / 2 / 3 / 3;
+        justify-self: end;
+        padding: 0 var(--edge) 0 0;
+        text-align: right;
+      }
+
+      & .dial-actions {
+        grid-area: 1 / 1;
+        flex-direction: row;
+        justify-self: start;
+        padding: 0 0 0 calc(var(--edge) - 12px);
+      }
+
+      & .dial-number {
+        grid-area: 2 / 1;
+        justify-self: start;
+        padding: 0 0 0 var(--edge);
+      }
+    }
+  }
+
+  /* ---- the scale is in the row: whose it is, and what can be done with it ---- */
+
+  .dial[data-way="row"] {
+    display: flex;
+    align-items: center;
+    height: max(46px, 2.875rem);
+    padding: 0 calc(var(--edge) - 12px) 0 var(--edge);
+    transition: transform var(--duration-room) var(--ease-room);
+
+    & .dial-name {
+      flex: 0 1 auto;
+      min-width: 0;
+      margin-right: 4px;
+    }
+
+    /* The knob of the bar in hand, as a sign. */
+    & .dial-name::before {
+      display: inline-block;
+      width: 6px;
+      height: 14px;
+      margin-right: 9px;
+      vertical-align: -1px;
+      content: "";
+      background-color: var(--held);
+    }
+
+    & .dial-actions {
+      flex: none;
+    }
+
+    & > * {
+      @starting-style {
+        opacity: 0;
+      }
+    }
+
+    /* The name is on the bar that has opened right below. */
+    &[data-master] .dial-name {
+      display: none;
+    }
+
+    &[data-master] .dial-actions {
+      margin-left: -12px;
+    }
+  }
+
+  .foot[data-master-open] .dial {
+    transform: translateY(-48px);
+  }
+
+  /* ---- sizes of screens ---- */
+
+  @media (width <= 380px) {
+    .dial {
+      --number: min(2.375rem, 14vw);
+    }
+  }
+
+  @media (height <= 820px) {
+    .dial {
+      padding-top: 8px;
+    }
+
+    .tape {
+      height: calc(34px + 1.375rem);
+      margin-top: 2px;
+    }
+  }
+
+  /* Little height; where there is width instead, one line above the scale. */
+  @media (height <= 500px) {
+    .dial {
+      --number: 2.125rem;
+      padding-top: 0;
+    }
+
+    .tape {
+      height: calc(30px + 1.375rem);
+      margin-top: 0;
+    }
+
+    .mixer[data-scale-idle] .dial {
+      display: none;
+    }
+  }
+
+  @media (height <= 500px) and (width >= 520px) {
+    .dial[data-way="middle"] {
+      grid-template: minmax(44px, auto) auto / minmax(0, 1fr) auto auto;
+
+      & .dial-name {
+        grid-area: 1 / 1;
+        padding-right: 0;
+      }
+
+      & .dial-actions {
+        grid-area: 1 / 2;
+        padding-inline: 8px;
+      }
+
+      & .dial-number {
+        grid-area: 1 / 3;
+      }
+
+      & .tape {
+        grid-area: 2 / 1 / 3 / 4;
+      }
+    }
+
+    .dial[data-way="under"] {
+      grid-template: minmax(44px, auto) auto / minmax(0, 1fr) auto auto;
+      column-gap: 0;
+
+      & .dial-name {
+        grid-area: 1 / 1;
+        align-self: center;
+        margin: 0;
+        line-height: 1.2;
+      }
+
+      & .dial-actions {
+        grid-area: 1 / 2;
+        padding: 0 8px;
+        margin-block: 0;
+      }
+
+      & .dial-number {
+        grid-area: 1 / 3;
+      }
+
+      & .tape {
+        grid-area: 2 / 1 / 3 / 4;
+      }
+
+      &[data-side="left"] {
+        grid-template-columns: auto auto minmax(0, 1fr);
+
+        & .dial-number {
+          grid-area: 1 / 1;
+        }
+
+        & .dial-actions {
+          grid-area: 1 / 2;
+          padding: 0 8px;
+        }
+
+        & .dial-name {
+          grid-area: 1 / 3;
+        }
+      }
+    }
+  }
+}

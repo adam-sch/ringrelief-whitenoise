@@ -1,0 +1,477 @@
+/*
+ * A value as a flat bar across the whole screen, with its words above it; and the rows of the
+ * mix. In a theme whose scale is in the row, a bar in hand grows taller there: its face with
+ * the scale comes out from under it (row-room.js moves the others).
+ */
+@layer components {
+  /* ---- rows ---- */
+
+  .rows {
+    padding-bottom: 24px;
+  }
+
+  .sound {
+    display: grid;
+    grid-template-rows: 1fr;
+    transition:
+      grid-template-rows var(--duration-fold) var(--ease-calm),
+      opacity 260ms 200ms var(--ease-calm);
+
+    @starting-style {
+      grid-template-rows: 0fr;
+      opacity: 0;
+    }
+  }
+
+  .sound[data-leaving] {
+    grid-template-rows: 0fr;
+    opacity: 0;
+    transition:
+      grid-template-rows 300ms 160ms var(--ease-calm),
+      opacity 200ms var(--ease-calm);
+  }
+
+  .sound-rows {
+    position: relative;
+    min-height: 0;
+  }
+
+  .sound-bars,
+  .turn-on {
+    transition:
+      opacity var(--duration-calm) var(--ease-calm),
+      visibility 0s,
+      transform var(--duration-room) var(--ease-room);
+  }
+
+  .sound-rows[data-off] .sound-bars {
+    opacity: 0;
+    visibility: hidden;
+    transition-delay: 0s, var(--duration-calm);
+  }
+
+  /* Instead of its bars, while a sound is off but still at hand. */
+  .turn-on {
+    position: absolute;
+    inset: 0 0 auto;
+    display: flex;
+    gap: 16px;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    height: calc(var(--words) + var(--bar-px));
+    min-height: 44px;
+    padding-inline: var(--edge);
+    color: var(--muted);
+    white-space: nowrap;
+    background-color: var(--row);
+
+    @starting-style {
+      opacity: 0;
+    }
+  }
+
+  .turn-on span:first-child {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .turn-on span:last-child {
+    flex: none;
+    color: var(--ivory);
+  }
+
+  .rows-empty {
+    display: grid;
+    justify-items: center;
+    padding: 12vh var(--edge) 24px;
+    color: var(--muted);
+  }
+
+  .rows-empty button {
+    min-width: 120px;
+    min-height: 52px;
+    color: var(--ivory);
+  }
+
+  .mixer[data-covered] :is(.rows, .rows-empty) {
+    opacity: 0;
+    visibility: hidden;
+  }
+
+  .rows,
+  .rows-empty {
+    transition:
+      opacity 380ms var(--ease-calm),
+      visibility 0s;
+  }
+
+  .mixer[data-covered] :is(.rows, .rows-empty) {
+    transition-delay: 0s, 380ms;
+  }
+
+  /* ---- one bar ---- */
+
+  .lane {
+    --face: 48px;
+    --inset: 5px;
+    position: relative;
+    height: calc(var(--words) + var(--bar-px) + var(--gap));
+    transition: transform var(--duration-room) var(--ease-room);
+  }
+
+  [data-still] :is(.lane, .lane *, [data-row]) {
+    transition: none !important;
+  }
+
+  .bar {
+    position: absolute;
+    inset: 0 0 auto;
+    height: calc(var(--words) + var(--bar-px));
+    background-color: var(--row);
+    cursor: grab;
+    touch-action: pan-y;
+  }
+
+  .mixer[data-dragging] :is(.bar, .tape, .face-grip) {
+    cursor: grabbing;
+  }
+
+  /* The gap below belongs to it as well: there is no dead strip between two bars. */
+  .bar::after {
+    content: "";
+    position: absolute;
+    inset: 100% 0 auto;
+    height: var(--gap);
+  }
+
+  /* Native and invisible, for the keyboard and screen readers; see RangeInput.jsx. */
+  .range {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    appearance: none;
+    pointer-events: none;
+    opacity: 0;
+  }
+
+  [data-keys] .bar:has(.range:focus-visible) {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+  }
+
+  .bar-words {
+    position: absolute;
+    inset: 0 0 auto;
+    display: flex;
+    gap: 14px;
+    align-items: center;
+    height: var(--words);
+    padding-inline: var(--edge);
+    white-space: nowrap;
+    pointer-events: none;
+    transition:
+      opacity var(--duration-calm) var(--ease-calm),
+      transform var(--duration-room) var(--ease-room);
+  }
+
+  .bar-name {
+    flex: 1 1 0;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .bar-number {
+    display: grid;
+    flex: none;
+    align-items: center;
+    justify-items: end;
+    text-align: right;
+  }
+
+  .bar-number > * {
+    grid-area: 1 / 1;
+  }
+
+  .bar-value {
+    transform-origin: 100% 60%;
+    transition:
+      transform var(--duration-room) var(--ease-room),
+      opacity 380ms;
+  }
+
+  /* From one edge of the screen to the other; only the knob keeps clear of them. */
+  .bar-track {
+    position: absolute;
+    inset: auto 0 0;
+    height: var(--bar-px);
+    overflow-x: clip;
+    pointer-events: none;
+    transition: opacity var(--duration-calm) var(--ease-calm);
+  }
+
+  .bar-track > i {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+  }
+
+  /* theme: --rest-height, a thin line or the whole bar */
+  .bar-track > .bar-rest {
+    inset-inline: 0;
+    top: calc((100% - var(--rest-height, 2px)) / 2);
+    bottom: auto;
+    height: var(--rest-height, 2px);
+    background-color: var(--trough);
+  }
+
+  .bar-fill {
+    --tip: calc(var(--inset) + var(--to) * (100% - 2 * var(--inset)));
+    left: 0;
+    right: calc(100% - var(--tip));
+    background-color: var(--dye);
+    /* Darker with many loud sounds, and with what the drift takes away just now. */
+    opacity: calc(var(--even) * min(1, var(--drift, 1)));
+    transition:
+      left var(--duration-glide) var(--ease-glide),
+      right var(--duration-glide) var(--ease-glide),
+      opacity 600ms;
+  }
+
+  .bar-fill[data-sided] {
+    left: calc(var(--inset) + var(--from) * (100% - 2 * var(--inset)));
+  }
+
+  .mixer[data-paused] .bar-fill {
+    opacity: calc(var(--even) * 0.6);
+  }
+
+  .bar-knob {
+    left: calc(var(--at) * (100% - 2 * var(--inset)));
+    width: calc(2 * var(--inset));
+    background-color: var(--knob);
+    border-radius: 2px;
+    transition:
+      left var(--duration-glide) var(--ease-glide),
+      background-color var(--duration-sheet) var(--ease-calm);
+  }
+
+  .lane[data-held] .bar-knob {
+    background-color: var(--held);
+  }
+
+  /* With the finger there is nothing between it and the bar. */
+  .lane[data-moving] :is(.bar-fill, .bar-knob) {
+    transition-duration: 0s;
+  }
+
+  .bar-limit {
+    left: calc(var(--inset) + var(--limit) * (100% - 2 * var(--inset)));
+    width: 2px;
+    background-color: var(--accent);
+  }
+
+  .mixer[data-dragging] .lane:not([data-held]) .bar-track {
+    opacity: 0.5;
+  }
+
+  .mixer[data-dragging] :is(.lane:not([data-held]) .bar-words, .turn-on) {
+    opacity: 0.88;
+  }
+
+  /* ---- the bar that opens in its row ---- */
+
+  .bar-big {
+    font-size: min(2.5rem, 14vw);
+    font-weight: 400;
+    line-height: 1;
+    letter-spacing: -0.01em;
+    color: var(--ivory);
+    opacity: 0;
+    transform: scale(0.5);
+    transform-origin: 100% 60%;
+    transition:
+      transform var(--duration-room) var(--ease-room),
+      opacity 380ms;
+  }
+
+  .bar-big small {
+    padding-left: 2px;
+    font-size: 0.525em;
+    letter-spacing: 0;
+  }
+
+  .bar-big[data-word] {
+    font-size: min(1.75rem, 10vw);
+  }
+
+  /* It is not there before the bar is taken, so this is where it comes from. */
+  .lane[data-open] .bar-big {
+    opacity: 1;
+    transform: none;
+    transition-delay: 0s, 120ms;
+
+    @starting-style {
+      opacity: 0;
+      transform: scale(0.5);
+    }
+  }
+
+  .lane:not([data-open]) .bar-big {
+    position: absolute;
+    right: var(--edge);
+  }
+
+  .lane[data-open] .bar-value {
+    position: absolute;
+    opacity: 0;
+    transform: scale(1.9);
+  }
+
+  .face {
+    position: absolute;
+    inset: calc(var(--words) + var(--bar-px)) 0 auto;
+    height: var(--face);
+    /* What is unlit on a scale that belongs to the bar looks like the rest of that bar. */
+    --scale-ground: var(--card);
+    --scale-fill: var(--dye);
+    --scale-strength: 1;
+  }
+
+  .face-plank {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    clip-path: inset(0);
+  }
+
+  .face-plank > canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    transform: translateY(-101%);
+    transition: transform var(--duration-room) var(--ease-room);
+  }
+
+  .face-needle {
+    position: absolute;
+    top: 0;
+    left: -2px;
+    width: 4px;
+    height: 24px;
+    background-color: var(--held);
+    opacity: 0;
+    transition: opacity 380ms;
+  }
+
+  .lane[data-open] .face-plank > canvas {
+    transform: none;
+
+    @starting-style {
+      transform: translateY(-101%);
+    }
+  }
+
+  .lane[data-open] .face-needle {
+    opacity: 1;
+
+    @starting-style {
+      opacity: 0;
+    }
+  }
+
+  .face-grip {
+    position: absolute;
+    inset: 0 0 calc(var(--gap) * -1);
+    cursor: grab;
+    touch-action: pan-y;
+  }
+
+  .lane:not([data-open]) .face-grip,
+  .lane[data-open] .bar::after {
+    display: none;
+  }
+
+  /* From below its room, and at the foot, it opens upward: the face comes between the words
+     and the bar, which stays where it is. */
+  .lane[data-rising] {
+    & .face {
+      top: auto;
+      bottom: calc(var(--gap) + var(--bar-px));
+    }
+
+    &:not([data-open]) .face-plank > canvas {
+      transform: translateY(101%);
+    }
+
+    &[data-open] .face-plank > canvas {
+      @starting-style {
+        transform: translateY(101%);
+      }
+    }
+
+    & .face-needle {
+      top: auto;
+      bottom: 0;
+    }
+
+    &[data-open] .bar {
+      top: calc(var(--words) - 12px);
+      height: calc(var(--bar-px) + 12px);
+    }
+
+    &[data-open] .bar::after {
+      display: block;
+    }
+
+    &[data-open] .bar-words {
+      top: calc(12px - var(--words));
+      transform: translateY(calc(var(--face) * -1));
+    }
+
+    & .face-grip {
+      inset: calc(var(--words) * -1) 0 12px;
+    }
+  }
+
+  /* The slider with the keyboard is at the foot in every theme; here is what it sets. */
+  [data-keys] .mixer:has(.dial .range:focus-visible) .lane[data-open] .face {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+  }
+
+  /* ---- the master volume, at the foot ---- */
+
+  .master {
+    padding-top: 14px;
+  }
+
+  .master .lane {
+    --gap: 0px;
+  }
+
+  .master .bar {
+    background-color: transparent;
+  }
+
+  .master .bar::after {
+    height: 10px;
+  }
+
+  @media (height <= 820px) {
+    .master {
+      padding-top: 8px;
+    }
+  }
+
+  @media (height <= 500px) {
+    .master {
+      padding-top: 4px;
+      padding-bottom: 8px;
+    }
+  }
+}

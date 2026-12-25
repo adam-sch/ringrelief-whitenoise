@@ -1,5 +1,5 @@
 /**
- * How a finger sets a value on a thread, the rail and the fine scale. Sideways moves the
+ * How a finger sets a value on a bar and on the fine scale. Sideways moves the
  * value by the distance dragged, wherever the finger lands; up or down belongs to the page.
  */
 

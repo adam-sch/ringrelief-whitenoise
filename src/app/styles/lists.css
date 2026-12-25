@@ -1,0 +1,214 @@
+/* The lists in two of the sheets: every sound there is, and the saved mixes. */
+@layer components {
+  /* ---- sounds ---- */
+
+  .sounds {
+    padding-inline: var(--edge);
+  }
+
+  .sounds-search {
+    flex: none;
+    width: auto;
+    margin-inline: var(--edge);
+  }
+
+  .categories {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 9.5rem), 1fr));
+    column-gap: 24px;
+  }
+
+  .categories button {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    min-height: 54px;
+    text-align: left;
+  }
+
+  /* Something in there is on. */
+  .lamp {
+    flex: none;
+    width: 18px;
+    height: 6px;
+    background-color: var(--knob);
+  }
+
+  .sounds h3 {
+    padding: 26px 0 2px;
+    font-size: 0.9375rem;
+    color: var(--muted);
+  }
+
+  .sounds section:first-child h3 {
+    padding-top: 8px;
+  }
+
+  /* Rows out of sight are not laid out or painted, which keeps the long list quick. */
+  .sound-row {
+    margin-inline: calc(var(--edge) * -1);
+    padding-left: var(--edge);
+    content-visibility: auto;
+    contain-intrinsic-height: auto 62px;
+  }
+
+  .sound-line {
+    position: relative;
+    display: flex;
+    align-items: stretch;
+  }
+
+  .sound-switch {
+    display: flex;
+    flex: 1 1 0;
+    gap: 16px;
+    align-items: center;
+    justify-content: space-between;
+    min-width: 0;
+    min-height: 62px;
+    padding-block: 8px 12px;
+    text-align: left;
+  }
+
+  .sound-switch[aria-checked="true"] {
+    color: var(--ivory);
+  }
+
+  /* A sound that is on gets its bar, from one side of the screen to the other. */
+  .sound-line::before,
+  .sound-line::after {
+    content: "";
+    position: absolute;
+    right: 0;
+    bottom: 2px;
+    left: calc(var(--edge) * -1);
+    height: 6px;
+    pointer-events: none;
+  }
+
+  .sound-line::before {
+    bottom: 4px;
+    height: 2px;
+    background-color: var(--line);
+  }
+
+  .sound-line::after {
+    background-color: var(--dye);
+    scale: 0 1;
+    transform-origin: 0 50%;
+    transition: scale 700ms var(--ease-calm);
+  }
+
+  .sound-line:has([aria-checked="true"])::after {
+    scale: 1 1;
+  }
+
+  .sound-plus {
+    font-size: 1.5rem;
+    line-height: 1;
+  }
+
+  .sound-more {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 56px;
+  }
+
+  .sound-more svg {
+    width: 20px;
+    height: 20px;
+    fill: none;
+    stroke: var(--muted);
+    stroke-width: 1.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    transition: rotate var(--duration-sheet) var(--ease-calm);
+  }
+
+  .sound-more[aria-expanded="true"] svg {
+    rotate: 180deg;
+  }
+
+  .sound-details {
+    scroll-margin-block: 80px 36px;
+    padding: 4px var(--edge) 18px 0;
+  }
+
+  /* ---- saved mixes ---- */
+
+  .mixes-body {
+    padding-inline: var(--edge);
+  }
+
+  .mix-form {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    align-items: center;
+    margin-right: -14px;
+    padding-bottom: 10px;
+  }
+
+  .mix-form .panel-field {
+    flex: 1 1 9rem;
+    width: auto;
+  }
+
+  .mix {
+    position: relative;
+    margin-inline: calc(var(--edge) * -1);
+  }
+
+  .mix-load {
+    display: block;
+    width: 100%;
+    padding: 12px 0 18px;
+    text-align: left;
+  }
+
+  .mix-name {
+    display: block;
+    padding: 0 6rem 8px var(--edge);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .mix-load[aria-current] .mix-name {
+    font-weight: 600;
+    color: var(--ivory);
+  }
+
+  .mix-loaded {
+    font-weight: 400;
+    color: var(--muted);
+  }
+
+  .mix-delete {
+    position: absolute;
+    top: 1px;
+    right: calc(var(--edge) - 14px);
+  }
+
+  .swatch {
+    display: grid;
+    gap: 3px;
+  }
+
+  .swatch-bar {
+    height: 7px;
+    background-image: linear-gradient(90deg, var(--dye) calc(var(--at) * 100%), var(--card) 0);
+  }
+
+  .swatch-names {
+    padding: 5px var(--edge) 0;
+    font-size: 0.9375rem;
+    line-height: 1.4;
+    color: var(--muted);
+  }
+
+  .mix-extra {
+    padding-top: 10px;
+  }
+}

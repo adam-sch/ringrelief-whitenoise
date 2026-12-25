@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { useDrag } from "./use-drag";
 
 /** A strip where 4 px are one unit. */
-function setUp() {
+function setUp({ ignores } = {}) {
   const onEnd = vi.fn();
   function Strip({ target = "one" }) {
     const [value, setValue] = useState(50);
@@ -18,6 +18,7 @@ function setUp() {
       onStart: () => {},
       onMove: setValue,
       onEnd,
+      ignores,
     });
     return (
       <div role="note" {...drag}>
@@ -106,6 +107,22 @@ describe("useDrag", () => {
     send("pointerMove", 212);
     unmount();
     expect(onEnd).toHaveBeenCalledTimes(2);
+  });
+
+  it("ignores a touch that was meant for something else, to its very end", () => {
+    let isMoving = true;
+    const { send, value, onEnd } = setUp({ ignores: () => isMoving });
+    send("pointerDown", 200);
+    isMoving = false;
+    send("pointerMove", 212);
+    send("pointerMove", 300);
+    send("pointerUp", 300);
+    expect(value()).toBe(50);
+    expect(onEnd).not.toHaveBeenCalled();
+    send("pointerDown", 200);
+    send("pointerMove", 212);
+    send("pointerMove", 252);
+    expect(value()).toBe(60);
   });
 
   it("stops at the ends", () => {
