@@ -159,6 +159,32 @@
   }
 }
 
+/* On a phone on its side the name of the app stands beside the rows: the edge leaves it out. */
+@media (height <= 500px) and (min-aspect-ratio: 1/1) {
+  [data-theme="timber"] {
+    & .scroller {
+      clip-path: inset(0 calc(var(--rail) * -1) 0 0);
+    }
+
+    & .mixer:has(> .foot[data-master-open]) .scroller {
+      clip-path: inset(0 calc(var(--rail) * -1) 48px 0);
+    }
+  }
+}
+
+/* At rest a timber gets darker but stays wood: nothing of the picture shows through it. */
+[data-theme="timber"] .bar-track {
+  transition:
+    opacity var(--duration-calm) var(--ease-calm),
+    filter var(--duration-calm) var(--ease-calm);
+}
+
+[data-theme="timber"][data-resting] :is(.stage > .scroller, .master) .bar-track {
+  filter: brightness(var(--rest-light));
+  opacity: 1;
+  transition: filter 6s var(--ease-calm);
+}
+
 /* ---- the rest ---- */
 
 /* Play is the sawn end of a log: with rings and bark, or the one in the picture. */

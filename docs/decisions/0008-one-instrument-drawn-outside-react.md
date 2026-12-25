@@ -2,6 +2,12 @@
 
 Date: 2026-12-23. Status: accepted; its screens are replaced by 0010, its sky by 0009.
 
+**What still stands** after 0009 and 0010: values described once in `scales.js` and `facets.js`,
+one gesture in `drag.js`, native range inputs underneath, values drawn outside React (now by
+`scale-view.js`), the real drift shown (now by the bars, `use-drift-motion.js`), the volume limit
+as a stop, and `use-close-request.js` and `use-keys-in-use.js`. Gone, with their files: the
+threads, the shared instrument, a screen per sound, and the sky in CSS.
+
 ## Context
 
 Version 1 of the Loom design (PLAN §7, decision 39) has one place to set any value: a big

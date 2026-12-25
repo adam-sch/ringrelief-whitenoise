@@ -94,6 +94,37 @@
     padding-top: 8px;
   }
 
+  /* Says that there is more below, also where the edge falls between two rows. Browsers that
+     can't tell show only the fade. */
+  @supports (container-type: scroll-state) {
+    .sheet-body {
+      container-type: scroll-state;
+    }
+
+    .sheet-body::after {
+      position: sticky;
+      /* Counted from the padding: this is close to the edge, where the words have faded. */
+      bottom: -14px;
+      display: block;
+      width: 9px;
+      height: 9px;
+      margin: -9px auto 0;
+      content: "";
+      border: solid var(--ivory);
+      border-width: 0 2px 2px 0;
+      opacity: 0;
+      transform: rotate(45deg);
+      transition: opacity var(--duration-sheet) var(--ease-calm);
+      pointer-events: none;
+    }
+
+    @container scroll-state(scrollable: bottom) {
+      .sheet-body::after {
+        opacity: 0.8;
+      }
+    }
+  }
+
   /* A bar that opens in its row needs room there, and the sheet must not grow for it. */
   .mixer[data-way="row"] .sheet-rows {
     padding-bottom: 48px;

@@ -121,6 +121,8 @@ export function scene(kit) {
   let lamp = 0;
   /** How much is there of what stands or hangs in the valley: all of it, or none. */
   const there = { moon: 0, cloud: 0, hut: 0, keeper: 0, fire: 0 };
+  /** The ground of the scale, which goes when nothing is in hand. */
+  let ground = 0;
   /** How far the moon is behind its cloud. */
   let veil = 0;
   const weather = { noise: 0, rain: 0, fire: 0, water: 0 };
@@ -426,18 +428,22 @@ export function scene(kit) {
       const size = [right - left, band.height];
       g.drawImage(image, left, 0, ...size, left, band.top, ...size);
     };
+    g.globalAlpha = ground;
     if (!needle) {
-      part(band.water, layout.column.left, layout.column.right);
+      if (ground > 0.02) part(band.water, layout.column.left, layout.column.right);
+      g.globalAlpha = 1;
       return;
     }
     part(band.water, needle.from, needle.to);
     if (held.on) part(fillOf(dye), needle.fillFrom, needle.fillTo);
+    g.globalAlpha = 1;
   }
 
   /** Lets go of the light of what was in hand before, and lights the new one. */
   function follow({ held, playing, resting, covered, still, step, dragging }, rowsEnd) {
     const ease = (value, goal, pace = 0.2) => (still ? goal : approach(value, goal, step, pace));
     clear(rowsEnd, covered, ease);
+    ground = ease(ground, held ? 1 : 0);
     lamp = ease(lamp, playing ? (resting ? RESTING_LAMP : 1) : 0);
     const key = held?.on && held.needle ? held.key : "";
     if (key !== light.key) {

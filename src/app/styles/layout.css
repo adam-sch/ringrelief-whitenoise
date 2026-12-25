@@ -11,6 +11,7 @@
     --rail: 0px;
     --column: 100vw;
     --head-height: 96px;
+    --notice-room: 58px;
     /* theme: --row-height (words and bar), --row-gap, --bar-height */
     --bar-px: var(--bar-height, 16px);
     --words: max(calc(var(--row-height, 58px) - var(--bar-px)), 1.95rem);
@@ -38,6 +39,9 @@
     overflow: hidden auto;
     overscroll-behavior: contain;
     scrollbar-width: none;
+    /* Always room for a notice (sheets.css) at the end, so that the last bar can be moved clear of
+       it and nothing jumps when it goes. */
+    padding-bottom: var(--notice-room);
     /* The rows go on below the foot: they fade there. */
     mask-image: linear-gradient(black calc(100% - 16px), transparent);
   }

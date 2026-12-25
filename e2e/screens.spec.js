@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { SOUNDS } from "../src/data/sounds";
 import { THEMES } from "../src/themes/list";
 import { bars, closeSheet, collectProblems, openSheet, playbackState } from "./mixer";
 
@@ -19,16 +20,22 @@ test.afterEach(() => {
   expect(problems).toEqual([]);
 });
 
-async function start(page, theme) {
+/** @param {number} [count] of sounds that are on */
+async function start(page, theme, count = 2) {
+  const more = SOUNDS.filter(({ id }) => !(id in MIX.sounds)).slice(0, count - 2);
+  const sounds = {
+    ...MIX.sounds,
+    ...Object.fromEntries(more.map(({ id }) => [id, { enabled: true, volume: 0.3 }])),
+  };
   await page.addInitScript(
     ([id, mix]) => {
       localStorage.setItem("ringrelief:theme:v1", JSON.stringify(id));
       localStorage.setItem("ringrelief:mixer:v1", JSON.stringify(mix));
     },
-    [theme, MIX],
+    [theme, { ...MIX, sounds }],
   );
   await page.goto("/");
-  await expect(bars(page)).toHaveCount(2);
+  await expect(bars(page)).toHaveCount(count);
 }
 
 /** Everything that makes the browser draw in the next `ms`. */
@@ -85,6 +92,45 @@ for (const { id: theme } of THEMES) {
 
     await page.evaluate(() => delete document.documentElement.dataset.resting);
     await expect.poll(async () => drifting(await watchDrawing(page, 600))).toBe(true);
+  });
+
+  test.describe("a phone on its side", () => {
+    test.use({ viewport: { width: 915, height: 412 } });
+
+    test(`keeps the logo beside the rows, and the themes behind it: ${theme}`, async ({ page }) => {
+      await start(page, theme);
+      const logo = page.getByRole("button", { name: "Themes", exact: true });
+      const { x, y, width, height } = await logo.boundingBox();
+      expect(x).toBeGreaterThan(700);
+      const isOnTop = () =>
+        logo.evaluate(
+          (element, at) => element.contains(document.elementFromPoint(...at)),
+          [x + width / 2, y + height / 2],
+        );
+      expect(await isOnTop()).toBe(true);
+      // Also while the master volume is open, which moves the edge of the rows.
+      await page.locator(".master .bar").click();
+      await page.waitForTimeout(900);
+      expect(await isOnTop()).toBe(true);
+      await page.touchscreen.tap(x + width / 2, y + height / 2);
+      await expect(page.getByRole("dialog", { name: "Themes" })).toBeVisible();
+    });
+  });
+
+  test(`lets the last bar be moved clear of a notice: ${theme}`, async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 740 });
+    await start(page, theme, 8);
+    const mixes = await openSheet(page, /^Mixes/, "Saved mixes");
+    await mixes.getByLabel("Mix name").fill("Evening");
+    await mixes.getByRole("button", { name: "Save current mix" }).click();
+    await mixes.getByRole("button", { name: "Load Evening" }).click();
+    await closeSheet(mixes);
+    const notice = page.locator(".notices");
+    await expect(notice).toBeVisible();
+    await page.locator(".scroller").evaluate((list) => list.scrollTo(0, list.scrollHeight));
+    await page.waitForTimeout(800);
+    const last = await page.locator(".rows .bar").last().boundingBox();
+    expect(last.y + last.height).toBeLessThanOrEqual((await notice.boundingBox()).y + 1);
   });
 
   test.describe("a very low window", () => {

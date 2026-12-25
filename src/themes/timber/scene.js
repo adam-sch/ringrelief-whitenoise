@@ -186,16 +186,18 @@ export function scene(kit) {
 
   function drawSky() {
     const { x: middle, y: height, r } = place.moon;
-    const { time } = frame;
+    const { time, resting } = frame;
+    // At rest it would be the brightest thing on the screen.
+    const light = follow("moonlight", resting ? 0.55 : 1);
     image(still.sky, 0, 0);
     drawStars();
     const box = { left: middle - r, top: height - r, right: middle + r, bottom: height + r };
     drawWhole("moon", isFree(box), () => {
       for (const { x, y, picture, seed } of still.clouds) {
-        image(picture, x + 5 + 5 * Math.sin(time / 90 + seed), y);
+        image(picture, x + 5 + 5 * Math.sin(time / 90 + seed), y, light);
       }
-      glow(moonlight, middle, height, r + 16, 0.8);
-      image(still.disc, box.left, box.top);
+      glow(moonlight, middle, height, r + 16, 0.8 * light);
+      image(still.disc, box.left, box.top, light);
     });
   }
 

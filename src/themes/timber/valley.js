@@ -72,7 +72,8 @@ export function plan({ width, height, px, shape, column, rowsTop, foot }) {
   const timber = foot.top + css(tall > 820 ? 98 : tall > 500 ? 90 : 86);
   const free = width - column.right;
   const beside = shape !== "side" && free >= CABIN_WIDTH + SHELTER_WIDTH + 14;
-  const right = shape === "side" ? column.right : width;
+  // On a phone on its side the number of the master volume stands at the right of the shore.
+  const right = shape === "side" ? column.right - css(88) : width;
   const cabin = beside
     ? Math.round(column.right + (free - CABIN_WIDTH + SHELTER_WIDTH) / 2)
     : right - CABIN_WIDTH - (shape === "side" ? 7 : 9);
