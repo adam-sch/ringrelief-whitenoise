@@ -1,95 +1,231 @@
-import { Layer } from "../kit/layer";
-import { backHill, frontHill } from "../kit/logo";
-import { approach, clamp, hash, noise } from "../kit/math";
-import { glowLayer, paintPine } from "../kit/nature";
+import { approach, clamp, ease, mix } from "../kit/math";
+import { createLife, STEPS } from "./life";
+import { beamReach, shade } from "./light";
+import { Stage } from "./matter";
+import { paintValley, survey } from "./valley";
 
-const SKY = ["#0c1210", "#0e1512", "#111915", "#151f1a", "#1a251e", "#23271d", "#2f281b"];
-const STARS = ["#2f3d34", "#4b5347", "#7d7b68"];
-const FAR_HILL = ["#2a372e", "#243028", "#1f2a23", "#1c2620"];
-const NEAR_HILL = ["#222e27", "#1e2922", "#1a241e", "#18211c"];
-const PINES = ["#111a15", "#141f19", "#1c2922"];
-const MEADOW = ["#202e25", "#1c2921", "#18231d", "#141d18", "#0f1714", "#0d1411"];
+/** From one bar to another the light takes this long, s. */
+const TRAVEL = 0.65;
+/** How strong the light is. */
+const AWAKE = 1;
+const IN_HAND = 1.12;
+const RESTING = 0.62;
+const PAUSED = 0.55;
+/** From the last words of the rows to the end of the rows, CSS px: a bar and some room. */
+const ROOM_BELOW = 52;
+/** How far on its way to the needle the light has turned when it reaches the ground. */
+const TURNED = 0.42;
 
 /**
- * Night over the logo's two hills. The knob in hand is a lantern that lights the fine scale.
+ * Night in the keeper's valley. The knob in hand is a lantern; one quiet body of light falls
+ * from it through the air to the fine scale, touches what it passes, and the keeper walks to
+ * where it comes down.
  *
  * @type {import("../scene-types").CreateScene}
  */
 export function scene(kit) {
-  const flame = kit.bake(glowLayer(22));
-  const pool = kit.bake(glowLayer(48, { flat: 0.5, light: [14, 9, 4] }));
   let layout;
-  let valley;
-  /** What follows slowly: the strength of the light, and where it falls. */
-  let light = { strength: 0, foot: null };
+  let land;
+  let stage;
+  let life;
+  let picture;
+  let out;
+  /** Marks for the lines that have to be drawn again. */
+  let lines;
+  /** For every line and every column, how much there are words: 0 to 1. */
+  let calm;
+  let calmGoal;
+  let words;
 
-  function paint({ width, height, rowsTop, foot, words }) {
-    const layer = new Layer(width, height);
-    const tall = clamp(Math.round((foot.top - rowsTop) * 0.45), 44, 92);
-    const ridge = foot.top - tall;
-    for (let y = 0; y < foot.top; y++) {
-      for (let x = 0; x < width; x++) {
-        const down = Math.min(1.1, y / (ridge + 16));
-        const middle = 1 - Math.abs(x / width - 0.46) / 0.62;
-        layer.ramp(x, y, SKY, down ** 4 * (3.2 + 2.2 * middle) + 0.3);
+  /** What follows slowly. */
+  const light = { strength: 0, lamp: 0, spread: 1, toX: null, seated: 0 };
+  /** Where the light started when the thing in hand was changed, and where it starts now. */
+  let from = null;
+  let at = null;
+  let key = null;
+  let before = null;
+  let lastTick = null;
+  let lastFires = [];
+
+  /** The lantern, on its way from one bar to the next. */
+  function findLantern({ held, still }) {
+    const top = layout.foot.top;
+    const goal = {
+      x: held.knob.x,
+      y: held.place === "master" ? held.knob.y : clamp(held.knob.y, 0, top - 2),
+      rises: held.place === "master",
+      seen: held.on ? held.seen : 0,
+    };
+    if (held.key !== key) {
+      from = key === null ? null : at;
+      key = held.key;
+    }
+    const share = still ? 1 : clamp(held.since / TRAVEL, 0, 1);
+    if (share >= 1) from = null;
+    if (!from) return { ...goal, dim: 1, lamp: 1 };
+    const way = ease(share);
+    const lamp = 1 - 0.85 * Math.sin(Math.PI * share);
+    if (from.rises === goal.rises && from.seen > 0.5 && goal.seen > 0.5) {
+      return { ...goal, x: mix(from.x, goal.x, way), y: mix(from.y, goal.y, way), dim: 1, lamp };
+    }
+    // Past the scale, or from where nothing can be seen: it goes out softly and comes up there.
+    return { ...(share < 0.5 ? from : goal), dim: Math.abs(2 * way - 1), lamp };
+  }
+
+  /** @returns {import("./light").Beam} */
+  function findBeam(frame) {
+    const { held, covered, playing, resting, dragging, still, step } = frame;
+    const near = (name, goal, pace) => {
+      const next = approach(light[name] ?? goal, goal, step, pace);
+      // It arrives, so that lines in which nothing moves need not be drawn again.
+      light[name] = still || Math.abs(next - goal) < 0.004 ? goal : next;
+    };
+    // Below an open sheet the knob is hidden, but the scale at the foot stays, and so does its light.
+    const isLit = held ? held.on : covered;
+    const awake = resting ? RESTING : dragging ? IN_HAND : AWAKE;
+    const goal = isLit ? (playing ? awake : PAUSED) : 0;
+    near("strength", goal, 0.2);
+    near("spread", dragging ? 1.14 : 1, 0.2);
+    near("seated", playing ? 0 : 1, 0.16);
+
+    const middle = (layout.column.left + layout.column.right) / 2;
+    if (!held) key = null;
+    // With nothing in hand it goes out where it was, and leaves no trace in a still picture.
+    const nowhere = { x: middle, y: layout.foot.top - 60, rises: false, seen: 0 };
+    const last = (!still && at) || nowhere;
+    const lantern = held ? findLantern(frame) : { ...last, dim: 1, lamp: 1 };
+    at = lantern;
+    near("lamp", lantern.seen, 0.1);
+    const lastX = still ? middle : (light.toX ?? middle);
+    near("toX", held ? (held.needle ?? held.knob).x : lastX, 0.18);
+
+    const toY = layout.scale.top + 1;
+    const share = clamp((land.walk - lantern.y) / (toY - lantern.y), 0.2, 0.92);
+    return {
+      fromX: lantern.x,
+      fromY: lantern.y,
+      toX: light.toX,
+      toY,
+      bend: lantern.rises ? 1.6 : clamp(Math.log(TURNED) / Math.log(share), 1.3, 4.5),
+      strength: light.strength * lantern.dim,
+      lamp: light.lamp * lantern.lamp,
+      spread: light.spread,
+    };
+  }
+
+  /** Where words are now. The foot has them always. */
+  function findCalm({ rows, sheet, sounds, quiet, still, step }) {
+    const cover = (top, bottom, soft = 9) => {
+      const first = Math.max(0, Math.floor(top - soft));
+      const last = Math.min(layout.height - 1, Math.ceil(bottom + soft));
+      for (let y = first; y <= last; y++) {
+        const edge = Math.min((y - top + soft) / soft, (bottom + soft - y) / soft);
+        calmGoal[y] = Math.max(calmGoal[y], ease(clamp(edge, 0, 1)));
+      }
+    };
+    calmGoal.fill(0);
+    cover(layout.foot.top + 11, layout.height + 22, 22);
+    if (rows) {
+      // Below the last words there is still their bar, and some room.
+      const isWhole = rows.bottom < layout.foot.top - 1;
+      cover(rows.top, rows.bottom - (isWhole ? ROOM_BELOW / layout.px : 0));
+    }
+    if (!rows && !sounds.length) {
+      // Two lines say that no sound is on.
+      cover(layout.rowsTop + layout.height * 0.13, layout.rowsTop + layout.height * 0.13 + 42);
+    }
+    if (sheet) cover(sheet.top, sheet.bottom);
+    for (const box of quiet) cover(box.top, box.bottom);
+    for (let y = 0; y < calm.length; y++) {
+      const next = still ? calmGoal[y] : approach(calm[y], calmGoal[y], step, 0.1);
+      if (Math.abs(next - calm[y]) > 0.002 || (next === calmGoal[y] && next !== calm[y])) {
+        calm[y] = next;
+        lines[y] = 1;
       }
     }
-    for (let i = 0; i < width * 0.3; i++) {
-      const x = hash(i + 9) * width;
-      const y = hash(i * 3 + 5) ** 1.3 * ridge * 0.9;
-      const hidden = words.some((w) => x > w.left - 3 && x < w.right + 3 && y < w.bottom + 3);
-      if (!hidden) layer.put(x, y, STARS[Math.floor(hash(i * 7 + 1) ** 2 * 3)]);
+  }
+
+  /** @param {import("./light").Beam} beam */
+  function markBeam(beam, drift) {
+    const now = JSON.stringify([beam, drift]);
+    if (before && now === before.key) return;
+    for (const some of [before?.beam, beam]) {
+      if (!some || some.strength < 0.002) continue;
+      const [top, bottom] = beamReach(some);
+      lines.fill(1, Math.max(0, Math.floor(top)), Math.max(0, Math.ceil(bottom)));
     }
-    const grow = Math.min(width / 120, tall / 46);
-    for (const [hill, colors] of [
-      [backHill, FAR_HILL],
-      [frontHill, NEAR_HILL],
-    ]) {
-      for (let x = 0; x < width; x++) {
-        const top = Math.round(ridge + (hill(x / width) - 80) * grow);
-        for (let y = top; y < height; y++) layer.ramp(x, y, colors, (y - top) / 10);
-      }
-    }
-    const wood = ridge + Math.round(tall * 0.62);
-    for (let x = -4; x < width + 6; x += 6) {
-      const size = 9 + hash(x + 2) * 12;
-      paintPine(layer, x + hash(x + 5) * 4, wood + 5 + hash(x + 7) * 4, size, PINES, {
-        seed: x + 200,
-        light: x < width / 2 ? 1 : -1,
-      });
-    }
-    for (let x = 0; x < width; x++) {
-      for (let y = wood + Math.round(4 * noise(x / 30, 11)); y < height; y++) {
-        const rough = noise(x / 17 + y / 5, 21) * 0.8 + noise(x / 4 - y / 3, 22) * 0.35;
-        layer.ramp(x, y, MEADOW, Math.max(0, y - foot.top) / 16 + rough);
-      }
-    }
-    return kit.bake(layer);
+    before = { key: now, beam };
   }
 
   return {
     layout(next) {
       layout = next;
-      valley = paint(next);
-      light.foot = null;
+      land = survey(layout);
+      stage = new Stage(paintValley(land, layout));
+      life = createLife(land);
+      const { width, height, column, shape } = layout;
+      picture = kit.surface(1, 1).g.createImageData(width, height);
+      out = new Uint32Array(picture.data.buffer);
+      lines = new Uint8Array(height).fill(1);
+      calm = new Float32Array(height);
+      calmGoal = new Float32Array(height);
+      words = Float32Array.from({ length: width }, (_, x) =>
+        shape === "wide"
+          ? ease(clamp((x - column.left + 24) / 24, 0, 1)) *
+            ease(clamp((column.right + 24 - x) / 24, 0, 1))
+          : 1,
+      );
+      from = at = key = before = lastTick = null;
+      lastFires = [];
+      light.toX = null;
     },
-    draw(g, { held, playing, resting, still, step }) {
-      g.drawImage(valley, 0, 0);
-      const goal = held?.on ? held.seen * (playing && !resting ? 1 : 0.5) : 0;
-      light.strength = still ? goal : approach(light.strength, goal, step, 0.2);
-      if (!held || light.strength < 0.01) return;
 
-      const footX = held.needle?.x ?? held.knob.x;
-      light.foot = still || light.foot === null ? footX : approach(light.foot, footX, step, 0.15);
-      const footY = layout.scale.top;
-      g.globalCompositeOperation = "lighter";
-      const glow = (image, x, y, alpha) => {
-        g.globalAlpha = alpha * light.strength;
-        g.drawImage(image, Math.round(x - image.width / 2), Math.round(y - image.height / 2));
-      };
-      glow(flame, held.knob.x, held.knob.y, 0.9);
-      glow(pool, light.foot, footY, 0.8);
-      glow(pool, (held.knob.x + light.foot) / 2, (held.knob.y + footY) / 2, 0.35);
+    draw(g, frame) {
+      const tick = Math.floor(frame.time * STEPS + 0.01);
+      const steps = lastTick === null ? 0 : clamp(tick - lastTick, 0, 4);
+      lastTick = tick;
+      if (frame.still) lines.fill(1);
+      const beam = findBeam(frame);
+      findCalm(frame);
+
+      const mixNow = {};
+      for (const { category, level } of frame.sounds) {
+        mixNow[category] = Math.max(mixNow[category] ?? 0, Math.sqrt(clamp(level, 0, 1)));
+      }
+      stage.clear(lines);
+      const fires = life.draw(
+        stage,
+        {
+          t: tick,
+          steps,
+          still: frame.still,
+          playing: frame.playing,
+          seated: light.seated,
+          beam,
+          mix: mixNow,
+          open: frame.rows ? frame.rows.bottom - 24 / layout.px : layout.rowsTop,
+        },
+        layout,
+      );
+      for (const { y, r } of [...lastFires, ...fires]) {
+        lines.fill(1, Math.max(0, Math.floor(y - r * 3)), Math.max(0, Math.ceil(y + r * 3)));
+      }
+      lastFires = fires;
+      const drift = tick >> 2;
+      markBeam(beam, drift);
+      for (let y = 0; y < lines.length; y++) lines[y] |= stage.used[y];
+
+      shade(out, stage, lines, {
+        beam,
+        fires,
+        calm,
+        words,
+        drift,
+        columnWidth: layout.column.right - layout.column.left,
+        px: layout.px,
+      });
+      lines.fill(0);
+      g.putImageData(picture, 0, 0);
     },
   };
 }
