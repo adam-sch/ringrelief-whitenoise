@@ -194,6 +194,7 @@ describe("service worker", () => {
     await ask({ type: "save", urls: scripts });
     const adopt = { type: "adopt", scripts, app: scripts, sounds: [next], keepOld: true };
     expect(await ask(adopt)).toEqual({ current: true });
+    expect(cache.files.has(scriptOf("one"))).toBe(false);
 
     goOffline();
     expect(await openPage()).toBe(pageFor("two"));

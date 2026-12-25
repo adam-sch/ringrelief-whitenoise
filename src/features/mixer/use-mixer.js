@@ -19,7 +19,7 @@ export const SLEEP_FADE_SECONDS = 60;
 
 /**
  * What Play starts with when no sound is on. The app makes it itself, so it needs no download.
- * At the master volume of a new device it is about 24 dB below the loudest one sound can be.
+ * With the default master volume its gain is 24 dB below full (0.8³ × 0.5³, see volumeToGain).
  */
 export const STARTER = Object.freeze({ id: "pink-noise", volume: 0.8 });
 

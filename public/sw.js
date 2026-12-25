@@ -10,8 +10,8 @@
  * - { type: "missing", urls } → { missing }: which of them aren't saved yet
  * - { type: "save", urls } → { failed }: downloads the ones that aren't saved
  * - { type: "adopt", scripts, app, sounds, keepOld } → { current }: makes the newest page the
- *   one that opens offline, if it is the build this page runs, and drops files no longer used
- *   unless `keepOld` is set
+ *   one that opens offline, if it is the build this page runs, and drops files no longer used,
+ *   except old sounds if `keepOld` is set
  *
  * How requests are answered:
  *
@@ -246,13 +246,14 @@ async function adopt({ scripts, app, sounds, keepOld = false }) {
   if (!(await isThisBuild(PAGE))) {
     return { current: false };
   }
-  if (!keepOld && !(await cache.match(NEXT_PAGE, MATCH))) {
+  if (!(await cache.match(NEXT_PAGE, MATCH))) {
     // Nothing newer around: whatever this build doesn't use belongs to an older one.
     const used = new Set([...scripts, ...app, ...sounds]);
     for (const request of await cache.keys()) {
       const { pathname, search } = new URL(request.url);
       const versioned = VERSIONED.some((prefix) => pathname.startsWith(prefix));
-      if (versioned && !used.has(pathname + search)) {
+      const kept = keepOld && pathname.startsWith("/sounds/");
+      if (versioned && !kept && !used.has(pathname + search)) {
         await cache.delete(request, MATCH);
       }
     }

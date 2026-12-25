@@ -165,13 +165,16 @@ export function startOffline({
 
     const sounds = new Set(SOUND_URLS);
     const isSound = (url) => sounds.has(url);
-    const isWaiting = () => isMetered(connection) && missing.some(isSound);
+    let waiting = false;
     let appSaved = true;
     // The app itself first: it is small, and it is saved in any case.
     const queue = [...missing.filter((url) => !isSound(url)), ...missing.filter(isSound)];
     for (let start = 0; start < queue.length && active; start += BATCH_SIZE) {
       let batch = queue.slice(start, start + BATCH_SIZE);
-      if (isMetered(connection)) batch = batch.filter((url) => !isSound(url));
+      if (isMetered(connection)) {
+        waiting ||= batch.some(isSound);
+        batch = batch.filter((url) => !isSound(url));
+      }
       if (batch.length === 0) break;
       report("saving");
       try {
@@ -185,7 +188,6 @@ export function startOffline({
     }
     const adopt = { type: "adopt", scripts, app, sounds: [...SOUND_URLS] };
     if (saved < urls.length) {
-      const waiting = isWaiting();
       report(waiting ? "waiting" : "incomplete");
       // The app opens offline already, with the sounds it makes itself. Older recordings stay
       // until the new ones are here.

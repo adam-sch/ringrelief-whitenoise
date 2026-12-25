@@ -150,8 +150,8 @@ export function mixerReducer(state, action) {
       return { ...state, masterVolume: clamp(action.volume, 0, 1) };
     case "setMasterBalance":
       return { ...state, masterBalance: clamp(action.balance, -1, 1) };
-    // The volume is only for a device where nothing was set yet: on one whose master volume
-    // was turned up, it would be a sudden jump.
+    // The volume is only used while this sound and the master volume are both at their
+    // defaults: with the master turned up, it would be a sudden jump.
     case "startWith": {
       const untouched = state.masterVolume === DEFAULT_MASTER_VOLUME;
       return updateSound(state, action.id, (sound) => ({
