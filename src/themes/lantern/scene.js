@@ -11,8 +11,8 @@ const AWAKE = 1;
 const IN_HAND = 1.12;
 const RESTING = 0.62;
 const PAUSED = 0.55;
-/** From the last words of the rows to the end of the rows. */
-const ROOM_BELOW = 26;
+/** From the last words of the rows to the end of the rows, CSS px: a bar and some room. */
+const ROOM_BELOW = 52;
 /** How far on its way to the needle the light has turned when it reaches the ground. */
 const TURNED = 0.42;
 
@@ -74,25 +74,19 @@ export function scene(kit) {
 
   /** @returns {import("./light").Beam} */
   function findBeam(frame) {
-    const { held, playing, resting, dragging, still, step } = frame;
+    const { held, covered, playing, resting, dragging, still, step } = frame;
     const near = (name, goal, pace) => {
-      light[name] = still || light[name] === null ? goal : approach(light[name], goal, step, pace);
-      return light[name];
+      const next = approach(light[name] ?? goal, goal, step, pace);
+      // It arrives, so that lines in which nothing moves need not be drawn again.
+      light[name] = still || Math.abs(next - goal) < 0.004 ? goal : next;
     };
-    const goal = held?.on
-      ? !playing
-        ? PAUSED
-        : resting
-          ? RESTING
-          : dragging
-            ? IN_HAND
-            : AWAKE
-      : 0;
+    // Below an open sheet the knob is hidden, but the scale at the foot stays, and so does its light.
+    const isLit = held ? held.on : covered;
+    const awake = resting ? RESTING : dragging ? IN_HAND : AWAKE;
+    const goal = isLit ? (playing ? awake : PAUSED) : 0;
     near("strength", goal, 0.2);
     near("spread", dragging ? 1.14 : 1, 0.2);
     near("seated", playing ? 0 : 1, 0.16);
-    if (light.seated < 0.03) light.seated = 0;
-    if (light.seated > 0.97) light.seated = 1;
 
     const middle = (layout.column.left + layout.column.right) / 2;
     if (!held) key = null;
@@ -134,7 +128,7 @@ export function scene(kit) {
     if (rows) {
       // Below the last words there is still their bar, and some room.
       const isWhole = rows.bottom < layout.foot.top - 1;
-      cover(rows.top, rows.bottom - (isWhole ? ROOM_BELOW : 0));
+      cover(rows.top, rows.bottom - (isWhole ? ROOM_BELOW / layout.px : 0));
     }
     if (!rows && !sounds.length) {
       // Two lines say that no sound is on.
@@ -209,7 +203,7 @@ export function scene(kit) {
           seated: light.seated,
           beam,
           mix: mixNow,
-          open: frame.rows ? frame.rows.bottom - 12 : layout.rowsTop,
+          open: frame.rows ? frame.rows.bottom - 24 / layout.px : layout.rowsTop,
         },
         layout,
       );
@@ -228,6 +222,7 @@ export function scene(kit) {
         words,
         drift,
         columnWidth: layout.column.right - layout.column.left,
+        px: layout.px,
       });
       lines.fill(0);
       g.putImageData(picture, 0, 0);

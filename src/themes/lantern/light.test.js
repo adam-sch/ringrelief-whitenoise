@@ -27,6 +27,7 @@ function shadeWall(calm, beam = BEAM) {
     words: new Float32Array(100).fill(1),
     drift: 0,
     columnWidth: 100,
+    px: 2,
   });
   return out;
 }

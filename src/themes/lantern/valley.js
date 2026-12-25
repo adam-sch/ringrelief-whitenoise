@@ -106,7 +106,11 @@ function paintSky(matter, { width, height, ridge, moon: own }, { logo, words }) 
     const down = Math.min(1.1, y / (ridge + 16)) ** 4;
     for (let x = 0; x < width; x++) {
       const middle = 1 - Math.abs(x / width - 0.46) / 0.62;
-      const near = Math.exp(-Math.hypot((x - moon.x) * 0.8, y - moon.y) / (moon.r * 1.7));
+      const far = Math.abs(x - moon.x) + Math.abs(y - moon.y);
+      const near =
+        far < moon.r * 12
+          ? Math.exp(-Math.hypot((x - moon.x) * 0.8, y - moon.y) / (moon.r * 1.7))
+          : 0;
       matter.ramp(x, y, SKY, down * (3.4 + 2.6 * middle) + 1.9 * near + 0.3);
     }
   }

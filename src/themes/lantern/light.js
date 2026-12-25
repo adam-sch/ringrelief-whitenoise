@@ -1,14 +1,20 @@
 import { clamp, ease, hash, mix } from "../kit/math";
 import { LEFT, RIGHT, TOP } from "./matter";
 
-/** exp(-n²) for n from 0 to 4, in 1024 steps. */
-const BELL = new Float32Array(1024).map((_, i) => Math.exp(-((i / 256) ** 2)));
-const bell = (n) => (n < 4 ? BELL[(n * 256) | 0] : 0);
+/** exp(-n) for n from 0 to 9, in 1152 steps: this is looked up for every pixel. */
+const FALL = new Float32Array(1153).map((_, i) => Math.exp(-i / 128));
+const fall = (n) => (n < 9 ? FALL[(n * 128) | 0] : 0);
 
-/** The light's cross-section: a bell on a wider one, so that there is no edge anywhere. */
-const VEIL = BELL.map(
-  (value, i) => 0.74 * value + 0.26 * Math.exp(-((i / 256 / 1.8) ** 2)) * (1 - i / 1024),
-);
+/** A bell, 1 in the middle and nothing from 3 on. @param {number} square of the distance */
+const bell = fall;
+
+/** Where the light's cross-section ends. */
+const SIDES = 3;
+/** That cross-section: a bell on a wider one, so that there is no edge anywhere. */
+const VEIL = new Float32Array(768).map((_, i) => {
+  const n = i / 256;
+  return 0.74 * Math.exp(-(n ** 2)) + 0.26 * Math.exp(-((n / 1.6) ** 2)) * (1 - n / SIDES);
+});
 
 /** Faint, slow unevenness of the air: a tile of 128 x 128 that repeats without a seam. */
 const FOG = (() => {
@@ -91,8 +97,9 @@ export function beamReach({ fromY, toY }) {
  * @param {Float32Array} light.words for every column, 0 to 1: the same
  * @param {number} light.drift how far the air has moved, whole numbers
  * @param {number} light.columnWidth
+ * @param {number} light.px CSS pixels per art pixel
  */
-export function shade(out, stage, lines, { beam, fires, calm, words, drift, columnWidth }) {
+export function shade(out, stage, lines, { beam, fires, calm, words, drift, columnWidth, px }) {
   const { width, height, pixels, gives, edges } = stage;
   const { fromX, fromY, toY, strength, lamp, spread } = beam;
   const way = toY < fromY ? -1 : 1;
@@ -104,8 +111,8 @@ export function shade(out, stage, lines, { beam, fires, calm, words, drift, colu
     const along = ((y - fromY) * way) / span;
     const at = clamp(along, 0, 1);
     let left = 1;
-    if (along > 1) left = bell(((along - 1) * span) / BEYOND);
-    else if (along < 0) left = bell((-along * span) / ABOVE);
+    if (along > 1) left = bell((((along - 1) * span) / BEYOND) ** 2);
+    else if (along < 0) left = bell(((along * span) / ABOVE) ** 2);
     // Air is never quite still: the light sways a little where it is free on both ends.
     const sway = 3.5 * Math.sin(y / 29 + drift * 0.06) * Math.min(1, at * 4) * (1 - at);
     const center = beamAt(beam, y) + sway;
@@ -115,12 +122,16 @@ export function shade(out, stage, lines, { beam, fires, calm, words, drift, colu
       left *
       (0.42 * Math.exp((-at * span) / 30) * lamp +
         mix(lamp, 1, at ** 3) * (0.4 + 0.1 * ease(clamp(at * 2 - 1, 0, 1))));
+    const beamFrom = body > 0.002 ? center - wide * SIDES : Infinity;
+    const beamTo = center + wide * SIDES;
     const below = y - fromY;
-    const nearLamp = strength * lamp > 0.002 && Math.abs(below) < HALO;
+    const glow = strength * lamp;
+    const haloFrom = glow > 0.002 && Math.abs(below) < HALO ? fromX - HALO : Infinity;
+    const haloTo = fromX + HALO;
+    const free = haloFrom < Infinity ? freeAt((below * px) / 2) : 0;
+    const warm = fires.filter((fire) => Math.abs(y - fire.y) < fire.r * 3);
     const fog = ((y + 300) & 127) << 7;
     const hush = calm[y];
-    const free = nearLamp ? 0.9 * lamp * freeAt(below) : 0;
-    const warm = fires.filter((fire) => Math.abs(y - fire.y) < fire.r * 3);
 
     for (let x = 0, i = y * width; x < width; x++, i++) {
       const color = pixels[i];
@@ -128,52 +139,53 @@ export function shade(out, stage, lines, { beam, fires, calm, words, drift, colu
       let green = (color >> 8) & 255;
       let blue = (color >> 16) & 255;
 
-      let air = 0;
-      let halo = 0;
-      if (body > 0.002) {
-        const aside = Math.abs(x - center) / wide;
-        if (aside < 4) {
-          air = body * VEIL[(aside * 256) | 0] * (0.6 + 0.8 * FOG[fog + ((x + drift) & 127)]);
-        }
-      }
-      if (nearLamp) {
-        const far = Math.sqrt((x - fromX) ** 2 + below * below);
-        if (far < HALO) halo = strength * lamp * (0.62 * bell(far / 7) + 0.22 * bell(far / 20));
-      }
-      let ground = air + halo * 0.4;
-      air += halo;
-      for (const fire of warm) {
-        const far = Math.hypot(x - fire.x, y - fire.y) / fire.r;
-        if (far >= 3) continue;
-        const warmth = fire.strength * bell(far);
-        ground += warmth;
-        air += warmth * 0.35;
-      }
-
-      let quiet = hush * words[x];
-      if (free) quiet *= 1 - free * bell(Math.abs(x - fromX) / 24);
+      const quiet = hush * words[x];
       if (quiet > 0.01) {
         const calmer = HUSH * quiet;
         red += (NIGHT[0] - red) * calmer;
         green += (NIGHT[1] - green) * calmer;
         blue += (NIGHT[2] - blue) * calmer;
       }
-      const gift = gives[i];
-      if (ground > 0.004 && gift) {
-        const lit = (ground * gift) / 255;
-        red += red * lit * 2.7;
-        green += green * lit * 2;
-        blue += blue * lit * 1.2;
-        const edge = edges[i];
-        if (edge) {
-          const facing = x < center ? edge & RIGHT : edge & LEFT;
-          const caught = Math.min(1, (edge & TOP ? 0.8 : 0) + (facing ? 0.75 : 0)) * lit;
-          red += EDGE[0] * caught;
-          green += EDGE[1] * caught;
-          blue += EDGE[2] * caught;
-        }
+
+      let air = 0;
+      let halo = 0;
+      if (x > beamFrom && x < beamTo) {
+        const aside = (Math.abs(x - center) / wide) * 256;
+        air = body * VEIL[aside | 0] * (0.6 + 0.8 * FOG[fog + ((x + drift) & 127)]);
       }
-      if (air > 0.002) {
+      if (x > haloFrom && x < haloTo) {
+        const far = (x - fromX) * (x - fromX) + below * below;
+        halo = glow * (0.62 * bell(far / 49) + 0.22 * bell(far / 400));
+      }
+      let ground = air + halo * 0.4;
+      const above = halo * free * quiet;
+      air += halo - above;
+      for (let k = 0; k < warm.length; k++) {
+        const fire = warm[k];
+        const right = x - fire.x;
+        const down = y - fire.y;
+        const far = (right * right + down * down) / (fire.r * fire.r);
+        const warmth = fire.strength * bell(far);
+        ground += warmth;
+        air += warmth * 0.35;
+      }
+
+      if (ground > 0.004) {
+        const gift = gives[i];
+        if (gift) {
+          const lit = (ground * gift) / 255;
+          red += red * lit * 2.7;
+          green += green * lit * 2;
+          blue += blue * lit * 1.2;
+          const edge = edges[i];
+          if (edge) {
+            const facing = x < center ? edge & RIGHT : edge & LEFT;
+            const caught = Math.min(1, (edge & TOP ? 0.8 : 0) + (facing ? 0.75 : 0)) * lit;
+            red += EDGE[0] * caught;
+            green += EDGE[1] * caught;
+            blue += EDGE[2] * caught;
+          }
+        }
         red += AIR[0] * air;
         green += AIR[1] * air;
         blue += AIR[2] * air;
@@ -185,17 +197,26 @@ export function shade(out, stage, lines, { beam, fires, calm, words, drift, colu
       const bright = red * 0.3 + green * 0.59 + blue * 0.11;
       if (bright > knee) {
         const room = most - knee;
-        const less = (knee + room * (1 - Math.exp((knee - bright) / room))) / bright;
+        const less = (knee + room * (1 - fall((bright - knee) / room))) / bright;
         red *= less;
         green *= less;
         blue *= less;
       }
+      // The limit is for words. At the lantern there are none, and its glow comes on top.
+      if (above > 0.002) {
+        red += AIR[0] * above;
+        green += AIR[1] * above;
+        blue += AIR[2] * above;
+      }
       const grain = BAYER[((y & 3) << 2) | (x & 3)];
+      red += grain;
+      green += grain;
+      blue += grain;
       out[i] =
         0xff000000 |
-        (Math.min(255, blue + grain) << 16) |
-        (Math.min(255, green + grain) << 8) |
-        Math.min(255, red + grain);
+        ((blue < 255 ? blue : 255) << 16) |
+        ((green < 255 ? green : 255) << 8) |
+        (red < 255 ? red : 255);
     }
   }
 }
