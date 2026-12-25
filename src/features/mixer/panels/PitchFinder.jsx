@@ -26,7 +26,7 @@ export function PitchFinder({ frequency, onFrequencyChange, playing, search, onS
 
   const backButton = search?.previous && (
     <button type="button" onClick={() => goTo(search.previous)} className="panel-word">
-      Back
+      Previous step
     </button>
   );
   const done = search !== null && isPitchSearchDone(search);

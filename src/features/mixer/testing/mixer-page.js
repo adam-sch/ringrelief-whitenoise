@@ -1,46 +1,60 @@
 import { createEvent, fireEvent, screen, within } from "@testing-library/react";
 
 /**
- * What a person does on the mixer screen, for tests of the whole Mixer: open a panel, turn
+ * What a person does on the mixer screen, for tests of the whole Mixer: open a sheet, turn
  * a sound on, take something in hand, drag.
  *
  * @param {ReturnType<typeof import("@testing-library/user-event").default.setup>} user
  * @param {ReturnType<typeof within>} [tab] a container's queries; default: the whole page
  */
 export function mixerPage(user, tab = screen) {
+  /** What opens each sheet. */
   const KEYS = {
     "Sleep timer": /^Timer/, // with the time left while it runs
     "Gentle drift": /^Drift (on|off)$/,
-    "Saved mixes": "Mixes",
-    Sounds: "Sounds",
+    "Saved mixes": /^Mixes/, // with the name of the one that is loaded
+    Sounds: "Add",
+    Themes: "Themes",
   };
   const button = (name) => tab.getByRole("button", { name });
+  const keyOf = (/** @type {keyof typeof KEYS} */ title) => button(KEYS[title]);
+  const openSheet = () => tab.queryByRole("dialog");
 
-  /** @param {keyof typeof KEYS} title */
-  const keyOf = (title) =>
-    within(tab.getByRole("navigation", { name: "Controls" })).getByRole("button", {
-      name: KEYS[title],
-    });
+  async function close() {
+    const sheet = openSheet();
+    if (sheet) await user.click(within(sheet).getByRole("button", { name: "Close" }));
+  }
 
-  /** Opens a panel with its key, unless it is open. @param {keyof typeof KEYS} title */
+  /** Opens a sheet, unless it is open. @param {keyof typeof KEYS} title */
   async function open(title) {
-    const key = keyOf(title);
-    if (key.getAttribute("aria-expanded") !== "true") await user.click(key);
+    if (!tab.queryByRole("dialog", { name: title })) {
+      await close();
+      await user.click(keyOf(title));
+    }
     return within(tab.getByRole("dialog", { name: title }));
   }
 
-  async function close() {
-    const panel = tab.queryByRole("dialog");
-    if (panel) await user.click(within(panel).getByRole("button", { name: "Close" }));
-  }
-
-  /** The thread of a sound that is shown and not fading out. @param {string} name */
+  /** The bar of a sound that is on. @param {string} name */
   function level(name) {
     const slider = tab.queryByRole("slider", { name: `${name} level` });
-    return slider?.closest("[data-leaving]") ? null : slider;
+    // Off, or fading out. A sheet over the rows makes them inert too, further up.
+    const isGone = slider?.closest("[data-leaving], [data-off]");
+    return isGone ? null : slider;
   }
 
   const inHand = () => within(tab.getByRole("region", { name: "In hand" }));
+  const barOf = (title) =>
+    title === "Master volume" ? tab.getByRole("slider", { name: title }) : level(title);
+
+  /** Opens the detail of a sound, or of the master volume. @param {string} title */
+  async function more(title) {
+    if (!tab.queryByRole("dialog", { name: title })) {
+      await close();
+      await user.click(barOf(title));
+      await user.click(inHand().getByRole("button", { name: "Detail" }));
+    }
+    return within(tab.getByRole("dialog", { name: title }));
+  }
 
   return {
     tab,
@@ -50,34 +64,36 @@ export function mixerPage(user, tab = screen) {
     click: (name) => user.click(button(name)),
     level,
     /** @param {string} name */
-    isOn: (name) => (level(name)?.getAttribute("aria-valuetext") ?? "Off") !== "Off",
+    isOn: (name) => level(name) !== null,
 
-    /** Turns sounds on or off in the Sounds panel, then closes it. @param {...string} names */
+    /** Turns sounds on or off in the list of sounds, then closes it. @param {...string} names */
     async toggle(...names) {
-      const panel = await open("Sounds");
+      const sheet = await open("Sounds");
+      const search = sheet.getByRole("searchbox", { name: "Search sounds" });
       for (const name of names) {
-        if (!panel.queryByRole("switch", { name })) {
-          await user.click(panel.getByRole("button", { name: "All" }));
-        }
-        await user.click(panel.getByRole("switch", { name }));
+        fireEvent.change(search, { target: { value: name } });
+        await user.click(await sheet.findByRole("switch", { name }));
       }
+      // The sheet keeps its contents while it fades, so an open right after would find this.
+      fireEvent.change(search, { target: { value: "" } });
       await close();
     },
 
+    /** Turns a sound off in its detail, which closes it. @param {string} name */
+    async turnOff(name) {
+      const detail = await more(name);
+      await user.click(detail.getByRole("button", { name: `Turn off ${name}` }));
+    },
+
     inHand,
-    /** The name and number the instrument shows. */
+    /** The name and number at the foot. */
     shown: () => [
       inHand().getByRole("heading").textContent,
       inHand().getByRole("status").textContent,
     ],
-    /** The exact control of what is in hand. */
+    /** The fine slider of what is in hand. */
     fine: () => inHand().getByRole("slider"),
-    /** Opens what else the thing in hand has. @param {string} title of the panel */
-    async more(title) {
-      const key = inHand().getByRole("button", { name: "More" });
-      if (key.getAttribute("aria-expanded") !== "true") await user.click(key);
-      return within(tab.getByRole("dialog", { name: title }));
-    },
+    more,
 
     /** @param {string} name */
     async saveMix(name) {
@@ -88,8 +104,8 @@ export function mixerPage(user, tab = screen) {
   };
 }
 
-/** Every element is this wide in `drag`: 400 px of travel between the knot's end positions. */
-export const TEST_WIDTH_PX = 422;
+/** Every element is this wide in `drag`: the knob then travels 400 px from end to end. */
+export const TEST_WIDTH_PX = 410;
 
 /**
  * A slow, sideways drag with a finger that comes to rest before it lifts. The first 12 px

@@ -1,27 +1,5 @@
 import { useEffect, useState } from "react";
-
-/** @typedef {"timer" | "drift" | "mixes" | "sounds" | "more"} PanelName */
-
-/** @param {{ children: import("react").ReactNode }} props */
-function Icon({ children }) {
-  return (
-    <svg viewBox="0 0 24 22" aria-hidden="true">
-      {children}
-    </svg>
-  );
-}
-
-/**
- * @param {number} minutes
- * @returns {string} e.g. "45m", "1h 30m"
- */
-export function shortDuration(minutes) {
-  const hours = Math.floor(minutes / 60);
-  const rest = minutes % 60;
-  return [hours > 0 && `${hours}h`, (rest > 0 || hours === 0) && `${rest}m`]
-    .filter(Boolean)
-    .join(" ");
-}
+import { shortDuration } from "./describe";
 
 /** @param {{ endsAt: number }} props Its own component so only this renders as time passes. */
 function TimeLeft({ endsAt }) {
@@ -41,72 +19,79 @@ function TimeLeft({ endsAt }) {
 }
 
 /**
- * The keys along the bottom, always in reach. Play is in the middle; the others open a
- * panel, and close it again.
+ * The bottom of the screen, always in use: Play in the middle, and beside it what opens a
+ * sheet. Each of those says how things are: the time left, whether the mix drifts, which
+ * mix is loaded. A second touch closes its sheet again.
  *
  * @param {object} props
  * @param {boolean} props.playing
  * @param {() => void} props.onTogglePlayback
  * @param {boolean} props.drift
  * @param {number | null} props.sleepEndsAt
- * @param {PanelName | null} props.panel the open one
- * @param {(panel: PanelName) => void} props.onPanel
+ * @param {string | null} props.mixName of the saved mix that is loaded
+ * @param {string | null} props.open the sheet that is open
+ * @param {(sheet: "timer" | "drift" | "mixes" | "sounds") => void} props.onOpen opens it, or
+ *   closes it if it is open
  */
-export function KeyBar({ playing, onTogglePlayback, drift, sleepEndsAt, panel, onPanel }) {
-  /** @param {PanelName} name @param {boolean} [active] */
-  const key = (name, active = false) => ({
+export function KeyBar({ playing, onTogglePlayback, drift, sleepEndsAt, mixName, open, onOpen }) {
+  /** @param {"timer" | "drift" | "mixes" | "sounds"} sheet */
+  const opens = (sheet) => ({
     type: /** @type {const} */ ("button"),
-    onClick: () => onPanel(name),
-    "aria-expanded": panel === name,
-    "data-active": active ? "" : undefined,
+    className: "key",
+    "aria-haspopup": /** @type {const} */ ("dialog"),
+    "aria-expanded": open === sheet,
+    onClick: () => onOpen(sheet),
   });
   return (
     <nav aria-label="Controls" className="keys">
-      <button {...key("timer", sleepEndsAt !== null)}>
-        <Icon>
-          <circle cx="12" cy="11" r="8.6" />
-          <path d="M12 6v5l3.4 2.2" />
-        </Icon>
+      <button {...opens("timer")} data-active={sleepEndsAt === null ? undefined : ""}>
+        <svg viewBox="0 0 28 22" aria-hidden="true">
+          <circle cx="14" cy="11" r="9" />
+          <path d="M14 5.500V11l3.600 2.400" />
+        </svg>
         <span>
           {sleepEndsAt === null ? "Timer" : <TimeLeft key={sleepEndsAt} endsAt={sleepEndsAt} />}
         </span>
       </button>
-      <button {...key("drift", drift)}>
-        <Icon>
+      <button {...opens("drift")} data-active={drift ? "" : undefined}>
+        <svg viewBox="0 0 28 22" aria-hidden="true">
           <path
             className="key-wave"
             data-on={drift ? "" : undefined}
-            d="M1 11c3.7-7 7.3-7 11 0s7.3 7 11 0"
+            d="M2 11c4-7.500 8-7.500 12 0s8 7.500 12 0"
           />
-          <path className="key-flat" data-on={drift ? undefined : ""} d="M1 11h22" />
-        </Icon>
+          <path className="key-flat" data-on={drift ? undefined : ""} d="M2 11h24" />
+        </svg>
         <span>{drift ? "Drift on" : "Drift off"}</span>
       </button>
       <button
         type="button"
-        className="key-play"
+        className="play"
+        data-place="play"
         data-playing={playing ? "" : undefined}
         aria-label={playing ? "Pause" : "Play"}
         onClick={onTogglePlayback}
       >
         <svg viewBox="0 0 30 30" aria-hidden="true">
-          <path className="key-pause-icon" d="M8.5 6h4v18h-4zM17.5 6h4v18h-4z" />
-          <path className="key-play-icon" d="M10 5.5 24 15 10 24.5z" />
+          <path className="play-pause" d="M9 7h3.600v16H9zM17.400 7H21v16h-3.600z" />
+          <path className="play-play" d="M10.500 6.500 23 15l-12.500 8.500z" />
         </svg>
       </button>
-      <button {...key("mixes")}>
-        <Icon>
-          <path d="M1 5h22" strokeWidth="5" strokeLinecap="butt" />
-          <path d="M1 12.5h22" strokeWidth="3" strokeLinecap="butt" />
-          <path d="M1 18.5h22" strokeWidth="1.5" strokeLinecap="butt" />
-        </Icon>
-        <span>Mixes</span>
+      <button
+        {...opens("mixes")}
+        data-active={mixName ? "" : undefined}
+        aria-label={mixName ? `Mixes, ${mixName} is loaded` : "Mixes"}
+      >
+        <svg viewBox="0 0 28 22" aria-hidden="true">
+          <path d="M3 4h22M3 11h13M3 18h18" />
+        </svg>
+        <span>{mixName ?? "Mixes"}</span>
       </button>
-      <button {...key("sounds")}>
-        <Icon>
-          <path d="M12 2.5v17M3.5 11h17" />
-        </Icon>
-        <span>Sounds</span>
+      <button {...opens("sounds")}>
+        <svg viewBox="0 0 28 22" aria-hidden="true">
+          <path d="M14 2.500v17M5.500 11h17" />
+        </svg>
+        <span>Add</span>
       </button>
     </nav>
   );

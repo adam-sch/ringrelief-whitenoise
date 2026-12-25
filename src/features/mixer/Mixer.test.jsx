@@ -72,41 +72,58 @@ describe("Mixer", () => {
   });
 
   describe("turning sounds on and off", () => {
-    it("shows a sound as a thread while it's on, and takes it in hand", async () => {
-      const { page } = setUp();
-      const panel = await page.open("Sounds");
-      expect(panel.getByRole("switch", { name: "Pink noise" })).not.toBeChecked();
+    it("shows a sound as a bar while it's on, and takes it in hand", async () => {
+      const { user, page } = setUp();
       expect(page.level("Pink noise")).toBeNull();
 
       await page.toggle("Pink noise");
 
       expect(page.level("Pink noise")).toHaveAttribute("aria-valuetext", "50.0%");
       expect(page.shown()).toEqual(["Pink noise", "50.0%"]);
-      expect((await page.open("Sounds")).getByRole("switch", { name: "Pink noise" })).toBeChecked();
+      const sounds = await page.open("Sounds");
+      await user.click(sounds.getByRole("button", { name: "Noise, on" }));
+      const noise = within(screen.getByRole("dialog", { name: "Noise" }));
+      expect(noise.getByRole("switch", { name: "Pink noise" })).toBeChecked();
     });
 
-    it("keeps a sound that was turned off within reach until something else is taken", async () => {
-      const { user, page } = setUp();
+    it("keeps the row of a sound that was turned off, with the way back", async () => {
+      const { page } = setUp();
       await page.toggle("Pink noise", "White noise");
       change(page.level("White noise"), 30);
 
-      await page.click("Turn off White noise");
-      expect(page.level("White noise")).toHaveAttribute("aria-valuetext", "Off");
+      await page.turnOff("White noise");
       expect(saved().sounds["white-noise"].enabled).toBe(false);
+      expect(page.level("White noise")).toBeNull();
+      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(page.shown()).toEqual(["White noise", "Off"]);
       await page.click("Turn on White noise");
       expect(page.level("White noise")).toHaveAttribute("aria-valuetext", "30.0%");
+      expect(page.shown()).toEqual(["White noise", "30.0%"]);
 
-      await page.click("Turn off White noise");
-      await user.click(page.level("Pink noise"));
-      expect(page.level("White noise")).toBeNull();
+      // And with Undo at the foot.
+      await page.turnOff("White noise");
+      await page.click("Undo, turn on White noise");
+      expect(page.isOn("White noise")).toBe(true);
+
+      // Once the lists of sounds or mixes have been open, the row goes.
+      await page.turnOff("White noise");
+      await page.open("Saved mixes");
+      await page.close();
+      await waitFor(() =>
+        expect(screen.queryByRole("button", { name: "Turn on White noise" })).toBeNull(),
+      );
       expect(page.isOn("Pink noise")).toBe(true);
     });
 
     it("turns off only the sound in hand on a double tap", async () => {
       const { user, page } = setUp();
       await page.toggle("Pink noise", "White noise");
-      await user.dblClick(screen.getByRole("button", { name: "Turn off White noise" }));
-      // The second tap neither turns it on again nor reaches another sound.
+      const detail = await page.more("White noise");
+      const off = detail.getByRole("button", { name: "Turn off White noise" });
+      await user.pointer({ target: off, keys: "[MouseLeft]" });
+      // The second tap lands on what is there now: the way back, or another row.
+      const on = screen.getByRole("button", { name: "Turn on White noise" });
+      fireEvent.click(on, { detail: 2 });
       expect(page.isOn("White noise")).toBe(false);
       expect(page.isOn("Pink noise")).toBe(true);
     });
@@ -122,12 +139,15 @@ describe("Mixer", () => {
       expect(Number(page.level("White noise").value)).toBeCloseTo(before + 0.2);
     });
 
-    it("offers the sounds and holds the master volume once the last one is gone", async () => {
-      const { user, page } = setUp();
+    it("offers the sounds once the last one is gone, and has nothing in hand", async () => {
+      const { page, user } = setUp();
       await page.toggle("Pink noise");
-      await page.click("Turn off Pink noise");
-      await user.click(screen.getByRole("slider", { name: "Master volume" }));
+      await page.turnOff("Pink noise");
+      await page.open("Sounds");
+      await page.close();
 
+      expect(screen.queryByRole("region", { name: "In hand" })).toBeNull();
+      await user.click(screen.getByRole("slider", { name: "Master volume" }));
       expect(page.shown()).toEqual(["Master volume", "50.0%"]);
       expect(await screen.findByText("No sounds are on.")).toBeInTheDocument();
       await page.click("Pick some");
@@ -155,24 +175,24 @@ describe("Mixer", () => {
 
       await user.click(page.level("Pure tone"));
       expect(page.shown()).toEqual(["Pure tone", "4.2%"]);
-      await page.click("Pitch, 6000 Hz");
+      await user.click(screen.getByRole("slider", { name: "Pure tone pitch" }));
       expect(page.shown()).toEqual(["Pure tone pitch", "6000 Hz"]);
-      await page.click("Balance");
+      const detail = await page.more("Pure tone");
+      await user.click(detail.getByRole("slider", { name: "Pure tone balance" }));
       expect(page.shown()).toEqual(["Pure tone balance", "Center"]);
+      await page.close();
+      expect(page.shown()).toEqual(["Pure tone", "4.2%"]); // what was in hand before
       await user.click(screen.getByRole("slider", { name: "Master volume" }));
       expect(page.shown()).toEqual(["Master volume", "70.0%"]);
       await user.click(page.fine());
-      await user.click(screen.getByTestId("rail"));
 
       expect(saved()).toEqual(before);
       expect(page.inHand().queryByRole("button", { name: /^Undo/ })).not.toBeInTheDocument();
     });
 
-    it("is set by a drag on the thread, the rail and the fine scale", () => {
+    it("is set by a drag on the bar and on the fine scale", () => {
       const { page } = setUp(stored);
-      drag(strip(page.level("Pure tone")), 80); // 4 px per cent
-      expect(page.shown()).toEqual(["Pure tone", "24.2%"]);
-      drag(screen.getByTestId("rail"), -40);
+      drag(strip(page.level("Pure tone")), 40); // 4 px per cent
       expect(page.shown()).toEqual(["Pure tone", "14.2%"]);
       drag(strip(page.fine()), 40); // 80 px per cent
       expect(page.shown()).toEqual(["Pure tone", "14.7%"]);
@@ -180,10 +200,32 @@ describe("Mixer", () => {
       expect(saved().sounds["brown-noise"].volume).toBe(0.46);
     });
 
+    it("sets the pitch of the tone in its own row", () => {
+      const { page } = setUp(stored);
+      drag(strip(screen.getByRole("slider", { name: "Pure tone pitch" })), -100);
+      // A quarter of the seven octaves of the range.
+      expect(page.shown()).toEqual(["Pure tone pitch", "1784 Hz"]);
+      expect(saved().sounds.tone.volume).toBe(0.042);
+    });
+
+    it("puts the value back when a drag on a bar was a scroll after all", () => {
+      const { page } = setUp(stored);
+      const bar = strip(page.level("Pure tone"));
+      const at = (clientX, clientY) => ({ clientX, clientY, pointerId: 1, isPrimary: true });
+      fireEvent.pointerDown(bar, { ...at(200, 10), button: 0 });
+      fireEvent.pointerMove(bar, at(214, 12));
+      fireEvent.pointerMove(bar, at(224, 14));
+      expect(page.level("Pure tone")).toHaveAttribute("aria-valuetext", "6.7%");
+      fireEvent.pointerMove(bar, at(226, 70));
+
+      expect(page.level("Pure tone")).toHaveAttribute("aria-valuetext", "4.2%");
+      expect(page.inHand().queryByRole("button", { name: /^Undo/ })).not.toBeInTheDocument();
+    });
+
     it("goes back and forward one drag at a time, for each value on its own", async () => {
       const { user, page } = setUp(stored);
-      drag(screen.getByTestId("rail"), 40);
-      drag(screen.getByTestId("rail"), 40);
+      drag(strip(page.level("Brown noise")), 40);
+      drag(strip(page.level("Brown noise")), 40);
       drag(strip(page.level("Pure tone")), 80);
       await user.click(page.level("Brown noise"));
       expect(page.shown()).toEqual(["Brown noise", "66.0%"]);
@@ -214,6 +256,7 @@ describe("Mixer", () => {
       await user.click(
         (await page.open("Saved mixes")).getByRole("button", { name: "Load Other" }),
       );
+      await page.close();
 
       expect(page.shown()).toEqual(["White noise", "30.0%"]);
       expect(page.level("Pure tone")).toBeNull();
@@ -225,39 +268,68 @@ describe("Mixer", () => {
       expect(page.inHand().queryByRole("button", { name: /^Undo/ })).not.toBeInTheDocument();
     });
 
-    it("stops at the volume limit on the rail, the thread and the fine scale", async () => {
+    it("stops at the volume limit on the bar and on the fine scale", async () => {
       localStorage.setItem("ringrelief:volume-cap:v1", "0.4");
       const { user, page } = setUp({ ...stored, masterVolume: 0.3 });
       const master = screen.getByRole("slider", { name: "Master volume" });
       await user.click(master);
       expect(page.fine()).toHaveAttribute("max", "40");
 
-      drag(screen.getByTestId("rail"), 20); // the rail goes on past the limit: 4 px per cent
+      drag(strip(master), 20); // the bar goes on past the limit: 4 px per cent
       expect(page.shown()).toEqual(["Master volume", "35.0%"]);
-      drag(screen.getByTestId("rail"), 180);
+      drag(strip(master), 180);
       expect(page.shown()).toEqual(["Master volume", "40.0%"]);
       drag(strip(page.fine()), 180);
-      drag(strip(master), 180);
       expect(page.shown()).toEqual(["Master volume", "40.0%"]);
       expect(saved().masterVolume).toBe(0.4);
     });
   });
 
-  it("opens one panel at a time, and closes it with the same key", async () => {
+  it("opens one sheet at a time, and leads back to where it was opened", async () => {
+    const { page } = setUp();
+    for (const title of ["Sleep timer", "Gentle drift", "Saved mixes", "Sounds", "Themes"]) {
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      await page.open(title);
+      expect(screen.getByRole("dialog")).toHaveAccessibleName(title);
+      await page.close();
+      expect(page.keyOf(title)).toHaveFocus();
+    }
+  });
+
+  it("closes a sheet with its own key, and changes from one to another with the next", async () => {
     const { user, page } = setUp();
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    await page.open("Sleep timer");
-    await page.open("Gentle drift");
-    expect(screen.getByRole("dialog")).toHaveAccessibleName("Gentle drift");
-    expect(page.keyOf("Sleep timer")).toHaveAttribute("aria-expanded", "false");
-
+    await user.click(page.keyOf("Sleep timer"));
+    expect(page.keyOf("Sleep timer")).toHaveAttribute("aria-expanded", "true");
     await user.click(page.keyOf("Gentle drift"));
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.getByRole("dialog")).toHaveAccessibleName("Gentle drift");
+    await user.click(page.keyOf("Gentle drift"));
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
 
-    await page.open("Saved mixes");
-    await page.close();
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    expect(page.keyOf("Saved mixes")).toHaveFocus();
+  it("leads the keyboard from a bar to its fine scale and back", async () => {
+    const { user, page } = setUp();
+    await page.toggle("Pink noise", "White noise");
+    act(() => page.level("Pink noise").focus());
+    await user.keyboard("{Enter}");
+    await waitFor(() => expect(page.fine()).toHaveFocus());
+    expect(page.fine()).toHaveAccessibleName("Pink noise level, fine");
+    await user.keyboard("{Escape}");
+    expect(page.level("Pink noise")).toHaveFocus();
+    // The arrow keys take a bar as well as set it.
+    act(() => page.level("White noise").focus());
+    await user.keyboard("{ArrowRight}");
+    expect(page.shown()).toEqual(["White noise", "51.0%"]);
+  });
+
+  it("keeps the master volume and Play in use while a sheet is open", async () => {
+    const { page } = setUp();
+    await page.toggle("Pink noise");
+    await page.open("Sounds");
+    change(screen.getByRole("slider", { name: "Master volume" }), 40);
+    expect(saved().masterVolume).toBe(0.4);
+    await page.click("Play");
+    expect(await screen.findByRole("button", { name: "Pause" })).toBeInTheDocument();
+    expect(screen.getByRole("dialog", { name: "Sounds" })).toBeInTheDocument();
   });
 
   it("fine-tunes and types the tone frequency", async () => {
@@ -423,6 +495,22 @@ describe("Mixer", () => {
     });
   });
 
+  it("stops a drag when another mix takes the sound away, and leaves the new one alone", async () => {
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(TEST_WIDTH_PX);
+    const handlers = {};
+    vi.stubGlobal("navigator", {
+      mediaSession: { setActionHandler: (action, handler) => (handlers[action] = handler) },
+    });
+    const mix = { sounds: { "white-noise": { enabled: true, volume: 0.3 } } };
+    localStorage.setItem(MIXES_STORAGE_KEY, JSON.stringify([{ name: "Other", mix }]));
+    const { page } = setUp({ sounds: { "pink-noise": { enabled: true, volume: 0.4 } } });
+
+    drag(page.level("Pink noise").parentElement, 80, () => act(() => handlers.nexttrack()));
+
+    expect(page.shown()).toEqual(["White noise", "30.0%"]);
+    expect(document.querySelector(".mixer")).not.toHaveAttribute("data-dragging");
+  });
+
   it("applies volume changes to the playing engine", async () => {
     const { page } = setUp();
     await page.toggle("Brown noise");
@@ -448,16 +536,14 @@ describe("Mixer", () => {
     const [filter] = context.filters;
 
     expect(noise.getByRole("radio", { name: "Off" })).toBeChecked();
-    expect(noise.queryByRole("button", { name: /^Filter frequency/ })).not.toBeInTheDocument();
-    expect(page.inHand().queryByRole("button", { name: "Filter" })).not.toBeInTheDocument();
+    const frequency = () => noise.queryByRole("slider", { name: "White noise filter" });
+    expect(frequency()).not.toBeInTheDocument();
 
     await user.click(noise.getByRole("radio", { name: "Notch" }));
 
     expect(noise.getByRole("group", { name: "Filter" })).toHaveAccessibleDescription(
       "Removes the sound around the filter frequency.",
     );
-    expect(page.fine()).toHaveAccessibleName("White noise filter, fine");
-    expect(page.fine()).toHaveAttribute("aria-valuetext", "1000 Hz");
     await waitFor(() => expect(filter.type).toBe("notch"));
     const [stageInput] = context.workletNodes[0].connections;
     expect(stageInput.isConnectedTo(filter)).toBe(true);
@@ -470,6 +556,8 @@ describe("Mixer", () => {
     await user.click(noise.getByRole("radio", { name: "Narrow" }));
     expect(filter.Q.setTargetAtTime).toHaveBeenLastCalledWith(4, 0, expect.any(Number));
 
+    await user.click(frequency());
+    expect(page.fine()).toHaveAccessibleName("White noise filter, fine");
     await user.click(noise.getByRole("radio", { name: "Off" }));
     expect(page.shown()).toEqual(["White noise", "50.0%"]); // no frequency left to hold
   });
@@ -477,7 +565,8 @@ describe("Mixer", () => {
   it("sets and re-centers balance for a sound and the master", async () => {
     const { user, page } = setUp();
     await page.toggle("Pink noise");
-    await page.click("Balance");
+    const pink = await page.more("Pink noise");
+    await user.click(pink.getByRole("slider", { name: "Pink noise balance" }));
     expect(page.fine()).toHaveAccessibleName("Pink noise balance, fine");
     expect(page.fine()).toHaveAttribute("aria-valuetext", "Center");
     expect(page.inHand().queryByRole("button", { name: "Center" })).not.toBeInTheDocument();
@@ -490,8 +579,8 @@ describe("Mixer", () => {
     await page.click("Undo to 30% left");
     expect(page.fine()).toHaveAttribute("aria-valuetext", "30% left");
 
-    await user.click(screen.getByRole("slider", { name: "Master volume" }));
-    await page.click("Balance");
+    const master = await page.more("Master volume");
+    await user.click(master.getByRole("slider", { name: "Master balance" }));
     expect(page.fine()).toHaveAccessibleName("Master balance, fine");
     change(page.fine(), 45);
     expect(page.fine()).toHaveAttribute("aria-valuetext", "45% right");
@@ -516,10 +605,7 @@ describe("Mixer", () => {
   describe("maximum volume", () => {
     const masterSlider = () => screen.getByRole("slider", { name: "Master volume" });
     /** Takes the master volume in hand and opens its panel. */
-    async function openLimit({ user, page }) {
-      await user.click(masterSlider());
-      return page.more("Maximum volume");
-    }
+    const openLimit = ({ page }) => page.more("Master volume");
 
     it("is off by default; once set, the master slider can't go above it", async () => {
       const { user, page } = setUp();
@@ -622,14 +708,31 @@ describe("Mixer", () => {
 
     await page.click("Pause");
     await page.click("Play");
-    await page.click(`Turn off ${RAIN}`);
-    await page.click(`Turn on ${RAIN}`);
+    await page.toggle(RAIN);
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    await page.toggle(RAIN);
     await screen.findByRole("alert");
     fetch.mockResolvedValue({ ok: true, arrayBuffer: async () => new ArrayBuffer(8) });
     await page.click("Try again");
 
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     await waitFor(() => expect(contexts[0].bufferSources).toHaveLength(1));
+  });
+
+  it("forgets a failed recording that was turned off, once it loads", async () => {
+    const fetch = vi.fn(async () => Promise.reject(new Error("no connection")));
+    vi.stubGlobal("fetch", fetch);
+    const { page } = setUp();
+    await page.toggle(RAIN);
+    await page.click("Play");
+    await screen.findByRole("alert");
+
+    await page.toggle(RAIN);
+    fetch.mockResolvedValue({ ok: true, arrayBuffer: async () => new ArrayBuffer(8) });
+    await page.toggle(RAIN);
+
+    await waitFor(() => expect(contexts[0].bufferSources).toHaveLength(1));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
   it("tries a recording that failed to load again once back online", async () => {
@@ -691,27 +794,28 @@ describe("Mixer", () => {
     const { user, page } = setUp();
     await page.toggle(RAIN);
     const rain = await page.more(RAIN);
+    const bar = (name) => rain.getByRole("slider", { name: `${RAIN} ${name}` });
 
-    await user.click(rain.getByRole("button", { name: /^Pitch shift/ }));
+    await user.click(bar("pitch shift"));
     expect(page.fine()).toHaveAccessibleName(`${RAIN} pitch shift, fine`);
     act(() => page.fine().focus());
     await user.keyboard("{ArrowRight}{ArrowRight}");
     expect(page.fine()).toHaveAttribute("aria-valuetext", "+2 semitones");
-    expect(rain.getByRole("button", { name: /^Pitch shift/ })).toHaveTextContent("+2 semitones");
+    expect(bar("pitch shift")).toHaveAttribute("aria-valuetext", "+2 semitones");
 
-    await user.click(rain.getByRole("button", { name: /^Tone/ }));
+    await user.click(bar("tone"));
     change(page.fine(), -40);
     expect(page.fine()).toHaveAttribute("aria-valuetext", "40% darker");
     expect(saved().sounds["rain-spring-city"]).toMatchObject({ shift: 2, tone: -0.4 });
 
     await user.click(rain.getByRole("button", { name: "Reset shape" }));
     expect(page.fine()).toHaveAttribute("aria-valuetext", "Neutral");
-    expect(rain.getByRole("button", { name: /^Pitch shift/ })).toHaveTextContent("Original");
+    expect(bar("pitch shift")).toHaveAttribute("aria-valuetext", "Original");
     expect(saved().sounds["rain-spring-city"]).toMatchObject({ shift: 0, tone: 0 });
 
     // Each of the two can be taken back on its own.
     await page.click("Undo to 40% darker");
-    await user.click(rain.getByRole("button", { name: /^Pitch shift/ }));
+    await user.click(bar("pitch shift"));
     await page.click("Undo to +2 semitones");
     expect(saved().sounds["rain-spring-city"]).toMatchObject({ shift: 2, tone: -0.4 });
   });
@@ -721,8 +825,8 @@ describe("Mixer", () => {
     await page.toggle("Pink noise");
     const pink = await page.more("Pink noise");
 
-    expect(pink.getByRole("button", { name: /^Tone/ })).toBeInTheDocument();
-    expect(pink.queryByRole("button", { name: /^Pitch shift/ })).not.toBeInTheDocument();
+    expect(pink.getByRole("slider", { name: "Pink noise tone" })).toBeInTheDocument();
+    expect(pink.queryByRole("slider", { name: /pitch shift$/ })).not.toBeInTheDocument();
   });
 
   it("finds the pitch of a ringing by higher / lower answers", async () => {
@@ -747,13 +851,13 @@ describe("Mixer", () => {
     await page.toggle("Pure tone");
     const tone = await page.more("Pure tone");
     await user.click(tone.getByRole("button", { name: "Start" }));
-    expect(tone.queryByRole("button", { name: "Back" })).not.toBeInTheDocument();
+    expect(tone.queryByRole("button", { name: "Previous step" })).not.toBeInTheDocument();
 
     await user.click(tone.getByRole("button", { name: "Ringing is higher" }));
     await user.click(tone.getByRole("button", { name: "Ringing is lower" }));
-    await user.click(tone.getByRole("button", { name: "Back" }));
+    await user.click(tone.getByRole("button", { name: "Previous step" }));
     expect(page.fine()).toHaveAttribute("aria-valuetext", "4757 Hz");
-    await user.click(tone.getByRole("button", { name: "Back" }));
+    await user.click(tone.getByRole("button", { name: "Previous step" }));
     expect(page.fine()).toHaveAttribute("aria-valuetext", "1414 Hz");
     expect(tone.getByText(/^Step 1 of/)).toBeInTheDocument();
   });
@@ -792,16 +896,18 @@ describe("Mixer", () => {
       const tone = await page.more("Pure tone");
       expect(tone.queryByRole("button", { name: /Notch other sounds/ })).not.toBeInTheDocument();
       await page.toggle("Pink noise");
-      await user.click(page.level("Pure tone"));
       await page.more("Pure tone");
 
+      // It replaces their filters, so it can be taken back.
       await page.click("Notch other sounds at 1000 Hz");
-      await page.close();
-      await user.click(page.level("Pink noise"));
+      expect(saved().sounds["pink-noise"].filter).toBe("notch");
+      await page.click("Undo");
+      expect(saved().sounds["pink-noise"].filter).toBe("none");
+      await page.click("Notch other sounds at 1000 Hz");
 
       const pink = await page.more("Pink noise");
       expect(pink.getByRole("radio", { name: "Notch" })).toBeChecked();
-      await page.click("Filter");
+      await user.click(pink.getByRole("slider", { name: "Pink noise filter" }));
       expect(page.fine()).toHaveAccessibleName("Pink noise filter, fine");
       expect(page.fine()).toHaveAttribute("aria-valuetext", "1000 Hz");
     });
@@ -810,13 +916,12 @@ describe("Mixer", () => {
       const { page } = setUp();
       await page.toggle("Pink noise");
       await page.saveMix("Bedtime");
-      await page.close();
-
-      await page.click("Turn off Pink noise");
+      await page.turnOff("Pink noise");
       await page.open("Saved mixes");
       expect(page.isOn("Pink noise")).toBe(false);
       await page.click("Load Bedtime");
       expect(page.isOn("Pink noise")).toBe(true);
+      expect(page.keyOf("Saved mixes")).toHaveAccessibleName("Mixes, Bedtime is loaded");
 
       await page.click("Delete Bedtime");
       expect(screen.queryByRole("button", { name: "Load Bedtime" })).not.toBeInTheDocument();
@@ -829,9 +934,14 @@ describe("Mixer", () => {
       await user.keyboard(" ");
       expect(await screen.findByRole("button", { name: "Pause" })).toBeInTheDocument();
 
-      act(() => screen.getByRole("slider", { name: "Master volume" }).focus());
+      act(() => screen.getByRole("button", { name: "Add" }).focus());
       await user.keyboard(" ");
       expect(screen.getByRole("button", { name: "Pause" })).toBeInTheDocument();
+
+      // A slider has no use for it.
+      act(() => screen.getByRole("slider", { name: "Master volume" }).focus());
+      await user.keyboard(" ");
+      expect(await screen.findByRole("button", { name: "Play" })).toBeInTheDocument();
     });
 
     it("saves gentle drift with the mix", async () => {
@@ -842,26 +952,33 @@ describe("Mixer", () => {
       expect(page.keyOf("Gentle drift")).toHaveTextContent("Drift on");
     });
 
-    it("shapes the drift only while it is on, and goes back to the original", async () => {
+    it("shapes the drift, which turns it on, and goes back to the original", async () => {
       const { user, page } = setUp();
       const drift = await page.open("Gentle drift");
-      expect(drift.queryByRole("slider")).not.toBeInTheDocument();
-
-      await user.click(drift.getByRole("switch", { name: "Gentle drift" }));
-      const depth = drift.getByRole("slider", { name: "How far" });
-      const pace = drift.getByRole("slider", { name: "How often" });
-      const sides = drift.getByRole("slider", { name: "Side to side" });
-      const values = () => [depth, pace, sides].map((s) => s.getAttribute("aria-valuetext"));
+      const parts = ["How far", "How often", "Side to side"];
+      const take = async (name) => {
+        await user.click(drift.getByRole("slider", { name }));
+        return page.fine();
+      };
+      const values = async () => {
+        const texts = [];
+        for (const name of parts) texts.push((await take(name)).getAttribute("aria-valuetext"));
+        return texts;
+      };
       const original = ["−4 to +1 dB", "Every 8 s", "Off"];
-      expect(values()).toEqual(original);
+      expect(await values()).toEqual(original);
 
-      fireEvent.change(depth, { target: { value: "150" } });
-      fireEvent.change(pace, { target: { value: "20" } });
-      fireEvent.change(sides, { target: { value: "30" } });
-      expect(values()).toEqual(["−6 to +1 dB", "Every 20 s", "Up to 30%"]);
+      change(await take("How far"), 150);
+      expect(saved().drift).toBe(true);
+      change(await take("How often"), 20);
+      change(await take("Side to side"), 30);
+      const changed = ["−6 to +1 dB", "Every 20 s", "Up to 30%"];
+      expect(await values()).toEqual(changed);
 
       await user.click(drift.getByRole("button", { name: "Back to the original drift" }));
-      expect(values()).toEqual(original);
+      expect(await values()).toEqual(original);
+      await user.click(page.inHand().getByRole("button", { name: "Undo to Up to 30%" }));
+      expect(await values()).toEqual([...original.slice(0, 2), changed[2]]);
     });
 
     it("can keep a sound steady while the others drift", async () => {

@@ -27,15 +27,15 @@ describe("saved data", () => {
   const pageIn = (tab) => mixerPage(userEvent.setup(), tab);
   const saveMix = (tab, name) => pageIn(tab).saveMix(name);
 
-  /** Every sound's star is in the Sounds panel's view of all sounds. */
-  async function openAllSounds(tab) {
-    const page = pageIn(tab);
-    await page.open("Sounds");
-    await page.click("All");
+  /** A sound's star is in its details in the Sounds panel. */
+  async function openDetails(tab, label) {
+    const sounds = await pageIn(tab).open("Sounds");
+    fireEvent.change(sounds.getByRole("searchbox"), { target: { value: label } });
+    await userEvent.click(await sounds.findByRole("button", { name: `Details of ${label}` }));
   }
 
   async function toggleStar(tab, label) {
-    await openAllSounds(tab);
+    await openDetails(tab, label);
     await pageIn(tab).click(`Star ${label}`);
     await pageIn(tab).close();
   }
@@ -61,7 +61,7 @@ describe("saved data", () => {
       await toggleStar(b, "Pink noise");
       expect(loadStars()).toEqual({ "crickets-night-field": true, "pink-noise": false });
 
-      await openAllSounds(a);
+      await openDetails(a, "Pink noise");
       const star = a.getByRole("button", { name: "Star Pink noise" });
       expect(star).toHaveAttribute("aria-pressed", "true");
       tellTabs(STARS_STORAGE_KEY);
@@ -243,13 +243,13 @@ describe("saved data", () => {
       await follow(link("brown-noise", "gone"));
       const shared = within(tab.getByRole("region", { name: "Shared mix" }));
       await user.click(shared.getByRole("button", { name: "Load it" }));
-      expect(tab.getByRole("button", { name: "Turn off Brown noise" })).toBeInTheDocument();
+      expect(pageIn(tab).isOn("Brown noise")).toBe(true);
       expect(
         tab.getByText("Loaded the shared mix. 1 of its sounds no longer exists."),
       ).toBeInTheDocument();
 
       await user.click(tab.getByRole("button", { name: "Undo" }));
-      expect(tab.getByRole("button", { name: "Turn off White noise" })).toBeInTheDocument();
+      expect(pageIn(tab).isOn("White noise")).toBe(true);
     });
 
     it("says when the mix in a link can't be read", async () => {
@@ -315,7 +315,7 @@ describe("saved data", () => {
       expect(loadSavedMixes()).toEqual(mixes);
       expect(loadStars()).toEqual({ gone: true, tone: false });
       expect(tab.getByRole("button", { name: "Load Night" })).toBeInTheDocument();
-      expect(tab.getByRole("button", { name: "Turn off Brown noise" })).toBeInTheDocument();
+      expect(pageIn(tab).isOn("Brown noise")).toBe(true);
     });
 
     it("merges with what is there and leaves the sounds that are on alone", async () => {
@@ -339,7 +339,7 @@ describe("saved data", () => {
       expect(await tab.findByText("Restored. Mixes: 1 added, 1 replaced.")).toBeInTheDocument();
       expect(loadSavedMixes()).toEqual([night, { name: "Mine", mix: sounds("tone") }, rain]);
       expect(loadStars()).toEqual({ "white-noise": false, tone: false });
-      expect(tab.getByRole("button", { name: "Turn off Pink noise" })).toBeInTheDocument();
+      expect(pageIn(tab).isOn("Pink noise")).toBe(true);
       expect(pageIn(tab).level("Brown noise")).toBeNull();
     });
 
@@ -374,7 +374,7 @@ describe("saved data", () => {
         const tab = await restoredTab();
         fireEvent(window, new Event("pagehide")); // the restored mix is saved
         expect(loadSavedMixes()).not.toEqual(oldMixes);
-        expect(tab.getByRole("button", { name: "Turn off Brown noise" })).toBeInTheDocument();
+        expect(pageIn(tab).isOn("Brown noise")).toBe(true);
 
         await user.click(undoButton(tab));
 
@@ -391,7 +391,7 @@ describe("saved data", () => {
         const tab = await restoredTab({ on: "White noise" });
         await user.click(undoButton(tab));
         expect(loadSavedMixes()).toEqual(oldMixes);
-        expect(tab.getByRole("button", { name: "Turn off White noise" })).toBeInTheDocument();
+        expect(pageIn(tab).isOn("White noise")).toBe(true);
       });
 
       it("is no longer offered once a star or another tab's change would be lost", async () => {

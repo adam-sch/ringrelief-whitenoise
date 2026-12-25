@@ -13,7 +13,7 @@ distinctive events (a car, a bird, a thump) that the ear learns to wait for.
 ## Decision
 
 - **Source:** Freesound, CC0 or CC-BY only. Each sound in `src/data/sounds.js` carries
-  its credit (title, author, link, license), and the app lists them.
+  its credit (title, author, link, license), and the app shows it in the details of that sound.
 - **Preparation, offline, once per file:** choose the calmest stretch (screened by
   measuring loudness events, swing, rumble, and tonal peaks; then auditioned), crossfade its
   tail into its head with an equal-power curve so the end flows into the start, high-pass

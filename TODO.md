@@ -38,7 +38,37 @@ Owner tags: **[You]** = Adam · **[Claude]** = Claude Code · **[Both]** = needs
 - [x] **[Claude]** Build it as version 1 (decisions 39 and 40, ADR 0008): also fits
       landscape and desktop; a mouse wheel moves the fine scale; a dimmed screen wakes on the
       first touch; a sound joins a playing mix slowly
-- [ ] **[You]** Use version 1 for a night on the phone and say what to change
+- [x] **[Claude]** Credits in a detail part, more space (decision 41); QA of version 1, and its
+      findings fixed
+- [x] **[Claude]** Three designers with one new design each; prototypes on the same private page
+- [x] **[Claude]** Build "One at a time" (decisions 42 and 43, ADR 0008)
+- [x] **[You]** Look at the four designs: change first (decision 45). Pull request #40 is not
+      merged and version 1 stays live
+- [x] **[Claude]** New options: the bars of "Loom 2: Ribbon" over the night keeper's valley,
+      without strands (decision 45)
+- [x] **[You]** Choose one of the new options: all three, each as a theme (decision 47)
+- [x] **[Claude]** Themes (ADR 0009), pull request #41, which replaces version 1 and pull request #40
+  - [x] Theme machinery (ADR 0009) and shared controls for all three ways of the scale (ADR 0010)
+  - [x] What the critics found in the controls: dead touches, double taps, words at rest
+        (`e2e/touch.spec.js`)
+  - [x] The scenes of Lantern, Water and Timber
+  - [x] What the critics found in the pictures and by trying to break it (`e2e/screens.spec.js`)
+  - [x] Browser tests that measure the finished pictures: contrast, brightness, size of the
+        controls (`e2e/pictures.spec.js`)
+- [x] **[You]** Say whether the themes go live: yes (decision 50)
+- [ ] **[Claude]** Known limits of the themes, all small: in very large desktop windows Lantern is
+      slightly over its drawing budget; the longest names are cut after two lines in narrow places;
+      with many sounds the rows cover most of the picture
+- [ ] **[You]** The sleep timer, as it has always been: Pause or a reload cancels it without a word, and
+      it counts down before Play is pressed. Keep it so, or let it wait and go on?
+- [ ] **[Claude]** Small things from the last test: a long mix name is cut while it is saved; "Find my
+      pitch" can be answered while nothing plays; the lines about the themes could be plainer
+- [ ] **[Both]** Never tried with the themes: a real phone, a whole night, battery use, Firefox,
+      Safari, a screen reader. (Tried in Chromium: an installed version 1 updates at the first
+      opening, keeps its mix, and plays without the server)
+- [x] **[Claude]** The lifting-finger fix (a slow drag lost up to 2%), live with the themes
+- [x] **[Claude]** A fourth design, more daring (decision 44): "The night keeper"
+- [ ] **[You]** Use the new design for a night on the phone and say what to change
 - [ ] **[You]** Try on the phone: the new sliders, the drift controls, a call or alarm interrupting playback, and whether levels sound as before
 - [ ] **[You]** Listen first to these loops, which measurements flagged (nobody has listened): `crickets-montenegro-beach` (sudden wave jumps), `fan-airplane-beijing-moscow` (probable voices), `wind-basement` (buzzer-like bursts), `heartbeat-61` (one beat repeated)
 - [ ] **[You]** Then these, which have events that could wake a sleeper: `thunder-storm`, `purr-loud`, `claude-fireplace`, `ocean-almeria`, `thunder-distant-storm`, `wind-cactus`, `thunder-country`
@@ -49,6 +79,8 @@ Owner tags: **[You]** = Adam · **[Claude]** = Claude Code · **[Both]** = needs
 - [x] **[Claude]** Less scrolling: version 1 is one screen
 - [x] **[Claude]** Sliders: hold still for finer steps, ignore the roll of a lifting finger (decision 32)
 - [x] **[Claude]** Update dependencies; CI cancels superseded runs
+- [ ] **[You]** On the phone: Android's Back goes one step back, and the first touch on the dimmed screen only wakes it
+- [ ] **[Claude]** Two tabs at once: the one used last overwrites the current mix of the other, and the maximum volume is not shared until a reload (low)
 - [ ] **[Claude]** CI: pin actions to commit SHAs
 - [ ] **[Both]** Ideas, not decided: quieter playback instead of a stop after the sleep timer; slow swelling of a sound's level; releasing the app to others
 

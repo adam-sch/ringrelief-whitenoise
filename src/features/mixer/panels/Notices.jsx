@@ -1,11 +1,8 @@
 import { RecentChange } from "../RecentChange";
 
 /**
- * What needs saying above the mix: an error, a mix in the link that was opened, the last
- * change that can be undone, or that nothing can be saved. Takes no room otherwise.
- *
- * A button that makes its own notice go away takes the focus with it, so the caller
- * should move the focus somewhere near in `onReload` and `onDismiss`.
+ * What needs saying, just above the foot: an error, a mix in the link that was opened, the last
+ * change that can be undone, or that nothing can be saved. It lies over what is there and moves nothing.
  *
  * @param {object} props
  * @param {string | null} props.error
@@ -31,7 +28,7 @@ export function Notices({
 }) {
   if (!error && !sharedLink && !recent && !savingFailed) return null;
   return (
-    <div className="notices">
+    <div className="notices" data-place="notice">
       {error && (
         <div className="notice notice-problem">
           <p role="alert">{error}</p>

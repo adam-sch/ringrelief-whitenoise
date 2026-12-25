@@ -1,14 +1,13 @@
-import { useId } from "react";
-import { DRIFT_LIMITS, DRIFT_SHAPE } from "@/lib/audio/constants";
-import { ControlRow } from "../ControlRow";
-import { describeDepth } from "../describe";
-import { Slider } from "../Slider";
+import { DRIFT_SHAPE } from "@/lib/audio/constants";
+import { Bar } from "../Bar";
+import { DRIFT_NAMES } from "../facets";
 import { Panel } from "./Panel";
 
-const PARTS = Object.keys(DRIFT_SHAPE);
+const PARTS = /** @type {(keyof typeof DRIFT_NAMES)[]} */ (Object.keys(DRIFT_NAMES));
 
 /**
- * Gentle drift: on or off, and while it's on, how far and how often it moves.
+ * Gentle drift: on or off, how far and how often it moves, and from side to side. Setting
+ * one of these turns it on, since there would be nothing to hear otherwise.
  *
  * @param {object} props
  * @param {boolean} props.open
@@ -16,127 +15,45 @@ const PARTS = Object.keys(DRIFT_SHAPE);
  * @param {boolean} props.on
  * @param {(on: boolean) => void} props.onToggle
  * @param {import("@/lib/audio/drift").DriftShape} props.shape
- * @param {(shape: Partial<import("@/lib/audio/drift").DriftShape>) => void} props.onShapeChange
+ * @param {() => void} props.onOriginal puts all three back as they were first made
+ * @param {(part: keyof typeof DRIFT_NAMES) => object} props.bind what `Bar` needs for a part
  */
-export function DriftPanel({ open, onClose, ...drift }) {
+export function DriftPanel({ open, onClose, on, onToggle, shape, onOriginal, bind }) {
+  const changed = PARTS.some((name) => shape[name] !== DRIFT_SHAPE[name]);
   return (
     <Panel open={open} title="Gentle drift" onClose={onClose}>
-      <Drift {...drift} />
-    </Panel>
-  );
-}
-
-function Drift({ on, onToggle, shape, onShapeChange }) {
-  const id = useId();
-  const changed = PARTS.some((part) => shape[part] !== DRIFT_SHAPE[part]);
-  const depth = Math.round(shape.depth * 100);
-  const sides = Math.round(shape.sides * 100);
-  const howOften = `Every ${shape.seconds} s`;
-  const howWide = sides === 0 ? "Off" : `Up to ${sides}%`;
-
-  return (
-    <>
       <button
         type="button"
         role="switch"
         aria-checked={on}
         aria-label="Gentle drift"
-        aria-describedby={`${id}-hint`}
         onClick={() => onToggle(!on)}
         className="panel-switch"
       >
-        <span>Drift</span>
+        <span>
+          Each sound&apos;s level wanders a little, slowly, so the mix never sounds frozen.
+        </span>
         <span aria-hidden="true" className="panel-state">
           {on ? "On" : "Off"}
         </span>
       </button>
-      <p id={`${id}-hint`} className="panel-note">
-        Each sound&apos;s level wanders a little, slowly, so the mix never sounds frozen.
-      </p>
-      <DriftWave on={on} shape={shape} />
-      {on && (
-        <div className="panel-arrive">
-          <ControlRow htmlFor={`${id}-depth`} label="How far" value={describeDepth(shape.depth)}>
-            <Slider
-              id={`${id}-depth`}
-              min={DRIFT_LIMITS.depth.min * 100}
-              max={DRIFT_LIMITS.depth.max * 100}
-              step={5}
-              tick={5}
-              value={depth}
-              valueText={describeDepth(shape.depth)}
-              onChange={(percent) => onShapeChange({ depth: percent / 100 })}
-            />
-          </ControlRow>
-          <ControlRow htmlFor={`${id}-seconds`} label="How often" value={howOften}>
-            <Slider
-              id={`${id}-seconds`}
-              {...DRIFT_LIMITS.seconds}
-              step={1}
-              tick={1}
-              value={shape.seconds}
-              valueText={howOften}
-              onChange={(seconds) => onShapeChange({ seconds })}
-            />
-          </ControlRow>
-          <ControlRow htmlFor={`${id}-sides`} label="Side to side" value={howWide}>
-            <Slider
-              id={`${id}-sides`}
-              min={DRIFT_LIMITS.sides.min * 100}
-              max={DRIFT_LIMITS.sides.max * 100}
-              step={5}
-              fineStep={1}
-              tick={5}
-              value={sides}
-              valueText={howWide}
-              onChange={(percent) => onShapeChange({ sides: percent / 100 })}
-            />
-          </ControlRow>
+      <div data-room="sheet" className="sheet-rows">
+        {PARTS.map((part) => (
+          <Bar key={part} bind={bind(part)} />
+        ))}
+        {/* Its place is kept, so nothing moves when it comes and goes. */}
+        <div data-row="" className="sheet-part drift-end">
           {changed && (
             <button
               type="button"
-              onClick={() => onShapeChange(DRIFT_SHAPE)}
-              className="panel-word panel-word-start"
+              onClick={onOriginal}
+              className="panel-word panel-word-start panel-arrive"
             >
               Back to the original drift
             </button>
           )}
         </div>
-      )}
-    </>
-  );
-}
-
-/** One wave of the picture, px, and how many are drawn: enough for the widest screen. */
-const WAVE = { length: 160, count: 12, middle: 30 };
-
-/**
- * The drift as a thread that sways: higher waves for further, slower for less often, and
- * leaning from side to side when the sounds do. A picture of the settings, not of what is
- * playing.
- *
- * @param {{ on: boolean, shape: import("@/lib/audio/drift").DriftShape }} props
- */
-function DriftWave({ on, shape }) {
-  const { length, count, middle } = WAVE;
-  const half = length / 2;
-  // Smooth half-waves; `t` continues the curve with the mirrored control point.
-  const path = `M0 ${middle}q${half / 2} -24 ${half} 0${`t${half} 0`.repeat(count * 2 - 1)}`;
-  return (
-    <div
-      aria-hidden="true"
-      className="drift-wave"
-      data-on={on ? "" : undefined}
-      style={{
-        "--height": on ? shape.depth / DRIFT_LIMITS.depth.max : 0,
-        "--wave": `${length}px`,
-        "--pace": `${shape.seconds * 2}s`,
-        "--lean": `${shape.sides * -50}deg`,
-      }}
-    >
-      <svg width={length * count} height={middle * 2}>
-        <path d={path} vectorEffect="non-scaling-stroke" />
-      </svg>
-    </div>
+      </div>
+    </Panel>
   );
 }

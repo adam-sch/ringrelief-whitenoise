@@ -37,4 +37,9 @@ describe("valueAtLift", () => {
     expect(valueAtLift(trail.slice(0, 2), 105)).toBe(30);
     expect(valueAtLift([trail[1]], 105)).toBe(30);
   });
+
+  it("keeps where a slow drag ended, although its last moment went no further than a roll", () => {
+    const slow = Array.from({ length: 20 }, (_, i) => ({ time: i * 30, x: i, value: i }));
+    expect(valueAtLift(slow, 572)).toBe(19);
+  });
 });

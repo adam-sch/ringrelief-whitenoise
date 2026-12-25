@@ -2,7 +2,7 @@ import { useEffect, useEffectEvent } from "react";
 
 /**
  * Space toggles playback on a desktop, unless focus is on something Space already
- * operates (a button, a text field).
+ * operates (a button, a text field). A slider has no use for it.
  *
  * @param {() => void} onSpace
  */
@@ -13,7 +13,11 @@ export function useSpaceKey(onSpace) {
     function handleKeyDown(event) {
       if (event.code !== "Space" || event.repeat) return;
       const target = /** @type {HTMLElement} */ (event.target);
-      if (target.closest?.("button, input, select, textarea, summary, a, [contenteditable]")) {
+      if (
+        target.closest?.(
+          "button, input:not([type=range]), select, textarea, summary, a, [contenteditable]",
+        )
+      ) {
         return;
       }
       event.preventDefault();

@@ -178,7 +178,10 @@ export function createBufferCache(context, fetchArrayBuffer = defaultFetchArrayB
 
 /** @param {string} url */
 async function defaultFetchArrayBuffer(url) {
-  const response = await fetch(url);
+  const response = await fetch(url).catch(() => {
+    // The browser's own words ("Failed to fetch") say nothing to a listener.
+    throw new Error("no connection");
+  });
   if (!response.ok) {
     throw new Error(`Could not load ${url} (HTTP ${response.status})`);
   }

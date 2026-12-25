@@ -1,6 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import { Head } from "./Head";
 
 /**
  * The mixer reads saved settings from localStorage while initializing, and uses
@@ -10,17 +11,19 @@ import dynamic from "next/dynamic";
  */
 const Mixer = dynamic(() => import("./Mixer"), {
   ssr: false,
-  // The name stands where the mixer will put it, so nothing moves when it arrives.
+  // The logo and the name stand where the mixer will put them, so nothing moves when it arrives.
   loading: () => (
-    <div className="loom">
-      <header className="top">
-        <h1>ringrelief</h1>
-      </header>
+    <div className="mixer">
+      <div className="stage">
+        <div className="scroller">
+          <Head />
+        </div>
+      </div>
     </div>
   ),
 });
 
-/** @param {{ credits: import("react").ReactNode, status: import("react").ReactNode }} props */
-export default function ClientMixer({ credits, status }) {
-  return <Mixer credits={credits} status={status} />;
+/** @param {{ status: import("react").ReactNode }} props */
+export default function ClientMixer({ status }) {
+  return <Mixer status={status} />;
 }

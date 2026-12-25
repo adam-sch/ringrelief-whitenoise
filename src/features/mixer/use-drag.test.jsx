@@ -4,11 +4,12 @@ import { describe, expect, it, vi } from "vitest";
 import { useDrag } from "./use-drag";
 
 /** A strip where 4 px are one unit. */
-function setUp() {
+function setUp({ ignores } = {}) {
   const onEnd = vi.fn();
-  function Strip() {
+  function Strip({ target = "one" }) {
     const [value, setValue] = useState(50);
     const drag = useDrag({
+      target,
       value,
       min: 0,
       max: 100,
@@ -17,6 +18,7 @@ function setUp() {
       onStart: () => {},
       onMove: setValue,
       onEnd,
+      ignores,
     });
     return (
       <div role="note" {...drag}>
@@ -24,7 +26,7 @@ function setUp() {
       </div>
     );
   }
-  render(<Strip />);
+  const { rerender, unmount } = render(<Strip />);
   const strip = screen.getByRole("note");
   /** @param {string} type @param {number} x @param {number} [y] @param {number} [time] ms */
   function send(type, x, y = 0, time = x) {
@@ -33,7 +35,8 @@ function setUp() {
     Object.defineProperty(event, "timeStamp", { value: time });
     fireEvent(strip, event);
   }
-  return { onEnd, send, value: () => Number(strip.textContent) };
+  const retarget = () => rerender(<Strip target="two" />);
+  return { onEnd, send, retarget, unmount, value: () => Number(strip.textContent) };
 }
 
 describe("useDrag", () => {
@@ -85,6 +88,40 @@ describe("useDrag", () => {
     send("pointerMove", 252, 0, 100);
     send("pointerMove", 258, 0, 480);
     send("pointerUp", 258, 0, 500);
+    expect(value()).toBe(60);
+  });
+
+  it("ends where it is when what it sets changes or goes away", () => {
+    const { send, value, onEnd, retarget, unmount } = setUp();
+    send("pointerDown", 200);
+    send("pointerMove", 212);
+    send("pointerMove", 252);
+    retarget();
+    expect(onEnd).toHaveBeenCalledExactlyOnceWith(null);
+    send("pointerMove", 300);
+    send("pointerUp", 300);
+    expect(value()).toBe(60);
+    expect(onEnd).toHaveBeenCalledOnce();
+
+    send("pointerDown", 200);
+    send("pointerMove", 212);
+    unmount();
+    expect(onEnd).toHaveBeenCalledTimes(2);
+  });
+
+  it("ignores a touch that was meant for something else, to its very end", () => {
+    let isMoving = true;
+    const { send, value, onEnd } = setUp({ ignores: () => isMoving });
+    send("pointerDown", 200);
+    isMoving = false;
+    send("pointerMove", 212);
+    send("pointerMove", 300);
+    send("pointerUp", 300);
+    expect(value()).toBe(50);
+    expect(onEnd).not.toHaveBeenCalled();
+    send("pointerDown", 200);
+    send("pointerMove", 212);
+    send("pointerMove", 252);
     expect(value()).toBe(60);
   });
 

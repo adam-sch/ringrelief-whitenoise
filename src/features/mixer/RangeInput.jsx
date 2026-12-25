@@ -1,29 +1,29 @@
 import { clamp } from "@/lib/audio/params";
 
 /**
- * The control underneath a thread or a scale for the keyboard and screen readers: a native
+ * The control underneath a bar or a scale for the keyboard and screen readers: a native
  * range input that can't be seen and takes no part in pointer input, because native
  * sliders jump to wherever they are touched.
  *
  * @param {object} props
  * @param {string} props.label
+ * @param {string} [props.describedBy] the id of a hint
  * @param {import("./scales").Scale} props.scale
  * @param {number} [props.max] default: the scale's end
  * @param {number} props.value
  * @param {string} [props.text] default: the value in the scale's words
  * @param {boolean} [props.fine] arrow keys move by the smallest step without Shift too
  * @param {(value: number) => void} props.onChange
- * @param {() => void} [props.onFocus] keyboard focus only
  */
 export function RangeInput({
   label,
+  describedBy,
   scale,
   max = scale.max,
   value,
   text = scale.text(value),
   fine = false,
   onChange,
-  onFocus,
 }) {
   /** @param {import("react").KeyboardEvent<HTMLInputElement>} event */
   function handleKeyDown(event) {
@@ -50,6 +50,7 @@ export function RangeInput({
       type="range"
       className="range"
       aria-label={label}
+      aria-describedby={describedBy}
       aria-valuetext={text}
       min={scale.min}
       max={max}
@@ -57,7 +58,6 @@ export function RangeInput({
       value={value}
       onChange={(event) => onChange(event.target.valueAsNumber)}
       onKeyDown={handleKeyDown}
-      onFocus={(event) => event.target.matches(":focus-visible") && onFocus?.()}
     />
   );
 }
