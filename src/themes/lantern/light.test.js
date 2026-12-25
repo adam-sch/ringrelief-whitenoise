@@ -20,7 +20,7 @@ function shadeWall(calm, beam = BEAM) {
   matter.rect(0, 0, 100, 160, "#ffffff");
   matter.findEdges();
   const out = new Uint32Array(100 * 160);
-  shade(out, new Stage(matter), new Uint8Array(160).fill(1), {
+  shade(out, new Stage(matter, matter), new Uint8Array(160).fill(1), {
     beam,
     fires: [{ x: 70, y: 100, r: 30, strength: 0.6 }],
     calm: new Float32Array(160).fill(calm),

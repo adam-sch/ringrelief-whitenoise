@@ -23,6 +23,14 @@ export class Matter extends Layer {
     this.gift = 0;
   }
 
+  /** The same again, to paint on in another way. */
+  copy() {
+    const copy = new Matter(this.width, this.height);
+    for (const name of ["pixels", "gives", "edges", "things"]) copy[name].set(this[name]);
+    copy.current = this.current;
+    return copy;
+  }
+
   /** What is painted from now on is a new thing, in front of everything before. */
   thing(gift) {
     this.current++;
@@ -55,33 +63,74 @@ export class Matter extends Layer {
   }
 }
 
+/** One packed color on its way to another. */
+function mixPacked(a, b, share) {
+  let mixed = 0xff000000;
+  for (const shift of [0, 8, 16]) {
+    const from = (a >> shift) & 255;
+    mixed |= Math.round(from + (((b >> shift) & 255) - from) * share) << shift;
+  }
+  return mixed >>> 0;
+}
+
 /**
  * The picture before the light falls on it: what stands still, and on it what moves. Things
  * that move are stamped anew for every picture; only the lines they touched are made good.
  */
 export class Stage {
-  /** @param {Matter} matter */
-  constructor(matter) {
-    this.matter = matter;
-    this.width = matter.width;
-    this.height = matter.height;
-    this.pixels = matter.pixels.slice();
-    this.gives = matter.gives.slice();
-    this.edges = matter.edges.slice();
+  /**
+   * @param {Matter} bare the valley alone
+   * @param {Matter} home the same with what can fade in and out as one
+   */
+  constructor(bare, home) {
+    this.bare = bare;
+    this.home = home;
+    this.width = bare.width;
+    this.height = bare.height;
+    /** What stands still, as it is now. */
+    this.base = {
+      pixels: bare.pixels.slice(),
+      gives: bare.gives.slice(),
+      edges: bare.edges.slice(),
+    };
+    this.pixels = bare.pixels.slice();
+    this.gives = bare.gives.slice();
+    this.edges = bare.edges.slice();
     /** Lines with something on them now. */
     this.used = new Uint8Array(this.height);
+    /** How much of the home is there. */
+    this.share = 0;
+    this.differs = [];
+    for (let i = 0; i < bare.pixels.length; i++) {
+      if (bare.pixels[i] !== home.pixels[i] || bare.gives[i] !== home.gives[i]) {
+        this.differs.push(i);
+      }
+    }
+  }
+
+  /** @param {number} share 0 leaves the valley bare, 1 shows the home. Before `clear`. */
+  furnish(share) {
+    if (share === this.share) return;
+    this.share = share;
+    const { bare, home, base } = this;
+    for (const i of this.differs) {
+      base.pixels[i] = mixPacked(bare.pixels[i], home.pixels[i], share);
+      base.gives[i] = bare.gives[i] + (home.gives[i] - bare.gives[i]) * share;
+      base.edges[i] = (share < 0.5 ? bare : home).edges[i];
+      this.used[Math.floor(i / this.width)] = 1;
+    }
   }
 
   /** Takes away all that moves. `changed` gets a mark for every line that had something. */
   clear(changed) {
-    const { matter, width, used } = this;
+    const { base, width, used } = this;
     for (let y = 0; y < this.height; y++) {
       if (!used[y]) continue;
       const from = y * width;
       const to = from + width;
-      this.pixels.set(matter.pixels.subarray(from, to), from);
-      this.gives.set(matter.gives.subarray(from, to), from);
-      this.edges.set(matter.edges.subarray(from, to), from);
+      this.pixels.set(base.pixels.subarray(from, to), from);
+      this.gives.set(base.gives.subarray(from, to), from);
+      this.edges.set(base.edges.subarray(from, to), from);
       changed[y] = 1;
     }
     used.fill(0);
@@ -92,10 +141,10 @@ export class Stage {
    * @param {number} x its left
    * @param {number} y its top
    * @param {number} gift how much light it gives back; 0 for what shines itself
-   * @param {(x: number, y: number) => boolean} [shows] leaves out pixels, for one thing
-   *   turning into another
+   * @param {number} [share] 0 to 1: how much of it is there
    */
-  stamp(layer, x, y, gift, shows) {
+  stamp(layer, x, y, gift, share = 1) {
+    if (share <= 0) return;
     x = Math.round(x);
     y = Math.round(y);
     const has = (i, j) =>
@@ -108,10 +157,12 @@ export class Stage {
       this.used[line] = 1;
       for (let i = 0; i < layer.width; i++) {
         const at = x + i;
-        if (at < 0 || at >= this.width || !has(i, j) || (shows && !shows(at, line))) continue;
+        if (at < 0 || at >= this.width || !has(i, j)) continue;
         const k = line * this.width + at;
-        this.pixels[k] = layer.pixels[j * layer.width + i];
-        this.gives[k] = gift;
+        const color = layer.pixels[j * layer.width + i];
+        this.pixels[k] = share < 1 ? mixPacked(this.pixels[k], color, share) : color;
+        this.gives[k] += (gift - this.gives[k]) * share;
+        if (share < 0.5) continue;
         this.edges[k] = gift
           ? (has(i - 1, j) ? 0 : LEFT) | (has(i + 1, j) ? 0 : RIGHT) | (has(i, j - 1) ? 0 : TOP)
           : 0;
