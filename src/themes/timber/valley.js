@@ -58,16 +58,17 @@ function blend(from, to, at) {
 
 /**
  * Where everything stands. The foot decides: the timber of the master volume lies at the
- * shore, the keeper sits on it, and the house stands behind him, a line of words higher. So
- * its door and its lower windows can be seen however many rows there are.
+ * shore, the keeper sits on it, and the house stands behind him, a line of words higher.
  *
  * @param {import("../scene-types").Layout} layout
  */
 export function plan({ width, height, px, shape, column, rowsTop, foot }) {
   const css = (length) => Math.round(length / px);
   const tall = height * px;
-  // As in timber.css and in the foot: a line for the bar in hand, then the master volume.
-  const ground = foot.top + css(46) + 1;
+  // As in timber.css and in the foot: a line for the bar in hand, then the master volume. On a
+  // phone the house stands above that line, or it would have to go whenever a bar opens.
+  const under = foot.top + css(46) + 1;
+  const ground = shape === "tall" ? foot.top - 2 : under;
   const timber = foot.top + css(tall > 820 ? 98 : tall > 500 ? 90 : 86);
   const free = width - column.right;
   const beside = shape !== "side" && free >= CABIN_WIDTH + SHELTER_WIDTH + 14;
@@ -106,14 +107,15 @@ export function plan({ width, height, px, shape, column, rowsTop, foot }) {
     gap,
     seat: Math.round(gap.left + (beside ? room * 0.5 - 6 : Math.min(10, room * 0.12))),
     fire: beside
-      ? { beside, x: Math.round(column.left * 0.62), y: ground + 7, most: 30 }
+      ? { beside, x: Math.round(column.left * 0.62), y: under + 7, most: 30 }
       : {
           beside,
           x: Math.round(gap.left + room * 0.74),
           y: timber - 2,
-          most: Math.min(timber - ground, Math.round(room * 0.34)),
+          most: Math.min(timber - under, Math.round(room * 0.34)),
         },
     cabin,
+    hasShelter: beside,
     beside,
     moon,
     light: /** @type {-1 | 1} */ (moon.x < cabin + 31 ? -1 : 1),
@@ -326,8 +328,9 @@ const bankAt = (x, shore) => shore + 1.5 * Math.sin(x / 23) + 1.5 * noise(x / 6,
  *
  * @param {Plan} place
  */
-export function paintHouse({ ground, shore, cabin, light }) {
-  const { left, top, right, bottom } = houseBox(cabin, ground, shore);
+export function paintHouse({ ground, shore, cabin, light, hasShelter }) {
+  const { left, top, right } = houseBox(cabin, ground, hasShelter);
+  const bottom = shore + 3;
   const layer = new Layer(right - left, bottom - top);
   const door = cabin + 31;
   for (let y = ground; y < shore + 3; y++) {
@@ -340,7 +343,7 @@ export function paintHouse({ ground, shore, cabin, light }) {
       layer.ramp(x - left, y - top, PATH, 2.1 - 1.6 * out + 0.4 * noise(x / 4 + y, 22));
     }
   }
-  paintCabin(layer, cabin - left, ground - top, light);
+  paintCabin(layer, cabin - left, ground - top, light, hasShelter);
   return layer;
 }
 

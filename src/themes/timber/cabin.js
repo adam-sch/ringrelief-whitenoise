@@ -2,22 +2,24 @@ import { Layer } from "../kit/layer";
 import { clamp } from "../kit/math";
 import { spriteLayer } from "../kit/sprites";
 
-/** How wide the house is between its corners; the roof stands out by five more on each side. */
+/** How wide the house is between its corners; the roof stands out a little on each side. */
 export const CABIN_WIDTH = 62;
 /** From the ground to the top of the chimney. */
-export const CABIN_HEIGHT = 82;
-/** How far the wood shelter reaches out to the left. */
+export const CABIN_HEIGHT = 73;
+/** How far the roof stands out. */
+export const EAVES = 5;
+/** How far the wood shelter reaches out to the left, where there is room for one. */
 export const SHELTER_WIDTH = 27;
 
 const MIDDLE = 31;
-const PEAK = 76;
+const PEAK = 68;
 const PANE = { width: 15, height: 14 };
 
 /** The panes, from the house's left corner and the ground: two below, one under the roof. */
 const WINDOWS = [
   { x: 7, y: -21 },
   { x: 41, y: -21 },
-  { x: 24, y: -45 },
+  { x: 24, y: -40 },
 ];
 
 /** Where its windows are when it stands with its left corner at `x` on the ground at `y`. */
@@ -30,14 +32,14 @@ export const windowsOf = (x, y) =>
   }));
 
 /** Where the smoke leaves the chimney. */
-export const chimneyOf = (x, y) => ({ x: x + 49, y: y - 81 });
+export const chimneyOf = (x, y) => ({ x: x + 49, y: y - 73 });
 
-/** The box around it with its shelter, its chimney and the path down to the shore. */
-export const houseBox = (x, y, shore) => ({
-  left: x - SHELTER_WIDTH,
+/** The box around it, down to its steps, with or without the shelter. */
+export const houseBox = (x, y, hasShelter) => ({
+  left: x - (hasShelter ? SHELTER_WIDTH : EAVES),
   top: y - CABIN_HEIGHT,
-  right: x + CABIN_WIDTH + 5,
-  bottom: shore + 3,
+  right: x + CABIN_WIDTH + EAVES,
+  bottom: y + 4,
 });
 
 /** The lantern beside the door. */
@@ -49,27 +51,28 @@ export const lanternOf = (x, y) => ({
 });
 
 /**
- * The gable end of a log house, with a shelter for the firewood at its left.
+ * The gable end of a log house. A shelter for the firewood may stand at its left.
  *
  * @param {import("../kit/layer").Layer} layer
  * @param {number} x its left corner
  * @param {number} y the ground
  * @param {-1 | 1} light the side the moon is on: -1 left, 1 right
+ * @param {boolean} hasShelter
  */
-export function paintCabin(layer, x, y, light) {
+export function paintCabin(layer, x, y, light, hasShelter) {
   const put = (dx, dy, color) => layer.put(x + dx, y + dy, color);
   const rect = (dx, dy, width, height, color) => layer.rect(x + dx, y + dy, width, height, color);
   const roof = (dx) => -PEAK + Math.round(Math.abs(dx - MIDDLE) * 1.02);
 
   // The chimney, of field stones.
-  rect(45, -78, 9, 30, "#252722");
+  rect(45, -70, 9, 30, "#252722");
   for (let course = 0; course < 10; course++) {
     for (let i = course % 2; i < 9; i += 4) {
       const stone = ["#31332d", "#2b2e28", "#383a33"][(i + course * 3) % 3];
-      rect(45 + i, -78 + course * 3, Math.min(3, 9 - i), 2, stone);
+      rect(45 + i, -70 + course * 3, Math.min(3, 9 - i), 2, stone);
     }
   }
-  rect(44, -80, 11, 2, "#3e4038");
+  rect(44, -72, 11, 2, "#3e4038");
 
   // The wall: logs four high, lit from above, with their ends at the corners.
   for (let dx = 4; dx < CABIN_WIDTH - 4; dx++) {
@@ -78,14 +81,14 @@ export function paintCabin(layer, x, y, light) {
       put(dx, dy, part === 1 ? "#201913" : part === 0 ? "#4c3b29" : "#3b2e21");
     }
   }
-  for (let up = 0; up < 40; up += 4) {
+  for (let up = 0; up < 36; up += 4) {
     for (const dx of [2, CABIN_WIDTH - 6]) {
       rect(dx, -up - 4, 4, 3, "#5a4631");
       rect(dx + 1, -up - 3, 2, 1, "#372a1f");
       rect(dx, -up - 1, 4, 1, "#251d16");
     }
   }
-  rect(4, -27, CABIN_WIDTH - 8, 2, "#372a1f");
+  rect(4, -25, CABIN_WIDTH - 8, 2, "#372a1f");
 
   // The roof throws its shadow on the wall.
   for (let dx = 4; dx < CABIN_WIDTH - 4; dx++) {
@@ -117,7 +120,7 @@ export function paintCabin(layer, x, y, light) {
   rect(22, 0, 19, 2, "#383a33");
   rect(20, 2, 23, 2, "#2b2e28");
 
-  paintShelter(layer, x - 25, y);
+  if (hasShelter) paintShelter(layer, x - 25, y);
 
   for (const { x: dx, y: dy } of WINDOWS) {
     const { width, height } = PANE;

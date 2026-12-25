@@ -15,12 +15,15 @@ const SPLASH = "#3f5b51";
 const RING = "#22302a";
 
 /** CSS px, as in dial.css, bars.css and row-room.js. */
-const LINE = 46;
 const BAR = 16;
 const FACE = 48;
-/** The rows have this much air below the last one; when one of them is open, less of it. */
-const AIR = 36;
-const AIR_OPEN = 12;
+/** The rows have this much air below the last one, at least (bars.css, timber.css). */
+const AIR = 40;
+/** From this height on a box is that of a button, and its word is only so tall. */
+const BUTTON = 43;
+const WORD = 18;
+/** How far down the picture is moved for its sample in the picker, art px. */
+const SAMPLE_DOWN = 18;
 /** How long a bar takes to open, s. */
 const ROOM = 0.62;
 /** How lights, fire and rain follow, and how things come and go, s. */
@@ -73,8 +76,6 @@ export function scene(kit) {
   let taken;
   /** Boxes with words in them. */
   let words;
-  /** One of them. @type {import("../scene-types").Box | null} */
-  let line;
   /** How much there is of the thing that is being drawn, 0 to 1. */
   let part = 1;
 
@@ -151,22 +152,18 @@ export function scene(kit) {
     const { rows, held } = frame;
     const { column, foot, px } = layout;
     if (!rows) return null;
+    // An open bar pushes the last row down, out of the box of them all.
+    const open = held?.place === "row" ? FACE : 0;
     const goOn = rows.bottom > foot.top - 1;
-    const air = goOn ? 0 : (held?.place === "row" ? AIR_OPEN : AIR) / px;
-    return { ...column, top: rows.top, bottom: Math.max(rows.top, rows.bottom - air) };
+    const bottom = goOn ? foot.top : Math.min(foot.top, rows.bottom + (open - AIR) / px);
+    return { ...column, top: rows.top, bottom: Math.max(rows.top, bottom) };
   }
 
-  /** The line of the bar in hand at the foot, from its name to its last button. */
-  function findLine() {
-    const { quiet, held } = frame;
-    const { column, foot, px } = layout;
-    if (!held || held.place === "master" || isSample) return null;
-    const bottom = foot.top + LINE / px;
-    const rights = quiet
-      .filter((box) => box.top > foot.top - 2 && box.top < bottom)
-      .map((box) => box.right);
-    if (rights.length === 0) return null;
-    return { left: column.left, top: foot.top + 4 / px, right: Math.max(...rights), bottom };
+  /** A box is taller than its word, and that of a button as tall as a finger needs it. */
+  function wordIn(box) {
+    const tall = (box.bottom - box.top) * layout.px;
+    const over = (tall > BUTTON ? tall - WORD : tall * 0.28) / 2 / layout.px;
+    return { ...box, top: box.top + over, bottom: box.bottom - over };
   }
 
   /** There are none behind rows; on a large screen they only grow pale there. */
@@ -258,27 +255,6 @@ export function scene(kit) {
       stretch(still.shade, to + i - 1, 1, less);
     }
     stretch(still.shade, from, to - from, strength);
-  }
-
-  /** And behind the line at the foot. */
-  function darkenLine() {
-    const shows = follow("line", line ? 1 : 0);
-    if (shows < 0.02) return;
-    const { column, foot, px } = layout;
-    const end = follow("end", line ? line.right : (now.end ?? column.right));
-    g.fillStyle = kit.colors.background;
-    g.globalAlpha = 0.17 * shows;
-    for (let out = 0; out < 8; out++) {
-      const left = column.left - (column.left > 0 ? out : 0);
-      const top = foot.top + 12 / px - out;
-      g.fillRect(
-        Math.round(left),
-        Math.round(top),
-        Math.round(end + out - left),
-        Math.round((LINE - 24) / px + 2 * out),
-      );
-    }
-    g.globalAlpha = 1;
   }
 
   /** Rows that go on below end at a thin edge while a bar is in hand (timber.css). */
@@ -443,7 +419,7 @@ export function scene(kit) {
         ),
         land: kit.bake(paintLand(next, place)),
         house: kit.bake(paintHouse(place)),
-        box: houseBox(cabin, ground, place.shore),
+        box: houseBox(cabin, ground, place.hasShelter),
         disc: kit.bake(moonLayer(moon.r, MOON)),
         clouds: [
           cloud(moon.x - moon.r - 30, moon.y + moon.r * 0.6 - 4, beside ? 46 : 38, 3),
@@ -470,32 +446,34 @@ export function scene(kit) {
       const { rows, held, master, resting } = frame;
       const { px, height } = layout;
       taken = findRows();
-      line = findLine();
-      words = line ? [...frame.quiet, line] : frame.quiet;
+      words = frame.quiet.map(wordIn);
       // On a low screen there is a little air below the bar (bars.css).
       const air = height * px <= 500 ? 8 : 0;
       let { timber } = place;
       if (master) timber = master.bottom - (BAR + air) / px;
-      else if (isSample) timber = layout.foot.top + 15;
+      else if (isSample) timber = layout.foot.top + 3;
       open(held?.place === "master" ? 1 : 0);
 
+      // The sample is a small part around the foot's top: lower, the whole house is in it.
+      if (isSample) g.translate(0, SAMPLE_DOWN);
       drawSky();
       image(still.land, 0, 0);
       if (still.rail) stretch(still.rail, 0, height, 0.4);
-      const isHome = isFree({ ...still.box, bottom: place.ground + 4 });
+      const isHome = isFree(still.box);
       drawWhole("house", isHome, drawHouse);
       const inHand = follow("in hand", held && !isSample ? 1 : 0);
       // The smaller the screen, the more of it an open bar lights up: the valley makes up for it.
       const more = height * px < 560 ? 0.4 : 0.24;
       if (rows) darken(rows, (resting ? 0.5 : 0.42) + more * inHand, 9);
-      darkenLine();
       drawEdge();
       drawRain();
       drawFire(timber);
       part = 1;
       drawKeeper(timber, isHome);
       drawLog();
-      if (isSample) image(kit.bake(sampleLayer(layout.width, held.knob.x)), 0, timber - 1);
+      if (!isSample) return;
+      image(kit.bake(sampleLayer(layout.width, held.knob.x)), 0, timber - 1);
+      g.translate(0, -SAMPLE_DOWN);
     },
   };
 }
