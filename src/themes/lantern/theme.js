@@ -8,7 +8,7 @@ export const lantern = {
     background: "#0d1310",
     sky: "#0d1310",
     card: "#1d2721",
-    sheet: "#0d1310eb",
+    sheet: "#0d1310a6",
     row: "#0d131000",
     line: "#36433a",
     rail: "#5d6056",
