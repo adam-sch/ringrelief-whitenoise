@@ -13,7 +13,16 @@ import {
   RING_S,
   waterBand,
 } from "./pond";
-import { moonLayer, paintFarHill, paintNearHill, paintSky, planValley, WINDOWS } from "./valley";
+import {
+  HUT,
+  hutLayer,
+  moonLayer,
+  paintFarHill,
+  paintNearHill,
+  paintSky,
+  planValley,
+  WINDOWS,
+} from "./valley";
 import { drawRain, mistLayer, rainCloudLayer } from "./weather";
 
 /** Pictures a second while it plays; everything that sways counts in these. */
@@ -35,7 +44,7 @@ const RESTING_LAMP = 0.8;
 const RING_EVERY_S = 0.85;
 const NIGHT = "#0a0f0d";
 /** Nothing behind words gets brighter than this. */
-const UNDER_WORDS = "#4a2f26";
+const UNDER_WORDS = "#5c3a2a";
 
 /** A color on its way to another, both "#rrggbb". */
 function blend(from, to, share) {
@@ -81,6 +90,8 @@ export function scene(kit) {
 
   /** 1 while it plays, 0 when paused: windows, lantern, fire and moonlight on the key. */
   let lamp = 0;
+  /** How far a sheet has taken the place of the rows. */
+  let cover = 0;
   /** How far the moon is behind its cloud. */
   let veil = 0;
   const weather = { noise: 0, rain: 0, fire: 0, water: 0 };
@@ -141,12 +152,19 @@ export function scene(kit) {
     g.globalCompositeOperation = "source-over";
   }
 
+  /**
+   * How much of something is there when the rows come down to it: what they would cut to a
+   * stray slice goes before they reach `top`.
+   */
+  const freeOf = (top, rowsEnd, isBeside = plan.wide) =>
+    isBeside ? 1 : clamp((top - rowsEnd) / 6, 0, 1) * (1 - cover);
+
   function drawSky(g, { ticks, rowsEnd }) {
     const { moon } = plan;
     g.drawImage(sky, 0, 0);
     const image = (veiled) => keep(`moon ${moon.r} ${veiled}`, () => moonLayer(moon.r, veiled));
     // Cut by the rows it would be a stray slice, so it goes before they reach it.
-    const free = plan.wide ? 1 : clamp((moon.y - moon.r + 5 - rowsEnd) / 6, 0, 1);
+    const free = freeOf(moon.y - moon.r + 5, rowsEnd, plan.isBeside);
     glow(
       g,
       glowOf(moon.r + 15),
@@ -201,7 +219,7 @@ export function scene(kit) {
     g.globalAlpha = 1;
   }
 
-  function drawWeather(g, { ticks, isHidden }) {
+  function drawWeather(g, { ticks, rowsEnd, isHidden }) {
     const { moon, width, tall, wide } = plan;
     if (weather.rain > 0.02) {
       const cloud = {
@@ -219,14 +237,16 @@ export function scene(kit) {
       g.drawImage(image, Math.round(cloud.x - cloud.width / 2), Math.round(cloud.y - 14));
       g.globalAlpha = 1;
     }
-    if (weather.fire > 0.02) drawFire(g, ticks);
+    const burning = Math.min(1, weather.fire * 4) * freeOf(plan.fire.y - 8, rowsEnd);
+    if (burning > 0.02) drawFire(g, ticks, burning);
   }
 
-  function drawFire(g, ticks) {
+  function drawFire(g, ticks, burning) {
     const { x, y } = plan.fire;
     const height = Math.round(9 + weather.fire * 8);
     const reach = 2 * Math.round((15 + weather.fire * 14) / 2);
-    glow(g, glowOf(reach, 0.6), x, y - 3, (0.2 + 0.65 * lamp) * Math.min(1, weather.fire * 4));
+    glow(g, glowOf(reach, 0.6), x, y - 3, (0.2 + 0.65 * lamp) * burning);
+    g.globalAlpha = burning;
     const rect = (dx, dy, width, height, color) => {
       g.fillStyle = color;
       g.fillRect(x + dx, y + dy, width, height);
@@ -238,33 +258,70 @@ export function scene(kit) {
     rect(-3, -2, 7, 1, "#6b5239");
     rect(-3, -1, 2, 1, "#7a4422");
     rect(0, -1, 2, 1, "#b0662f");
-    if (lamp < 0.02) return;
+    g.globalAlpha = lamp * burning;
     const picture = Math.floor(ticks / 4) % FLAME_PICTURES;
     const flame = keep(`flame ${height} ${picture}`, () =>
       flameLayer(height, picture, ["#7a4422", "#b0662f", "#d08d43"]),
     );
-    g.globalAlpha = lamp;
     g.drawImage(flame, Math.round(x - flame.width / 2), y - height - 1);
     g.globalAlpha = 1;
   }
 
   /** The keeper has done his rounds: he sits at the water, the cat on his cap. */
-  function drawKeeper(g, ticks) {
+  function drawKeeper(g, { ticks, rowsEnd }) {
     const { hut, keeper } = plan;
+    drawHut(g, ticks, freeOf(hut.y - 18, rowsEnd));
+    const free = freeOf(keeper.y + 8, rowsEnd);
+    if (free < 0.02) return;
+    const { x, y } = keeper;
+    const breath = lamp > 0.5 && ticks % 44 < 7 ? 1 : 0;
+    const asleep = 1 - Math.min(1, lamp / RESTING_LAMP);
+    g.globalAlpha = free;
+    g.fillStyle = "#372a1f";
+    g.fillRect(x - 1, y + 13, 13, 5);
+    g.fillStyle = "#6b5239";
+    g.fillRect(x - 1, y + 12, 13, 2);
+    g.drawImage(spriteOf("keeper", KEEPER_SITTING), x, y + breath);
+    g.drawImage(spriteOf("cat", CAT), x + 3, y + 1 + breath);
+    glow(g, glowOf(13), x - 5, y + 15, 0.9 * lamp * free);
+    g.globalAlpha = free;
+    g.drawImage(spriteOf("lantern", LANTERN), x - 7, y + 13);
+    if (asleep > 0.02) {
+      g.globalAlpha = asleep * free;
+      g.fillStyle = "#4a2c18";
+      g.fillRect(x - 7, y + 15, 3, 2);
+      g.fillStyle = "#5f6156";
+      for (const [dx, dy] of [
+        [14, -2],
+        [19, -8],
+      ]) {
+        g.fillRect(x + dx, y + dy, 3, 1);
+        g.fillRect(x + dx + 1, y + dy + 1, 1, 1);
+        g.fillRect(x + dx, y + dy + 2, 3, 1);
+      }
+    }
+    g.globalAlpha = 1;
+  }
+
+  function drawHut(g, ticks, free) {
+    if (free < 0.02) return;
+    const { hut } = plan;
+    g.globalAlpha = free;
+    g.drawImage(keep("hut", hutLayer), hut.x - HUT.x, hut.y - HUT.y);
     for (const window of WINDOWS) {
       const x = hut.x + window;
       const y = hut.y - 10;
-      g.globalAlpha = lamp;
+      g.globalAlpha = lamp * free;
       g.fillStyle = "#8a5729";
       g.fillRect(x, y, 5, 5);
-      g.globalAlpha = 1;
+      g.globalAlpha = free;
       g.fillStyle = "#4e3b2a";
       g.fillRect(x + 2, y, 1, 5);
       g.fillRect(x, y + 2, 5, 1);
-      glow(g, glowOf(11), x + 2, y + 2, 0.7 * lamp);
+      glow(g, glowOf(11), x + 2, y + 2, 0.7 * lamp * free);
     }
     if (lamp > 0.05) {
-      g.globalAlpha = lamp;
+      g.globalAlpha = lamp * free;
       for (let i = 0; i < 5; i++) {
         const up = (ticks * 0.006 + i / 5) % 1;
         g.fillStyle = up < 0.6 ? "#2c352e" : "#222b25";
@@ -278,54 +335,26 @@ export function scene(kit) {
       }
       g.globalAlpha = 1;
     }
-    const { x, y } = keeper;
-    const breath = lamp > 0.5 && ticks % 44 < 7 ? 1 : 0;
-    g.fillStyle = "#372a1f";
-    g.fillRect(x - 1, y + 13, 13, 5);
-    g.fillStyle = "#6b5239";
-    g.fillRect(x - 1, y + 12, 13, 2);
-    g.drawImage(spriteOf("keeper", KEEPER_SITTING), x, y + breath);
-    g.drawImage(spriteOf("cat", CAT), x + 3, y + 1 + breath);
-    glow(g, glowOf(13), x - 5, y + 15, 0.9 * lamp);
-    g.drawImage(spriteOf("lantern", LANTERN), x - 7, y + 13);
-    const asleep = 1 - Math.min(1, lamp / RESTING_LAMP);
-    if (asleep > 0.02) {
-      g.globalAlpha = asleep;
-      g.fillStyle = "#4a2c18";
-      g.fillRect(x - 7, y + 15, 3, 2);
-      // Asleep.
-      g.fillStyle = "#5f6156";
-      for (const [dx, dy] of [
-        [14, -2],
-        [19, -8],
-      ]) {
-        g.fillRect(x + dx, y + dy, 3, 1);
-        g.fillRect(x + dx + 1, y + dy + 1, 1, 1);
-        g.fillRect(x + dx, y + dy + 2, 3, 1);
-      }
-      g.globalAlpha = 1;
-    }
   }
 
   /** The rows stand in dark air: nothing of the valley shows in the gaps between them. */
-  function darkenRows(g, rows) {
+  function darkenRows(g, rows, rowsEnd) {
     if (!rows) return;
     const { left, right } = layout.column;
-    const air = Math.round(BELOW_ROWS_PX / layout.px);
     const top = Math.round(rows.top);
-    const bottom = Math.round(rows.bottom) - air;
+    const bottom = Math.round(rowsEnd);
     g.fillStyle = NIGHT;
     g.globalAlpha = 0.72;
     if (bottom > top) g.fillRect(left, top, right - left, bottom - top);
-    for (let i = 0; i < 6; i++) {
-      g.globalAlpha = 0.62 - i * 0.1;
-      g.fillRect(left, Math.max(top, bottom) + i * 2, right - left, 2);
+    for (let i = 0; i < 5; i++) {
+      g.globalAlpha = 0.6 - i * 0.12;
+      g.fillRect(left, Math.max(top, bottom) + i, right - left, 1);
     }
     g.globalAlpha = 1;
   }
 
   function drawScale(g, held, dye) {
-    const { needle } = held;
+    const needle = held?.needle;
     const { width } = layout;
     const part = (image, from, to) => {
       const left = clamp(Math.round(from), 0, width);
@@ -334,14 +363,19 @@ export function scene(kit) {
       const size = [right - left, band.height];
       g.drawImage(image, left, 0, ...size, left, band.top, ...size);
     };
+    if (!needle) {
+      part(band.water, layout.column.left, layout.column.right);
+      return;
+    }
     part(band.water, needle.from, needle.to);
     if (held.on) part(fillOf(dye), needle.fillFrom, needle.fillTo);
   }
 
   /** Lets go of the light of what was in hand before, and lights the new one. */
-  function follow({ held, playing, resting, still, step, dragging }) {
+  function follow({ held, playing, resting, covered, still, step, dragging }) {
     const ease = (value, goal, pace = 0.2) => (still ? goal : approach(value, goal, step, pace));
     lamp = ease(lamp, playing ? (resting ? RESTING_LAMP : 1) : 0);
+    cover = ease(cover, covered ? 1 : 0, 0.12);
     const key = held?.on && held.needle ? held.key : "";
     if (key !== light.key) {
       if (light.strength > ghost.strength) ghost = { x: light.x, strength: light.strength };
@@ -355,10 +389,10 @@ export function scene(kit) {
       const power = (playing ? 1 : 0.85) * (resting ? 0.75 : 1);
       light.strength = ease(light.strength, power * Math.max(0.5, held.seen), 0.12);
     }
-    const isMoons = !key && held?.place !== "master" && plan.isMoonOverPond;
+    const isMoons = !key && !covered && held?.place !== "master" && !plan.isBeside;
     moonlight = ease(moonlight, isMoons ? 0.8 : 0);
     const near = key && held.place !== "master" ? Math.abs(light.x - plan.moon.x) : Infinity;
-    veil = ease(veil, clamp((plan.moon.r + 16 - near) / 16, 0, 1));
+    veil = ease(veil, clamp((plan.moon.r + 16 - near) / 16, 0, 1), 0.25);
 
     // Rings: one where the light comes down, and few and faint ones while a value moves.
     const lands = held?.place === "row" ? fallOf(held) : 0;
@@ -378,9 +412,9 @@ export function scene(kit) {
   /** How long the drop falls from the knob to the water, s. */
   const fallOf = ({ knob }) => clamp(0.16 + (plan.shore - knob.y) * 0.0012, 0.16, 0.42);
 
-  function drawHand(g, { held, playing, still, ticks, sounds }) {
+  function drawHand(g, { held, playing, still, ticks, sounds, quiet }) {
     const { shore } = plan;
-    if (held?.needle) drawScale(g, held, dyeOf(held, sounds));
+    if (!held || held.needle) drawScale(g, held, held && dyeOf(held, sounds));
 
     g.globalCompositeOperation = "lighter";
     for (const ring of rings) {
@@ -395,7 +429,7 @@ export function scene(kit) {
       const length = band.top - top;
       glow(g, glowOf(26, 0.62), x, top + length * 0.62, 0.75 * strength * (options.grown ?? 1));
       g.globalAlpha = Math.min(1, strength);
-      drawLight(g, Math.round(x), top, band.top, ticks, options);
+      drawLight(g, Math.round(x), top, band.top, ticks, { ...options, quiet });
       g.globalAlpha = 1;
     };
     drawWay(ghost.x, ghost.strength, { kind: "faint" });
@@ -416,7 +450,7 @@ export function scene(kit) {
       held.bar.from,
       held.bar.to,
       layout.width,
-      [dye, blend(dye, NIGHT, 0.4), "#28342c"],
+      [blend(dye, NIGHT, 0.35), blend(dye, NIGHT, 0.5), "#28342c"],
       ticks,
     );
     g.globalAlpha = 1;
@@ -458,7 +492,7 @@ export function scene(kit) {
       [true, lamp],
     ]) {
       if (strength < 0.02) continue;
-      const rim = keep(`rim ${r} ${isLit}`, () => rimLayer(r, isLit));
+      const rim = keep(`rim ${r} ${isLit}`, () => rimLayer(r, 6 / layout.px, isLit));
       g.globalAlpha = strength;
       g.drawImage(rim, x - r - 6, y - r - 6);
     }
@@ -498,7 +532,11 @@ export function scene(kit) {
       }
       follow(frame);
 
-      const rowsEnd = rows ? rows.bottom - BELOW_ROWS_PX / layout.px : 0;
+      // Rows that go on below the foot have no air under them.
+      const air = rows
+        ? clamp((layout.foot.top - rows.bottom) * 2, 0, BELOW_ROWS_PX / layout.px)
+        : 0;
+      const rowsEnd = rows ? rows.bottom - air : 0;
       const { left, right } = layout.column;
       const isHidden = (x, y) =>
         (rows && y > rows.top - 3 && y < rowsEnd && x > left - 1 && x < right) ||
@@ -510,15 +548,15 @@ export function scene(kit) {
       g.drawImage(farHill, 0, 0);
       if (weather.noise > 0.02) drawMist(g, ticks);
       g.drawImage(nearHill, 0, 0);
-      drawWeather(g, { ticks, isHidden });
-      if (layout.shape !== "side") drawKeeper(g, ticks);
-      darkenRows(g, rows);
+      drawWeather(g, { ticks, rowsEnd, isHidden });
+      drawKeeper(g, { ticks, rowsEnd });
+      darkenRows(g, rows, rowsEnd);
       if (held && held.place !== "master") {
         glow(g, glowOf(19), held.knob.x, held.knob.y, 0.9 * light.strength * held.seen);
       }
       g.drawImage(pond, 0, 0);
       drawGlints(g, ticks);
-      drawHand(g, { held, playing: frame.playing, still, ticks, sounds });
+      drawHand(g, { held, playing: frame.playing, still, ticks, sounds, quiet });
       calmWords(g, quiet);
       drawKey(g, ticks);
     },

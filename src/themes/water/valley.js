@@ -27,16 +27,16 @@ export function planValley({ width, height, px, shape, column, foot }) {
     keeper: { x: Math.round(width * 0.47), y: shore - 22 },
     tall: 0.6 + room,
     wide: false,
-    isMoonOverPond: true,
+    /** The moon stands beside the rows, not below them. */
+    isBeside: shape === "side" || side > 60,
     side,
   };
   plan.moon.r = Math.round(11 + 4 * room);
-  if (shape === "side" || side > 60) plan.isMoonOverPond = false;
   if (shape === "side") {
     // The rows take the width; what is left is the strip with the name and the keys.
-    plan.moon = { x: Math.round(column.right + side * 0.72), y: shore - 36, r: 8 };
+    plan.moon = { x: Math.round(column.right + side * 0.5), y: shore - 47, r: 8 };
     plan.tall = 0.8;
-  } else if (side > 60) {
+  } else if (plan.isBeside) {
     // Beside the rows there is room for all of it.
     plan.wide = true;
     plan.tall = 1.5;
@@ -60,8 +60,9 @@ export function paintSky({ width, shore, moon }, words) {
   for (let y = 0; y < layer.height; y++) {
     const low = clamp(y / horizon, 0, 1.1) ** 3;
     for (let x = 0; x < width; x++) {
-      const far = Math.hypot((x - moon.x) * 0.8, y - moon.y) / (moon.r * 1.9);
-      const near = far < 5 ? 1.3 * Math.exp(-far) : 0;
+      const isNear = Math.abs(x - moon.x) < moon.r * 9 && Math.abs(y - moon.y) < moon.r * 7;
+      const far = isNear ? Math.hypot((x - moon.x) * 0.8, y - moon.y) / (moon.r * 1.9) : 9;
+      const near = isNear ? 1.3 * Math.exp(-far) : 0;
       layer.ramp(x, y, SKY, low * (3.3 + 1.7 * under[x]) + near);
     }
   }
@@ -150,10 +151,6 @@ export function paintNearHill({ width, shore, moon, front, hut, wide, side }) {
       const down = (y - top) / Math.max(14, shore - top);
       const rough = noise(x / 17 + y / 5, 21) * 0.8 + noise(x / 4 - y / 3, 22) * 0.35;
       layer.ramp(x, y, NEAR_HILL, down * 1.7 + rough * 1.3);
-      const along = (y - hut.y) / (shore + 2 - hut.y);
-      if (along < 0) continue;
-      const off = Math.abs(x - hut.x - 18 + 9 * along * along) / (2.6 + along * 3);
-      if (off < 1 - 0.35 * noise(x / 3 + y, 23)) layer.ramp(x, y, PATH, 2 - 1.5 * off);
     }
   }
   for (let i = 0; i < width * 0.34; i++) {
@@ -165,7 +162,6 @@ export function paintNearHill({ width, shore, moon, front, hut, wide, side }) {
     layer.put(x - 1, y - 1, color);
     layer.put(x + 1, y - 1 - (i & 1), color);
   }
-  paintHut(layer, hut.x, hut.y);
   if (wide) {
     // Great pines hold the picture at both sides.
     const dark = ["#0a100d", "#0d1410", "#16211a"];
@@ -186,8 +182,21 @@ export function paintNearHill({ width, shore, moon, front, hut, wide, side }) {
   return layer;
 }
 
-/** The keeper's cabin, seen from its long side: 36 wide, 27 high; `y` is its floor. */
-function paintHut(layer, x, y) {
+/** Where the floor and the left wall of the cabin are on its own layer. */
+export const HUT = { x: 3, y: 34 };
+
+/** The keeper's cabin, seen from its long side: 36 wide, 27 high, its chimney and
+ * the path to the water. */
+export function hutLayer() {
+  const layer = new Layer(42, 43);
+  const { x, y } = HUT;
+  for (let j = 0; j < 9; j++) {
+    const along = j / 9;
+    for (let i = 0; i < layer.width; i++) {
+      const off = Math.abs(i - x - 18 + 9 * along * along) / (2.6 + along * 3);
+      if (off < 1 - 0.35 * noise(i / 3 + j, 23)) layer.ramp(i, y + j, PATH, 2 - 1.5 * off);
+    }
+  }
   layer.rect(x + 5, y - 32, 5, 12, "#30332d");
   for (let j = 0; j < 9; j += 2) {
     layer.rect(x + 5 + ((j >> 1) & 1), y - 31 + j, 3, 1, "#454a3f");
@@ -227,13 +236,14 @@ function paintHut(layer, x, y) {
     layer.rect(window, y - 11, 7, 7, "#6b5239");
     layer.rect(window + 1, y - 10, 5, 5, "#1a1510");
   }
+  return layer;
 }
 
 /** The panes of the two windows, from the cabin's left and its floor. */
 export const WINDOWS = [6, 26];
 
 const MOON = ["#7c4a22", "#9a642e", "#b67f3c", "#c48f49"];
-const MOON_VEILED = ["#33231a", "#3b291c", "#46301f", "#503723"];
+const MOON_VEILED = ["#2b241c", "#33291e", "#3c3022", "#463725"];
 const SEAS = [
   [-0.62, -0.1, 0.2],
   [-0.4, 0.42, 0.26],

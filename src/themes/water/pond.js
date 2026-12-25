@@ -15,6 +15,8 @@ const FAINT_LIGHT = {
   warm: "#7a4422",
   bright: "#7a4422",
 };
+/** The same behind words, so that they can still be read. */
+const UNDER_WORDS = { dark: "#2e1f15", low: "#4a2c18", warm: "#5a331c", bright: "#623b20" };
 const MOONLIGHT = { dark: "#262a20", low: "#3a3725", warm: "#544a2f", bright: "#6b5c38" };
 
 const dot = (g, x, y, width, color) => {
@@ -38,14 +40,19 @@ export const bankAt = (shore, x) =>
 export function paintPond({ width, shore }, height, far, near) {
   const layer = new Layer(width, height);
   const seen = ({ pixels }, x, y) => pixels[y * width + x] !== 0;
+  const banks = Array.from({ length: width }, (_, x) => bankAt(shore, x));
+  const swell = new Float32Array(width);
   for (let y = shore - 6; y < height; y++) {
     const wave = Math.sin(y * 1.9) * 1.3 + Math.sin(y * 0.63) * 1.6;
+    if (y === shore - 6 || y % 4 === 0) {
+      for (let x = 0; x < width; x++) swell[x] = 0.5 * noise(x / 24, y >> 2);
+    }
     for (let x = 0; x < width; x++) {
-      const down = y - bankAt(shore, x);
+      const down = y - banks[x];
       if (down < 0) continue;
-      let depth = 1 + down / 38 + 0.5 * noise(x / 24, y >> 2);
+      let depth = 1 + down / 38 + swell[x];
       const up = Math.round(shore - 4 - down * 1.35);
-      const from = clamp(Math.round(x + wave + 2 * noise(x / 7, y) - 1), 0, width - 1);
+      const from = clamp(Math.round(x + wave + Math.sin(x / 5 + y)), 0, width - 1);
       const strength = clamp(1.25 - down / 62, 0, 1);
       if (strength > 0 && up > 0) {
         if (seen(near, from, up)) depth += 1.1 * strength;
@@ -60,7 +67,7 @@ export function paintPond({ width, shore }, height, far, near) {
     layer.rect(x, y, 4 + Math.round(hash(i * 3) * 14), 1, y < shore + 34 ? "#1f2e27" : "#16211c");
   }
   for (let x = 0; x < width; x++) {
-    const bank = bankAt(shore, x);
+    const bank = banks[x];
     layer.put(x, bank - 2, hash(x + 31) > 0.6 ? "#2f4436" : "#1d2a22");
     layer.put(x, bank - 1, "#2f4436");
     layer.put(x, bank, "#0d1411");
@@ -95,7 +102,7 @@ export const waterBand = (width, height) => bandLayer(width, height, BAND.water,
  * The moon's light on the rim of the Play key: a disc a little larger than the key, up and
  * to the left of it. The key itself is left out.
  */
-export function rimLayer(radius, isLit) {
+export function rimLayer(radius, thick, isLit) {
   const layer = new Layer(radius * 2 + 12, radius * 2 + 12);
   const middle = radius + 6;
   for (let y = 0; y < layer.height; y++) {
@@ -104,7 +111,7 @@ export function rimLayer(radius, isLit) {
       const v = y + 0.5 - middle;
       const out = Math.hypot(u, v);
       if (out < radius - 1.2) continue;
-      if (Math.hypot(u + 2.1, v + 2.1) <= radius + 3) {
+      if (Math.hypot(u + thick * 0.7, v + thick * 0.7) <= radius + thick) {
         const shade = 3.1 - 0.9 * noise2(x / 4, y / 4, 6) - (out - radius) * 0.12;
         layer.ramp(x, y, isLit ? KEY.lit : KEY.out, shade, 0.3);
       } else if (out <= radius + 0.9) layer.put(x, y, "#33453a");
@@ -122,24 +129,39 @@ export function rimLayer(radius, isLit) {
  * @param {number} top
  * @param {number} bottom
  * @param {number} ticks
- * @param {{ grown?: number, kind?: "bright" | "faint" | "moon" }} [options] `grown` is how much
- *   of it is there, from the shore down
+ * @param {{
+ *   grown?: number,
+ *   kind?: "bright" | "faint" | "moon",
+ *   quiet?: import("../scene-types").Box[],
+ * }} [options] `grown` is how much of it is there, from the shore down; it is dim behind the
+ *   boxes of `quiet`
  */
-export function drawLight(g, x, top, bottom, ticks, { grown = 1, kind = "bright" } = {}) {
+export function drawLight(g, x, top, bottom, ticks, options = {}) {
+  const { grown = 1, kind = "bright", quiet = [] } = options;
   const colors = { bright: LIGHT, faint: FAINT_LIGHT, moon: MOONLIGHT }[kind];
   const length = bottom - top;
   for (let j = 0; j <= length * grown; j++) {
     const y = top + j;
+    const words = quiet.filter((box) => y >= box.top - 1 && y <= box.bottom);
+    /** One dash, dim where words stand on it. */
+    const dash = (from, long, shade) => {
+      dot(g, from, y, long, colors[shade]);
+      for (const box of words) {
+        const left = Math.max(Math.round(from), Math.floor(box.left) - 1);
+        const right = Math.min(Math.round(from) + long, Math.ceil(box.right) + 1);
+        if (right > left) dot(g, left, y, right - left, UNDER_WORDS[shade]);
+      }
+    };
     const down = j / length;
     const half = Math.max(1, Math.round(2.2 + 3.6 * down + 1.7 * Math.sin(y * 1.7 + ticks * 0.13)));
     const at = Math.round(x + Math.sin(y * 0.9 + ticks * 0.11) * (0.5 + 0.9 * down));
-    if (hash(y * 3.3) > 0.24) dot(g, at - half, y, half * 2 + 1, colors.low);
-    else dot(g, at - 1, y, 3, colors.dark);
-    if (y % 3) dot(g, at - (half >> 1), y, (half >> 1) * 2 + 1, colors.warm);
-    if ((y + Math.floor(ticks / 16)) % 4 === 1) dot(g, at, y, 2, colors.bright);
+    if (hash(y * 3.3) > 0.24) dash(at - half, half * 2 + 1, "low");
+    else dash(at - 1, 3, "dark");
+    if (y % 3) dash(at - (half >> 1), (half >> 1) * 2 + 1, "warm");
+    if ((y + Math.floor(ticks / 16)) % 4 === 1) dash(at, 2, "bright");
     const far = hash(y * 5.1 + Math.floor(ticks / 26 + hash(y) * 4) * 1.7);
     if (far > 0.62) {
-      dot(g, at + (y & 1 ? 1 : -1) * (half + 3 + far * 5), y, 2 + Math.round(far * 2), colors.dark);
+      dash(at + (y & 1 ? 1 : -1) * (half + 3 + far * 5), 2 + Math.round(far * 2), "dark");
     }
   }
 }
@@ -183,7 +205,7 @@ export function drawRing(g, { x, y, age, warm, seed }, strength) {
   const light = (1 - at) ** 1.1 * Math.min(1, at * 8) * strength;
   if (light < 0.02) return;
   g.globalAlpha = light;
-  g.fillStyle = warm ? "#422610" : "#1e2820";
+  g.fillStyle = warm ? "#3a200e" : "#1b241d";
   const steps = Math.round(across * 3);
   let before = "";
   for (let i = 0; i < steps; i++) {
