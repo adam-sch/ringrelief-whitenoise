@@ -72,7 +72,10 @@ export function survey({ width, height, shape, column, rowsTop, foot, scale }) {
     window: { x: hut.x + 22, y: hut.y - 11 },
     chimney: { x: hut.x + 26, y: hut.y - 39 },
     bench: { x: hut.x + (wide ? -15 : 38), y: hut.y + 2 },
-    fire: { x: Math.round(mix(left, right, wide ? 0.28 : 0.44)), y: ground - 5 - Math.round(tall * 0.1) },
+    fire: {
+      x: Math.round(mix(left, right, wide ? 0.28 : 0.44)),
+      y: ground - 5 - Math.round(tall * 0.1),
+    },
   };
 }
 

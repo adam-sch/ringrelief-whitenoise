@@ -76,11 +76,18 @@ export function scene(kit) {
   function findBeam(frame) {
     const { held, playing, resting, dragging, still, step } = frame;
     const near = (name, goal, pace) => {
-      light[name] =
-        still || light[name] === null ? goal : approach(light[name], goal, step, pace);
+      light[name] = still || light[name] === null ? goal : approach(light[name], goal, step, pace);
       return light[name];
     };
-    const goal = held?.on ? (!playing ? PAUSED : resting ? RESTING : dragging ? IN_HAND : AWAKE) : 0;
+    const goal = held?.on
+      ? !playing
+        ? PAUSED
+        : resting
+          ? RESTING
+          : dragging
+            ? IN_HAND
+            : AWAKE
+      : 0;
     near("strength", goal, 0.2);
     near("spread", dragging ? 1.14 : 1, 0.2);
     near("seated", playing ? 0 : 1, 0.16);
@@ -88,13 +95,15 @@ export function scene(kit) {
     if (light.seated > 0.97) light.seated = 1;
 
     const middle = (layout.column.left + layout.column.right) / 2;
-    const lantern = held
-      ? findLantern(frame)
-      : { x: middle, y: layout.foot.top - 60, rises: false, seen: 0, ...at, dim: 1, lamp: 1 };
     if (!held) key = null;
+    // With nothing in hand it goes out where it was, and leaves no trace in a still picture.
+    const nowhere = { x: middle, y: layout.foot.top - 60, rises: false, seen: 0 };
+    const last = (!still && at) || nowhere;
+    const lantern = held ? findLantern(frame) : { ...last, dim: 1, lamp: 1 };
     at = lantern;
     near("lamp", lantern.seen, 0.1);
-    near("toX", held?.needle?.x ?? held?.knob.x ?? light.toX ?? middle, 0.18);
+    const lastX = still ? middle : (light.toX ?? middle);
+    near("toX", held ? (held.needle ?? held.knob).x : lastX, 0.18);
 
     const toY = layout.scale.top + 1;
     const share = clamp((land.walk - lantern.y) / (toY - lantern.y), 0.2, 0.92);
