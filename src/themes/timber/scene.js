@@ -1,95 +1,422 @@
-import { Layer } from "../kit/layer";
-import { backHill, frontHill, paintMoon } from "../kit/logo";
-import { hash, noise } from "../kit/math";
-import { glowLayer, paintPine } from "../kit/nature";
+import { approach, clamp, ease, hash, mix } from "../kit/math";
+import { cloudLayer, FLAME_PICTURES, flameLayer, glowLayer } from "../kit/nature";
+import { CAT, KEEPER_SITTING, PALETTE, spriteLayer } from "../kit/sprites";
+import { chimneyOf, lanternOf, lanternLayer, windowLayer, windowsOf } from "./cabin";
+import { moonLayer } from "./moon";
+import { logEndLayer, sampleLayer } from "./timbers";
+import { paintLand, paintSky, plan } from "./valley";
 
-const SKY = ["#0a0f0d", "#0d1411", "#111a16", "#16211b", "#1c271f", "#262a1e", "#33291b"];
-const STARS = ["#344c3e", "#5f6156", "#97947f"];
 const MOON = ["#8a5226", "#a56a32", "#b67e3e", "#c08c4a"];
-const FAR_HILL = ["#35443a", "#2d3b32", "#25312a", "#1c2620"];
-const NEAR_HILL = ["#27342c", "#212c25", "#1b251f", "#161f1a", "#121a16"];
-const PINES = ["#101813", "#131d18", "#1b2821"];
-const GROUND = ["#1e2b23", "#1a261f", "#16201b", "#131c17"];
-const POND = ["#17221d", "#131c18", "#101815", "#0d1412"];
+const CLOUD = ["#2a2f24", "#1f2720", "#3f2d1d"];
+const FLAME = ["#9a5829", "#bf7a38", "#d08d43"];
+const DROP = "#2e463e";
+const SPLASH = "#3f5b51";
+const RING = "#22302a";
+
+/** CSS px, as in dial.css, bars.css and row-room.js. */
+const LINE = 46;
+const BAR = 16;
+const FACE = 48;
+/** How long a bar takes to open, s. */
+const ROOM = 0.62;
+/** How lights, fire and rain follow, s. */
+const PACE = 0.15;
 
 /**
- * The logo's hills under its moon, a dark wood below them, and a pond at the foot.
+ * Timbers lie across a valley at night; a log house stands below, under the logo's crescent.
+ * The controls draw the timbers (timber.css). Here is what lies behind them, and the keeper,
+ * who sits on the one of the master volume.
+ *
+ * What lives is kept low, between the words of the foot, where no row ever comes.
  *
  * @type {import("../scene-types").CreateScene}
  */
 export function scene(kit) {
-  const moonlight = kit.bake(glowLayer(32, { light: [14, 8, 3] }));
-  let layout;
-  let moon;
-  let valley;
+  const glowOf = (radius, light) => kit.bake(glowLayer(radius, { light }));
+  const moonlight = glowOf(32, [14, 8, 3]);
+  const warmth = glowOf(40, [14, 7, 2]);
+  const windowLight = kit.bake(windowLayer());
+  const lanternLight = kit.bake(lanternLayer());
+  // With a lighter band his cap stands out from the wood.
+  const palette = { ...PALETTE, 4: PALETTE[8] };
+  const awake = kit.bake(spriteLayer(KEEPER_SITTING, { palette }));
+  const asleep = kit.bake(spriteLayer(nodding(KEEPER_SITTING), { palette }));
+  const cat = kit.bake(spriteLayer(CAT));
+  /** @type {Map<string, CanvasImageSource>} */
+  const flames = new Map();
 
-  function paint({ width, height, rowsTop, foot, words }) {
-    const layer = new Layer(width, height);
-    const ridge = rowsTop + 4;
-    for (let y = 0; y < ridge + 40; y++) {
-      for (let x = 0; x < width; x++) {
-        const near = Math.exp(-Math.hypot((x - moon.x) * 0.8, y - moon.y) / 34);
-        layer.ramp(x, y, SKY, Math.min(1.1, y / (ridge + 10)) ** 2.6 * 4.2 + 2.2 * near);
+  /** What follows its goal, by name. @type {Record<string, number>} */
+  const now = {};
+  let layout;
+  let place;
+  let still;
+  let log;
+
+  // Of the picture that is being drawn.
+  /** @type {CanvasRenderingContext2D} */
+  let g;
+  /** @type {import("../scene-types").Frame} */
+  let frame;
+  /** In the picker there are no controls, so the scene has to show a timber itself. */
+  let isSample;
+  /** Boxes with words in them. */
+  let words;
+  /** How far down the rows come. */
+  let lowest;
+
+  function follow(name, goal) {
+    now[name] = frame.still ? goal : approach(now[name] ?? goal, goal, frame.step, PACE);
+    return now[name];
+  }
+
+  function image(picture, x, y, strength = 1) {
+    if (strength <= 0) return;
+    g.globalAlpha = strength;
+    g.drawImage(picture, Math.round(x), Math.round(y));
+    g.globalAlpha = 1;
+  }
+
+  /** @param {number} radius of the pool of light @param {number} [flat] below 1 for the ground */
+  function glow(light, x, y, radius, strength, flat = 1) {
+    if (strength <= 0 || radius < 2) return;
+    const across = Math.round(radius);
+    const down = Math.round(radius * flat);
+    g.globalCompositeOperation = "lighter";
+    g.globalAlpha = strength;
+    g.drawImage(light, Math.round(x) - across, Math.round(y) - down, across * 2, down * 2);
+    g.globalAlpha = 1;
+    g.globalCompositeOperation = "source-over";
+  }
+
+  function dot(x, y, color, width = 1, height = 1) {
+    g.fillStyle = color;
+    g.fillRect(Math.round(x), Math.round(y), width, height);
+  }
+
+  /** The loudest of these kinds of sound, with its drift, 0 to 1. */
+  const loudness = (category) =>
+    Math.max(
+      0,
+      ...frame.sounds
+        .filter((sound) => sound.category === category)
+        .map(({ level, drift }) => clamp(level * drift, 0, 1)),
+    );
+
+  /** Whether there are neither words nor rows in front of it. */
+  function isFree({ left, top, right, bottom }) {
+    const { column } = layout;
+    if (top < lowest + 3 && left < column.right && right > column.left) return false;
+    return !words.some(
+      (box) =>
+        left < box.right + 2 &&
+        right > box.left - 2 &&
+        top < box.bottom + 1 &&
+        bottom > box.top - 1,
+    );
+  }
+
+  function findWords() {
+    const { quiet, held } = frame;
+    const { column, foot, px } = layout;
+    words = [...quiet];
+    if (!held || held.place === "master" || isSample) return;
+    // The line of the bar in hand begins with its name, and ends with its buttons.
+    const line = { top: foot.top + 4 / px, bottom: foot.top + (LINE - 4) / px };
+    const actions = quiet.find((box) => box.top > foot.top - 2 && box.top < line.bottom);
+    const right = actions?.right ?? mix(column.left, column.right, 0.6);
+    words.push({ ...line, left: column.left, right });
+  }
+
+  function drawSky() {
+    const { moon } = place;
+    const { rows, time } = frame;
+    image(still.sky, 0, 0);
+    // Rows can be scrolled over the moon: it goes before they come.
+    const apart =
+      rows && moon.x - moon.r < layout.column.right
+        ? Math.max(rows.top - moon.y - moon.r, moon.y - moon.r - rows.bottom)
+        : moon.r;
+    const shines = clamp(1 + apart / (moon.r * 1.4), 0, 1);
+    if (shines === 0) return;
+    for (const { x, y, picture, seed } of still.clouds) {
+      image(picture, x + 5 + 5 * Math.sin(time / 90 + seed), y, shines);
+    }
+    glow(moonlight, moon.x, moon.y, moon.r + 16, 0.8 * shines);
+    image(still.disc, moon.x - moon.r, moon.y - moon.r, shines);
+  }
+
+  /** Somebody is in while it plays; at rest the lamps are turned down. */
+  function drawHouse() {
+    const { playing, resting, time } = frame;
+    still.windows.forEach((pane, i) => {
+      const goal = playing && isFree(pane) ? (resting ? 0.6 : 1) : 0;
+      const light = follow(`window ${i}`, goal);
+      if (light < 0.02) return;
+      const x = (pane.left + pane.right) / 2;
+      glow(warmth, x, (pane.top + pane.bottom) / 2, 17, 0.7 * light);
+      image(windowLight, pane.left, pane.top, light);
+      if (i === 2) return;
+      g.globalAlpha = 0.6 * light;
+      for (let k = 0; k < 4; k++) {
+        const sway = 1.4 * Math.sin(time / 1.6 + k * 2 + x);
+        dot(x - 5 + k + sway, place.shore + 7 + k * 2, k % 2 ? "#2b2318" : "#3a2b1a", 11 - k * 2);
+      }
+      g.globalAlpha = 1;
+    });
+
+    // The lantern at the door burns always.
+    const { left, top } = still.lantern;
+    const shows = follow("lantern", isFree(still.lantern) ? 1 : 0);
+    glow(warmth, left + 1, top + 3, 10, 0.55 * shows);
+    image(lanternLight, left, top, shows);
+
+    const { x, y } = still.chimney;
+    const smokes = follow(
+      "smoke",
+      playing && isFree({ left: x - 14, top: y - 26, right: x + 4, bottom: y }) ? 1 : 0,
+    );
+    if (smokes < 0.02) return;
+    for (let i = 0; i < 6; i++) {
+      const up = (time / 14 + i / 6) % 1;
+      const size = 2 + Math.round(up * 3);
+      g.globalAlpha = 0.5 * smokes * Math.min(1, up * 6) * (1 - up);
+      dot(x - size / 2 - 9 * up * up + 1.5 * Math.sin(up * 7), y - 2 - up * 24, "#55594b", size, 2);
+    }
+    g.globalAlpha = 1;
+  }
+
+  /** Behind the rows the valley steps back into the dark, with a soft edge. */
+  function darken({ top, bottom }, strength, soft) {
+    const { width } = layout;
+    const from = Math.round(top);
+    const to = Math.round(bottom);
+    for (let i = 1; i <= soft; i++) {
+      g.globalAlpha = (strength * (soft + 1 - i)) / (soft + 1);
+      g.drawImage(still.shade, 0, from - i, width, 1);
+      g.drawImage(still.shade, 0, to + i - 1, width, 1);
+    }
+    g.globalAlpha = strength;
+    g.drawImage(still.shade, 0, from, width, to - from);
+    g.globalAlpha = 1;
+  }
+
+  /** And behind the line of the bar in hand. */
+  function darkenLine() {
+    const held = isSample ? null : frame.held;
+    const shows = follow("line", held && held.place !== "master" ? 1 : 0);
+    if (shows < 0.02) return;
+    const { column, foot, px } = layout;
+    const goal = shows > 0.5 && held ? words.at(-1).right : (now.end ?? column.right);
+    const end = follow("end", goal);
+    g.fillStyle = kit.colors.background;
+    g.globalAlpha = 0.17 * shows;
+    for (let out = 0; out < 8; out++) {
+      const left = column.left - (column.left > 0 ? out : 0);
+      const top = foot.top + 12 / px - out;
+      g.fillRect(
+        Math.round(left),
+        Math.round(top),
+        Math.round(end + out - left),
+        Math.round((LINE - 24) / px + 2 * out),
+      );
+    }
+    g.globalAlpha = 1;
+  }
+
+  /** Rain falls only where there are no words, onto the clearing, the roof and the pond. */
+  function drawRain() {
+    const { playing, time } = frame;
+    const goal = playing ? Math.max(loudness("rain"), 0.8 * loudness("thunder")) : 0;
+    const strength = Math.sqrt(follow("rain", goal));
+    if (strength < 0.06) return;
+    const { width, height, column, shape } = layout;
+    const { ridge, ground, shore, gap } = place;
+    const top = Math.max(0, ridge - 10);
+    for (let i = 0; i < width * 0.45 * strength; i++) {
+      const lands = shore - 3 - (shore - ground + 6) * hash(i + 3);
+      const path = lands - top + 8;
+      const fallen = hash(i + 1) * path + time * (24 + 12 * hash(i + 21));
+      const turn = Math.floor(fallen / path);
+      const y = top + (fallen % path);
+      const x = hash(i * 7 + turn * 13) * width - (y - top) * 0.08;
+      if (shape === "side" && x > column.right) continue;
+      const inColumn = x > column.left - 3 && x < column.right + 3;
+      // Below the house lie the words of the master volume.
+      if (inColumn && y > ground - 4 && (x < gap.left || x > gap.right)) continue;
+      if (!isFree({ left: x, top: y - 2, right: x + 1, bottom: y + 5 })) continue;
+      if (y < lands) {
+        dot(x, y, i % 3 ? DROP : SPLASH, 1, Math.min(3 + (i % 3), Math.ceil(lands - y)));
+      } else {
+        dot(x - 1, lands - 1, SPLASH);
+        dot(x + 1, lands - 1, SPLASH);
       }
     }
-    for (let i = 0; i < width * 0.3; i++) {
-      const x = hash(i + 9) * width;
-      const y = hash(i * 3 + 5) * ridge * 0.8;
-      const hidden =
-        Math.hypot(x - moon.x, y - moon.y) < moon.r + 9 ||
-        words.some((w) => x > w.left - 3 && x < w.right + 3 && y < w.bottom + 3);
-      if (!hidden) layer.put(x, y, STARS[Math.floor(hash(i * 7 + 1) ** 2 * 3)]);
+    for (let i = 0; i < width / 20; i++) {
+      const at = time * 0.6 + hash(i + 80);
+      const turn = Math.floor(at);
+      const size = 1 + Math.round((at % 1) * 5);
+      const x = hash(i * 11 + turn * 3) * width;
+      const y = shore + 9 + hash(i * 5 + turn * 7) * (height - shore - 12);
+      dot(x - size, y, RING, 2);
+      dot(x + size - 1, y, RING, 2);
     }
-    paintMoon(layer, moon.x, moon.y, moon.r, MOON);
-    for (const [hill, colors, fall] of [
-      [backHill, FAR_HILL, 13],
-      [frontHill, NEAR_HILL, 11],
+  }
+
+  /** It burns only with the sound of a fire, as high as that is loud. */
+  function drawFire(timber) {
+    const loud = follow("fire", loudness("fire"));
+    if (loud < 0.004) return;
+    const burns = follow("burns", frame.playing ? 1 : 0);
+    const size = Math.sqrt(loud);
+    const { x, most, beside } = place.fire;
+    const y = beside ? place.fire.y : Math.round(timber) - 2;
+    const tall = Math.max(6, Math.round(most * (0.34 + 0.66 * size)));
+    const half = Math.round(most * 0.3) + 2;
+    // An opened timber stands before it.
+    const seen = beside ? 1 : 1 - now.opened;
+    glow(warmth, x, y - 1, 14 + (12 + 20 * size) * burns, 0.8 * seen, 0.45);
+    glow(warmth, x, y - tall * 0.4, 8 + 13 * size, 0.7 * burns * seen);
+    for (let i = 0; i < 7; i++) {
+      const at = (i / 6) * Math.PI;
+      const stoneX = x + Math.cos(at) * (half + 3) - 1;
+      const stoneY = y + Math.sin(at) * 2;
+      dot(stoneX, stoneY, "#2c302a", 4, 3);
+      dot(stoneX, stoneY, "#403e34", 3);
+    }
+    dot(x - half + 1, y, "#4e3b2a", 2 * half - 1, 2);
+    dot(x - half + 3, y - 2, "#372a1f", 2 * half - 4, 2);
+    dot(x - half, y - 1, "#6b5239", 3, 2);
+    dot(x + half - 2, y - 1, "#6b5239", 3, 2);
+    for (const [i, j] of [
+      [-5, 0],
+      [-1, -1],
+      [3, 0],
+      [1, 1],
     ]) {
-      for (let x = 0; x < width; x++) {
-        const top = Math.round(ridge + (hill(x / width) - 92) * 1.5);
-        for (let y = top; y < height; y++) layer.ramp(x, y, colors, (y - top) / fall);
-      }
+      dot(x + i, y + j, "#7a4422", 2);
     }
-    const wood = foot.top - 40;
-    for (let x = -4; x < width + 6; x += 5) {
-      const size = 24 + hash(x + 2) * 17;
-      paintPine(layer, x + hash(x + 5) * 4, wood + 13 + hash(x + 7) * 6, size, PINES, {
-        seed: x + 200,
-        light: x < moon.x ? 1 : -1,
-      });
+    if (burns < 0.02) return;
+    const picture = Math.floor(frame.time * 2.5) % FLAME_PICTURES;
+    const key = `${tall}/${picture}`;
+    if (!flames.has(key)) flames.set(key, kit.bake(flameLayer(tall, picture, FLAME)));
+    const shape = flames.get(key);
+    image(shape, x - shape.width / 2, y - tall + 1, burns);
+  }
+
+  /** He sits on the timber at the foot and rides up when it opens. At night he nods off. */
+  function drawKeeper(timber) {
+    const { resting, playing, time, sounds } = frame;
+    const seat = isSample ? 12 : place.seat;
+    const nods = resting || (playing && time % 23 > 21);
+    const deck = Math.round(timber - (now.opened * FACE) / layout.px);
+    image(nods ? asleep : awake, seat, deck - 15);
+    if (sounds.some(({ category }) => category === "purr")) image(cat, seat - 9, deck - 6);
+  }
+
+  /** Play is the sawn end of a log in the pond. */
+  function drawLog() {
+    const { x, y, r } = layout.play;
+    const { playing, time } = frame;
+    image(playing ? log.lit : log.dark, x - r, y - r);
+    for (let i = 0; i < 3; i++) {
+      const sway = playing ? Math.sin(time * 0.6 + i * 2) : 0;
+      dot(x - 10 + sway + i * 3, y + r + 2 + i * 2, RING, 20 - i * 6);
     }
-    for (let x = 0; x < width; x++) {
-      const bank = Math.round(foot.top - 1 + 2 * Math.sin(x / 23) + 1.5 * noise(x / 6, 13));
-      for (let y = wood + 12 + Math.round(5 * noise(x / 30, 11)); y < bank; y++) {
-        const rough = noise(x / 17 + y / 5, 21) * 0.8 + noise(x / 4 - y / 3, 22) * 0.35;
-        layer.ramp(x, y, GROUND, (bank - y) / 14 + rough * 1.2);
-      }
-      for (let y = bank; y < height; y++) {
-        layer.ramp(x, y, POND, (y - bank) / 26 + 0.5 * noise(x / 24, y >> 2));
-      }
-      layer.put(x, bank - 1, "#2b3e32");
+  }
+
+  /** One row of dark, to be stretched downward: soft at the sides where the valley goes on. */
+  function shade(width, { left, right }) {
+    const row = kit.surface(width, 1);
+    const color = kit.colors.background;
+    const soft = 12;
+    row.g.fillStyle = color;
+    row.g.fillRect(left, 0, right - left, 1);
+    for (let i = 1; i < soft; i++) {
+      row.g.globalAlpha = 1 - i / soft;
+      row.g.fillRect(left - i, 0, 1, 1);
+      row.g.fillRect(right + i - 1, 0, 1, 1);
     }
-    return kit.bake(layer);
+    return row.image;
   }
 
   return {
     layout(next) {
       layout = next;
-      const r = layout.shape === "side" ? 9 : 16;
-      moon = { x: layout.width - r - 16, y: Math.max(r + 3, Math.round(layout.rowsTop * 0.45)), r };
-      valley = paint(next);
+      place = plan(next);
+      const { width, logo, column, shape, px } = next;
+      const { moon, beside, cabin, ground } = place;
+      const name =
+        shape === "side"
+          ? { left: column.right, right: width, bottom: logo.y + logo.r + 30 }
+          : {
+              left: logo.x - logo.r - 4,
+              right: logo.x + logo.r + Math.round(170 / px),
+              bottom: logo.y + logo.r + 6,
+            };
+      // Clouds only sway: none ever comes behind the name.
+      const cloud = (x, y, length, seed) => ({
+        x: Math.max(shape === "side" ? 0 : name.right + 4, Math.round(x)),
+        y: Math.round(y),
+        picture: kit.bake(cloudLayer(length, CLOUD, seed)),
+        seed,
+      });
+      still = {
+        sky: kit.bake(
+          paintSky(next, place, (x, y) => x > name.left && x < name.right && y < name.bottom),
+        ),
+        land: kit.bake(paintLand(next, place)),
+        disc: kit.bake(moonLayer(moon.r, MOON)),
+        clouds: [
+          cloud(moon.x - moon.r - 30, moon.y + moon.r * 0.6 - 4, beside ? 46 : 38, 3),
+          cloud(moon.x - moon.r - 42, moon.y - moon.r * 0.5 - 4, 24, 8),
+          ...(beside ? [cloud(moon.x + moon.r + 8, moon.y - 24, 52, 11)] : []),
+        ],
+        shade: shade(width, column),
+        windows: windowsOf(cabin, ground),
+        chimney: chimneyOf(cabin, ground),
+        lantern: lanternOf(cabin, ground),
+      };
+      log = {
+        lit: kit.bake(logEndLayer(next.play.r, true)),
+        dark: kit.bake(logEndLayer(next.play.r, false)),
+      };
     },
-    draw(g, { rows, playing }) {
-      g.drawImage(valley, 0, 0);
-      g.globalCompositeOperation = "lighter";
-      g.globalAlpha = playing ? 0.8 : 0.5;
-      g.drawImage(moonlight, moon.x - moonlight.width / 2, moon.y - moonlight.height / 2);
-      g.globalCompositeOperation = "source-over";
-      if (!rows) return;
-      // Behind the rows the valley steps back into the dark.
-      g.globalAlpha = 0.6;
-      g.fillStyle = kit.colors.background;
-      g.fillRect(0, Math.round(rows.top), layout.width, Math.round(rows.bottom - rows.top));
+
+    draw(context, nextFrame) {
+      g = context;
+      frame = nextFrame;
+      isSample = frame.held?.key === "sample";
+      const { rows, held, master, resting } = frame;
+      const { px, height } = layout;
+      lowest = rows?.bottom ?? -Infinity;
+      findWords();
+      // On a low screen there is a little air below the bar (bars.css).
+      const air = height * px <= 500 ? 8 : 0;
+      let { timber } = place;
+      if (master) timber = master.bottom - (BAR + air) / px;
+      else if (isSample) timber = layout.foot.top + 15;
+      const isOpening = held?.place === "master";
+      if (isOpening && !frame.still) {
+        now.opened = Math.max(now.opened ?? 0, ease(clamp(held.since / ROOM, 0, 1)));
+      } else follow("opened", isOpening ? 1 : 0);
+
+      drawSky();
+      image(still.land, 0, 0);
+      drawHouse();
+      if (rows) darken(rows, resting ? 0.3 : 0.42, 9);
+      darkenLine();
+      drawRain();
+      drawFire(timber);
+      drawKeeper(timber);
+      drawLog();
+      if (isSample) image(kit.bake(sampleLayer(layout.width, held.knob.x)), 0, timber - 1);
     },
   };
 }
+
+/** The keeper with his head a little lower and his eyes closed. */
+const nodding = (rows) => [
+  " ".repeat(13),
+  ...rows.slice(0, 9).map((row, y) => (y === 6 ? row.replaceAll("hi", "jj") : row)),
+  ...rows.slice(10),
+];
