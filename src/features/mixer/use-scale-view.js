@@ -65,10 +65,17 @@ export function useScaleView({
     const scene = new MutationObserver(redraw);
     scene.observe(document.documentElement, { attributeFilter: ["data-scene"] });
     const size = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(redraw);
-    size?.observe(scaleRef.current.querySelector("canvas"));
+    const canvas = scaleRef.current.querySelector("canvas");
+    size?.observe(canvas);
+    // The browser may take the picture away, and gives back an empty canvas.
+    canvas.addEventListener("contextrestored", redraw);
+    const forcedColors = window.matchMedia?.("(forced-colors: active)");
+    forcedColors?.addEventListener?.("change", redraw);
     return () => {
       scene.disconnect();
       size?.disconnect();
+      canvas.removeEventListener("contextrestored", redraw);
+      forcedColors?.removeEventListener?.("change", redraw);
     };
   }, [scaleRef, way]);
 }

@@ -1,0 +1,89 @@
+/*
+ * Colors chosen by the system (forced-colors): it repaints every ground, so what shows a value
+ * only by its ground gets a system color of its own. There is no picture then (theme.css).
+ */
+@media (forced-colors: active) {
+  .bar-track > .bar-rest {
+    top: calc(50% - 1px) !important;
+    height: 2px !important;
+    background-color: GrayText;
+    box-shadow: none !important;
+  }
+
+  .bar-track > .bar-fill {
+    background-color: CanvasText;
+    opacity: 1 !important;
+  }
+
+  .bar-track > .bar-knob {
+    background-color: ButtonText;
+    outline: 2px solid Canvas;
+  }
+
+  .lane[data-held] .bar-track > .bar-knob,
+  .tape-needle,
+  .face-needle,
+  .bar-limit,
+  .dial-name::before {
+    background-color: Highlight !important;
+  }
+
+  /* What scale-view.js reads for its canvas. */
+  .tape > canvas,
+  .face-plank > canvas {
+    --foreground: CanvasText;
+    --held: Highlight;
+    --scale-ground: Canvas;
+    --scale-fill: Canvas; /* the figures stand on it */
+    --scale-strength: 1;
+    --scale-glow: 0;
+    --even: 1;
+    border-block: 1px solid CanvasText;
+    forced-color-adjust: none;
+  }
+
+  .sound-line::after,
+  .lamp,
+  .finder-steps [data-done] {
+    background-color: CanvasText !important;
+  }
+
+  .sound-line::before,
+  .finder-steps span {
+    background-color: GrayText;
+  }
+
+  .swatch-bar {
+    background-image: linear-gradient(90deg, CanvasText calc(var(--at) * 100%), Canvas 0);
+    border-bottom: 1px solid GrayText;
+  }
+
+  .filter-curve polyline {
+    stroke: CanvasText;
+  }
+
+  .star[aria-pressed="true"] svg {
+    fill: Highlight;
+  }
+
+  .panel-word:has(input:checked),
+  .quick button[aria-pressed="true"] {
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 6px;
+  }
+
+  .theme-choice[aria-pressed="true"] canvas {
+    outline: 2px solid Highlight;
+  }
+
+  .play,
+  .sheet,
+  .notices {
+    border: 1px solid CanvasText;
+  }
+
+  .play svg {
+    fill: CanvasText;
+  }
+}
