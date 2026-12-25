@@ -25,8 +25,8 @@
 export function RecentChange({ recent, onUndo }) {
   const { kind, name, missing, summary, undo } = recent;
   return (
-    <div className="recent flex min-h-11 min-w-0 flex-1 items-center gap-2">
-      <p role="status" className="min-w-0 flex-1 wrap-break-word">
+    <div className="recent">
+      <p role="status">
         {summary ?? `${kind === "deleted" ? "Deleted" : "Loaded"} ${name ?? "the shared mix"}.`}
         {missing > 0 && ` ${missingSoundsText(missing)}`}
       </p>

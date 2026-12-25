@@ -1,0 +1,321 @@
+/*
+ * The one screen: the rows, which scroll, and the foot below them, which stays. Sheets lie
+ * over the rows only (sheets.css). A theme may set the sizes marked "theme".
+ */
+@layer components {
+  .mixer {
+    --edge: 20px;
+    /* Room for the keys on a phone that lies on its side. */
+    --rail: 0px;
+    --column: 100vw;
+    --head-height: 96px;
+    /* theme: --row-height (words and bar), --row-gap, --bar-height */
+    --bar: var(--bar-height, 16px);
+    --words: max(calc(var(--row-height, 58px) - var(--bar)), 1.95rem);
+    --gap: var(--row-gap, 12px);
+    position: fixed;
+    inset: 0;
+    display: grid;
+    grid-template: minmax(0, 1fr) auto / min(100%, var(--column));
+    justify-content: center;
+    font-size: 1.0625rem;
+    line-height: 1.3;
+    user-select: none;
+    container: mixer / size;
+  }
+
+  .stage {
+    position: relative;
+    grid-area: 1 / 1;
+    min-height: 0;
+    outline: none;
+  }
+
+  .scroller {
+    height: 100%;
+    overflow: hidden auto;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
+    /* The rows go on below the foot: they fade there. */
+    mask-image: linear-gradient(#000 calc(100% - 16px), transparent);
+  }
+
+  .foot {
+    position: relative;
+    grid-area: 2 / 1;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+
+  /* ---- the head ---- */
+
+  .head {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    min-height: var(--head-height);
+    padding-inline: calc(var(--edge) - 3px) var(--edge);
+    transition: opacity var(--duration-calm) var(--ease-calm);
+  }
+
+  .head-logo {
+    flex: none;
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+  }
+
+  .head-logo:focus-visible {
+    outline-offset: 2px;
+  }
+
+  .head-words {
+    min-width: 0;
+  }
+
+  .head h1 {
+    font-size: 1.1875rem;
+    line-height: 1.5rem;
+  }
+
+  .head-line {
+    font-size: 0.9375rem;
+    line-height: 1.375rem;
+    color: var(--muted);
+    transition: opacity var(--duration-sheet) var(--ease-calm);
+
+    @starting-style {
+      opacity: 0;
+    }
+  }
+
+  .mixer[data-covered] .stage[data-head-covered] .head {
+    opacity: 0;
+  }
+
+  /* ---- the keys ---- */
+
+  .keys {
+    display: grid;
+    grid-template-columns: 1fr 1fr 84px 1fr 1fr;
+    align-items: center;
+    max-width: 480px;
+    min-height: 92px;
+    margin-inline: auto;
+    padding: 4px 4px 0;
+    transition: opacity var(--duration-calm) var(--ease-calm);
+  }
+
+  .key {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    align-items: center;
+    justify-content: center;
+    min-width: 0;
+    min-height: 72px;
+    font-size: 0.9375rem;
+    line-height: 1.15;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+
+  .key > span {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .key:is([data-active], [aria-expanded="true"]) {
+    color: var(--ivory);
+  }
+
+  .key svg,
+  .play svg {
+    flex: none;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.7;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .key svg {
+    width: 28px;
+    height: 22px;
+  }
+
+  .key path,
+  .play path {
+    transition: opacity var(--duration-sheet) var(--ease-calm);
+  }
+
+  .key-wave:not([data-on]),
+  .key-flat:not([data-on]) {
+    opacity: 0;
+  }
+
+  /* theme: may let its picture show through, below [data-scene="on"] only */
+  .play {
+    display: grid;
+    place-items: center;
+    justify-self: center;
+    width: 72px;
+    height: 72px;
+    color: var(--play-ink);
+    background-color: var(--play);
+    border-radius: 50%;
+  }
+
+  .play svg {
+    width: 32px;
+    height: 32px;
+    fill: currentColor;
+    stroke: none;
+  }
+
+  .play[data-playing] .play-play,
+  .play:not([data-playing]) .play-pause {
+    opacity: 0;
+  }
+
+  /* ---- while a finger sets something, the rest steps back; every name can still be read ---- */
+  .mixer[data-dragging] :is(.head, .key) {
+    opacity: 0.88;
+  }
+
+  /* ---- untouched for a while: the words sink back and leave the bars and Play ---- */
+  .bar-words,
+  .dial > *,
+  .sheet,
+  .key {
+    transition: opacity var(--duration-calm) var(--ease-calm);
+  }
+
+  [data-resting] {
+    & :is(.head, .key, .dial > *, .thread .bar-words, .turn-on) {
+      opacity: 0.32;
+      transition-duration: 6s;
+    }
+
+    & .sheet[data-open] {
+      opacity: 0.4;
+      transition-duration: 6s;
+    }
+
+    & .play {
+      opacity: 0.75;
+      transition-duration: 6s;
+    }
+  }
+
+  /* The first touch only wakes the screen; Play works at once (use-rest.js). */
+  :is([data-resting], [data-waking]) :is(.stage, .foot) {
+    pointer-events: none;
+  }
+
+  :is([data-resting], [data-waking]) .play {
+    pointer-events: auto;
+  }
+
+  /* ---- sizes of screens ---- */
+
+  @media (width <= 380px) {
+    .mixer {
+      --edge: 16px;
+    }
+
+    .keys {
+      grid-template-columns: 1fr 1fr 76px 1fr 1fr;
+      padding-inline: 0;
+    }
+
+    .key {
+      font-size: 0.875rem;
+    }
+  }
+
+  @media (height <= 820px) {
+    .mixer {
+      --head-height: 76px;
+    }
+
+    .keys {
+      min-height: 80px;
+    }
+
+    .key {
+      min-height: 66px;
+    }
+
+    .play {
+      width: 68px;
+      height: 68px;
+    }
+  }
+
+  @media (height <= 560px) {
+    .mixer {
+      --head-height: 64px;
+    }
+  }
+
+  @media (width >= 700px) and (height > 500px) {
+    .mixer {
+      --column: 620px;
+    }
+  }
+
+  /* A phone on its side: the name and the keys stand at the right. */
+  @media (height <= 500px) and (min-aspect-ratio: 1/1) {
+    .mixer {
+      --rail: 172px;
+      --column: calc(100vw - var(--rail) - env(safe-area-inset-right));
+      justify-content: start;
+    }
+
+    .scroller {
+      padding-top: 8px;
+      mask-image: none;
+    }
+
+    .foot {
+      position: static;
+    }
+
+    .head {
+      position: absolute;
+      top: 0;
+      right: env(safe-area-inset-right);
+      flex-direction: column;
+      gap: 0;
+      justify-content: center;
+      width: var(--rail);
+      min-height: 0;
+      padding: 8px 4px 0;
+      text-align: center;
+    }
+
+    .head-line {
+      font-size: 0.875rem;
+      line-height: 1.125rem;
+    }
+
+    .keys {
+      position: absolute;
+      right: env(safe-area-inset-right);
+      bottom: 0;
+      grid-template: auto auto auto / 1fr 1fr;
+      width: var(--rail);
+      padding: 0 8px 6px;
+    }
+
+    .key {
+      min-height: 62px;
+      gap: 6px;
+    }
+
+    .play {
+      grid-area: 3 / 1 / 4 / 3;
+    }
+  }
+}

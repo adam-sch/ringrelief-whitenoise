@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { Moon } from "@/features/sky/Moon";
 import { shortDuration } from "./describe";
 
 /** @param {{ endsAt: number }} props Its own component so only this renders as time passes. */
@@ -20,67 +19,79 @@ function TimeLeft({ endsAt }) {
 }
 
 /**
- * The bottom of every screen. The moon is Play and Pause, always in the same place; beside
- * it, on the home screen only, are the sleep timer and the drift.
+ * The bottom of the screen, always in use: Play in the middle, and beside it what opens a
+ * sheet. Each of those says how things are: the time left, whether the mix drifts, which
+ * mix is loaded. A second touch closes its sheet again.
  *
  * @param {object} props
  * @param {boolean} props.playing
  * @param {() => void} props.onTogglePlayback
  * @param {boolean} props.drift
  * @param {number | null} props.sleepEndsAt
- * @param {boolean} props.home whether the home screen is shown
- * @param {(panel: "timer" | "drift") => void} props.onOpen
+ * @param {string | null} props.mixName of the saved mix that is loaded
+ * @param {string | null} props.open the sheet that is open
+ * @param {(sheet: "timer" | "drift" | "mixes" | "sounds") => void} props.onOpen opens it, or
+ *   closes it if it is open
  */
-export function KeyBar({ playing, onTogglePlayback, drift, sleepEndsAt, home, onOpen }) {
+export function KeyBar({ playing, onTogglePlayback, drift, sleepEndsAt, mixName, open, onOpen }) {
+  /** @param {"timer" | "drift" | "mixes" | "sounds"} sheet */
+  const opens = (sheet) => ({
+    type: /** @type {const} */ ("button"),
+    className: "key",
+    "aria-haspopup": /** @type {const} */ ("dialog"),
+    "aria-expanded": open === sheet,
+    onClick: () => onOpen(sheet),
+  });
   return (
     <nav aria-label="Controls" className="keys">
-      <button
-        type="button"
-        className="key key-timer"
-        data-active={sleepEndsAt === null ? undefined : ""}
-        inert={!home}
-        onClick={() => onOpen("timer")}
-      >
-        <svg viewBox="0 0 24 22" aria-hidden="true">
-          <circle cx="12" cy="11" r="8.6" />
-          <path d="M12 6v5l3.4 2.2" />
+      <button {...opens("timer")} data-active={sleepEndsAt === null ? undefined : ""}>
+        <svg viewBox="0 0 28 22" aria-hidden="true">
+          <circle cx="14" cy="11" r="9" />
+          <path d="M14 5.500V11l3.600 2.400" />
         </svg>
         <span>
           {sleepEndsAt === null ? "Timer" : <TimeLeft key={sleepEndsAt} endsAt={sleepEndsAt} />}
         </span>
       </button>
+      <button {...opens("drift")} data-active={drift ? "" : undefined}>
+        <svg viewBox="0 0 28 22" aria-hidden="true">
+          <path
+            className="key-wave"
+            data-on={drift ? "" : undefined}
+            d="M2 11c4-7.500 8-7.500 12 0s8 7.500 12 0"
+          />
+          <path className="key-flat" data-on={drift ? undefined : ""} d="M2 11h24" />
+        </svg>
+        <span>{drift ? "Drift on" : "Drift off"}</span>
+      </button>
       <button
         type="button"
-        className="moon-key"
+        className="play"
+        data-place="play"
         data-playing={playing ? "" : undefined}
         aria-label={playing ? "Pause" : "Play"}
         onClick={onTogglePlayback}
       >
-        <Moon endsAt={playing ? sleepEndsAt : null} />
-        <svg viewBox="0 0 92 92" aria-hidden="true">
-          <path
-            className="moon-play"
-            d="M39 32.500c0-1.700 1.900-2.800 3.400-1.900l20.500 13.200c1.400.9 1.400 2.900 0 3.800L42.400 60.800c-1.500.9-3.400-.2-3.400-1.900z"
-          />
-          <path className="moon-pause" d="M37 32h5.500v28H37zM50 32h5.500v28H50z" />
+        <svg viewBox="0 0 30 30" aria-hidden="true">
+          <path className="play-pause" d="M9 7h3.600v16H9zM17.400 7H21v16h-3.600z" />
+          <path className="play-play" d="M10.500 6.500 23 15l-12.500 8.500z" />
         </svg>
       </button>
       <button
-        type="button"
-        className="key key-drift"
-        data-active={drift ? "" : undefined}
-        inert={!home}
-        onClick={() => onOpen("drift")}
+        {...opens("mixes")}
+        data-active={mixName ? "" : undefined}
+        aria-label={mixName ? `Mixes, ${mixName} is loaded` : "Mixes"}
       >
-        <svg viewBox="0 0 24 22" aria-hidden="true">
-          <path
-            className="key-wave"
-            data-on={drift ? "" : undefined}
-            d="M1 11c3.7-7 7.3-7 11 0s7.3 7 11 0"
-          />
-          <path className="key-flat" data-on={drift ? undefined : ""} d="M1 11h22" />
+        <svg viewBox="0 0 28 22" aria-hidden="true">
+          <path d="M3 4h22M3 11h13M3 18h18" />
         </svg>
-        <span>{drift ? "Drift on" : "Drift off"}</span>
+        <span>{mixName ?? "Mixes"}</span>
+      </button>
+      <button {...opens("sounds")}>
+        <svg viewBox="0 0 28 22" aria-hidden="true">
+          <path d="M14 2.500v17M5.500 11h17" />
+        </svg>
+        <span>Add</span>
       </button>
     </nav>
   );
