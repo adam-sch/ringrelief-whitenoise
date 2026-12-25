@@ -118,13 +118,15 @@ export function createRowRoom(box, { view, pads }) {
       const from = moved.get(row) ?? 0;
       const seen = view.getBoundingClientRect();
       const bar = row.getBoundingClientRect();
-      const fitsBelow = bar.bottom + FACE_PX <= seen.bottom - AIR_PX;
+      // In a very low window the page scrolls and not the list (plain.css): it just gets longer.
+      const growsWithPage = pads && getComputedStyle(view).overflowY === "visible";
+      const fitsBelow = growsWithPage || bar.bottom + FACE_PX <= seen.bottom - AIR_PX;
       const fitsAbove = bar.top - FACE_PX >= seen.top - AIR_PX;
       const isBelowRoom = opened !== null && from - base > FACE_PX / 2;
       rising = isBelowRoom ? fitsAbove || !fitsBelow : !fitsBelow && fitsAbove;
       let nextBase = rising ? from - FACE_PX : from;
       pad(nextBase + FACE_PX);
-      if (nextBase !== 0) {
+      if (nextBase !== 0 && !growsWithPage) {
         // The same picture, told by the scroll position: then nothing is out of reach. A list
         // that is too short to scroll gets the height for it.
         const before = view.scrollTop;

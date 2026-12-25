@@ -18,6 +18,9 @@ export const QUIET_MS = 300;
 /** A scene that failed gets another chance this many times, until another theme is chosen. */
 export const MOST_RETRIES = 3;
 
+/** A window too low for the usual screen: the page scrolls, without a picture. See plain.css. */
+export const PLAIN_PAGE = "(height <= 300px), (width <= 479px) and (min-aspect-ratio: 1/1)";
+
 const LONGEST_STEP_S = 0.25;
 const LONG_AGO_S = 60;
 
@@ -67,7 +70,7 @@ export function createKit(colors) {
  *
  * - While playing it draws in steps. Paused, at rest or with reduced motion it draws only
  *   after a change, and the last picture stays.
- * - Hidden, or with forced colors, it draws nothing.
+ * - Hidden, with forced colors or in a very low window it draws nothing.
  * - `data-scene="on"` on `<html>` says that a good picture is there. Without it the mixer
  *   paints its own grounds.
  *
@@ -84,6 +87,8 @@ export function startSceneDriver(canvas, { readDrift, readNeedle }) {
   const root = document.documentElement;
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
   const forcedColors = window.matchMedia("(forced-colors: active)");
+  const plainPage = window.matchMedia(PLAIN_PAGE);
+  const mustNotDraw = () => forcedColors.matches || plainPage.matches;
 
   /** @type {import("@/themes").Theme | null} */
   let theme = null;
@@ -120,8 +125,7 @@ export function startSceneDriver(canvas, { readDrift, readNeedle }) {
   const isTooSlow = () => slowPictures >= SLOW_PICTURES;
   const mayMove = () => !reducedMotion.matches && !isTooSlow();
   const isRunning = () => input.playing && !isResting() && mayMove();
-  const canDraw = () =>
-    theme && input && !broken && !lost && !document.hidden && !forcedColors.matches;
+  const canDraw = () => theme && input && !broken && !lost && !document.hidden && !mustNotDraw();
 
   function cancel() {
     window.cancelAnimationFrame(nextFrame);
@@ -266,7 +270,7 @@ export function startSceneDriver(canvas, { readDrift, readNeedle }) {
   }
   /** Hidden and forced colors: nothing is drawn, and all of it is caught up with afterwards. */
   function handleViewChange() {
-    if (forcedColors.matches) clear();
+    if (mustNotDraw()) clear();
     if (!document.hidden) tryAgain();
     slowPictures = 0; // it may have been the phone that was busy, not the scene
     if (canDraw()) handlePlacesChange();
@@ -290,6 +294,7 @@ export function startSceneDriver(canvas, { readDrift, readNeedle }) {
     [document.fonts, "loadingdone", handlePlacesChange],
     [reducedMotion, "change", handleChange],
     [forcedColors, "change", handleViewChange],
+    [plainPage, "change", handleViewChange],
     [canvas, "contextlost", handleLost],
     [canvas, "contextrestored", handleRestored],
   ];

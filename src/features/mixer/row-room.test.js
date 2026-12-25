@@ -6,7 +6,7 @@ const VIEW_PX = 300;
 
 /** A list of rows in a view that scrolls; jsdom has no layout, so this stands in for it. */
 function setUp(count) {
-  document.body.innerHTML = `<div data-scrolls><ul data-room="list">${"<li data-row></li>".repeat(count)}</ul></div>`;
+  document.body.innerHTML = `<div data-scrolls style="overflow-y: auto"><ul data-room="list">${"<li data-row></li>".repeat(count)}</ul></div>`;
   const view = /** @type {HTMLElement} */ (document.querySelector("[data-scrolls]"));
   const box = /** @type {HTMLElement} */ (view.firstElementChild);
   const rows = /** @type {HTMLElement[]} */ ([...box.children]);
@@ -87,7 +87,11 @@ describe("the room between the rows", () => {
   });
 
   it("pushes no row over what stands above a list that is too short to scroll", async () => {
-    vi.stubGlobal("getComputedStyle", () => ({ position: "static", paddingBottom: "" }));
+    vi.stubGlobal("getComputedStyle", () => ({
+      position: "static",
+      paddingBottom: "",
+      overflowY: "auto",
+    }));
     const { rows, seen, view, box } = setUp(5);
     const head = document.createElement("header");
     head.dataset.aboveRows = "";

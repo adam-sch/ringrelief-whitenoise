@@ -5,6 +5,9 @@ import { useLinger } from "../use-linger";
 /** A little longer than the way out takes (`--duration-sheet`). */
 const LEAVE_MS = 700;
 
+/** In a very low window (plain.css) a sheet may open out of sight, further up the page. */
+const pageScrolls = () => getComputedStyle(document.documentElement).overflowY !== "hidden";
+
 /**
  * A sheet over the rows, just above the foot. It is a dialog but not a modal one: the scale,
  * the master volume and the keys below it stay in use, and a key closes its own sheet again.
@@ -47,13 +50,14 @@ export function Panel({
     const opener = document.activeElement;
     const panel = panelRef.current;
     headingRef.current.focus({ preventScroll: true });
+    if (pageScrolls()) panel.scrollIntoView?.({ block: "start" });
     return () => {
       const { activeElement } = document;
       if (activeElement === document.body || panel.contains(activeElement)) {
         // What opened it may be gone by now, or out of use; then somewhere close by.
         const isThere = opener?.isConnected && !opener.closest("[inert]");
         const target = isThere ? opener : panel.closest(".stage");
-        target?.focus?.({ preventScroll: true });
+        target?.focus?.({ preventScroll: !pageScrolls() });
       }
     };
   }, [open]);

@@ -22,8 +22,10 @@ function Sample({ theme, delay }) {
 export function ThemeChoices() {
   const { theme: current, themes, choose } = useTheme();
   const chosenRef = useRef(/** @type {HTMLButtonElement | null} */ (null));
-  // On a low screen the one that is chosen may be further down.
+  // On a low screen the one that is chosen may be further down in the sheet. Where the page
+  // itself scrolls (plain.css), the heading comes first.
   useEffect(() => {
+    if (getComputedStyle(document.documentElement).overflowY !== "hidden") return;
     chosenRef.current.scrollIntoView?.({ block: "nearest" });
   }, []);
   return themes.map((theme, index) => (

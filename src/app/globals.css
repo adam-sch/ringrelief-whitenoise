@@ -4,6 +4,8 @@
 @import "./styles/dial.css";
 @import "./styles/sheets.css";
 @import "./styles/lists.css";
+@import "./styles/plain.css";
+@import "./styles/forced.css";
 
 /*
  * The controls, the same in every theme. Colors come from the theme in use, as CSS variables
@@ -46,6 +48,7 @@
 
   /* On html, not body: a theme's picture lies between the two. */
   html {
+    /* Except in a very low window (plain.css). */
     overflow: hidden;
     background-color: var(--background);
     overscroll-behavior: none;

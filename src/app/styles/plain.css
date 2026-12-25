@@ -1,0 +1,89 @@
+/*
+ * A window too low for rows, scale and keys at once, such as a desktop at 400% zoom: the page
+ * scrolls as one plain column, without a picture. The condition is also PLAIN_PAGE in
+ * features/theme/scene-driver.js.
+ */
+@layer components {
+  @media (height <= 300px), (width <= 479px) and (min-aspect-ratio: 1/1) {
+    html {
+      overflow: hidden auto;
+    }
+
+    .theme-picture {
+      display: none;
+    }
+
+    .mixer {
+      --column: 100%;
+      --rail: 0px;
+      position: relative;
+      inset: auto;
+      display: block;
+      flex: none;
+      width: 100%;
+      container-type: inline-size;
+    }
+
+    .scroller {
+      height: auto;
+      padding-top: 0;
+      overflow: visible;
+      mask: none !important;
+    }
+
+    .foot {
+      position: relative;
+    }
+
+    .head {
+      position: static;
+      flex-direction: row;
+      gap: 12px;
+      justify-content: flex-start;
+      width: auto;
+      padding: 8px var(--edge);
+      text-align: left;
+    }
+
+    .keys {
+      position: static;
+      grid-template: auto / 1fr 1fr 76px 1fr 1fr;
+      width: auto;
+      padding: 4px 0;
+    }
+
+    .play {
+      grid-area: auto;
+    }
+
+    /* What is open stands in place of the rows. */
+    .mixer[data-covered] .scroller,
+    .sheet:not([data-open]) {
+      display: none;
+    }
+
+    .sheet {
+      position: static;
+      height: auto !important;
+      max-height: none;
+    }
+
+    .sheet-body {
+      overflow: visible;
+      mask-image: none;
+    }
+
+    .notices {
+      position: static;
+      max-height: none;
+    }
+
+    .dial[data-way] {
+      padding-top: 8px;
+    }
+
+    .mixer[data-scale-idle] .dial {
+      display: none;
+    }
+  }
+}

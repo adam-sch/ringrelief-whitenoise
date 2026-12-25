@@ -106,7 +106,7 @@ beforeEach(() => {
   spent = 0;
   const now = performance.now.bind(performance);
   vi.spyOn(performance, "now").mockImplementation(() => now() + spent);
-  for (const name of ["reduced-motion", "forced-colors"]) {
+  for (const name of ["reduced-motion", "forced-colors", "aspect-ratio"]) {
     media[name] = Object.assign(new EventTarget(), { matches: false });
   }
   vi.spyOn(window, "matchMedia").mockImplementation(
@@ -421,14 +421,17 @@ describe("scene driver", () => {
     expect(picturesIn(theme, 1000)).toBe(1000 / STEP_MS);
   });
 
-  it("shows no picture with forced colors", () => {
+  it.each([
+    ["with forced colors", "forced-colors"],
+    ["in a window too low for it", "aspect-ratio"],
+  ])("shows no picture %s", (_, name) => {
     const theme = createTheme();
     driver.update(theme, PLAYING);
     settle();
-    setMedia("forced-colors", true);
+    setMedia(name, true);
     expect(root.dataset.scene).toBeUndefined();
     expect(picturesIn(theme, 1000)).toBe(0);
-    setMedia("forced-colors", false);
+    setMedia(name, false);
     settle();
     expect(root.dataset.scene).toBe("on");
   });
