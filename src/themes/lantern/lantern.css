@@ -1,0 +1,13 @@
+[data-theme="lantern"] {
+  --row-height: 58px;
+  --row-gap: 14px;
+  --bar-height: 16px;
+}
+
+@media (max-height: 820px) {
+  [data-theme="lantern"] {
+    --row-height: 54px;
+    --row-gap: 10px;
+    --bar-height: 14px;
+  }
+}
