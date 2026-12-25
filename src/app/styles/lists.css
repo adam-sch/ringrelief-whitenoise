@@ -143,10 +143,16 @@
 
   .mix-form {
     display: flex;
+    flex-wrap: wrap;
     gap: 4px;
     align-items: center;
     margin-right: -14px;
     padding-bottom: 10px;
+  }
+
+  .mix-form .panel-field {
+    flex: 1 1 9rem;
+    width: auto;
   }
 
   .mix {

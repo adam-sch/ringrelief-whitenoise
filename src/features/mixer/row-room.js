@@ -157,6 +157,9 @@ export function createRowRoom(box, { view, pads }) {
 /** @type {WeakMap<Element, ReturnType<typeof createRowRoom>>} */
 const rooms = new WeakMap();
 
+/** The last time each row was opened. @type {WeakMap<Element, object>} */
+const openings = new WeakMap();
+
 /** @param {Element} row @returns {ReturnType<typeof createRowRoom> | null} */
 function roomOf(row) {
   /** @type {HTMLElement | null} */
@@ -181,8 +184,14 @@ export function openRow(row) {
   const room = roomOf(row);
   const rises = room === null || room.open(row);
   row.toggleAttribute("data-rising", rises);
-  // A moment later, because the row that is taken next may be about to use the same room.
-  return () => queueMicrotask(() => room?.close(row));
+  const opening = {};
+  openings.set(row, opening);
+  // A moment later, because the row that is taken next may be about to use the same room; and
+  // only if this one hasn't been opened again meanwhile, as React does in development.
+  return () =>
+    queueMicrotask(() => {
+      if (openings.get(row) === opening) room?.close(row);
+    });
 }
 
 /** Call when a list has other rows than before. @param {Element} box */

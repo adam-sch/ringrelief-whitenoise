@@ -59,7 +59,7 @@
     align-items: center;
     justify-content: space-between;
     width: 100%;
-    height: calc(var(--words) + var(--bar));
+    height: calc(var(--words) + var(--bar-px));
     min-height: 44px;
     padding-inline: var(--edge);
     color: var(--muted);
@@ -116,7 +116,7 @@
     --face: 48px;
     --inset: 5px;
     position: relative;
-    height: calc(var(--words) + var(--bar) + var(--gap));
+    height: calc(var(--words) + var(--bar-px) + var(--gap));
     transition: transform var(--duration-room) var(--ease-room);
   }
 
@@ -127,7 +127,7 @@
   .bar {
     position: absolute;
     inset: 0 0 auto;
-    height: calc(var(--words) + var(--bar));
+    height: calc(var(--words) + var(--bar-px));
     background-color: var(--row);
     cursor: grab;
     touch-action: pan-y;
@@ -207,7 +207,7 @@
   .bar-track {
     position: absolute;
     inset: auto 0 0;
-    height: var(--bar);
+    height: var(--bar-px);
     overflow-x: clip;
     pointer-events: none;
     transition: opacity var(--duration-calm) var(--ease-calm);
@@ -285,7 +285,7 @@
   /* ---- the bar that opens in its row ---- */
 
   .bar-big {
-    font-size: 2.5rem;
+    font-size: min(2.5rem, 14vw);
     font-weight: 400;
     line-height: 1;
     letter-spacing: -0.01em;
@@ -300,12 +300,12 @@
 
   .bar-big small {
     padding-left: 2px;
-    font-size: 1.3125rem;
+    font-size: 0.525em;
     letter-spacing: 0;
   }
 
   .bar-big[data-word] {
-    font-size: 1.75rem;
+    font-size: min(1.75rem, 10vw);
   }
 
   /* It is not there before the bar is taken, so this is where it comes from. */
@@ -333,7 +333,7 @@
 
   .face {
     position: absolute;
-    inset: calc(var(--words) + var(--bar)) 0 auto;
+    inset: calc(var(--words) + var(--bar-px)) 0 auto;
     height: var(--face);
     /* What is unlit on a scale that belongs to the bar looks like the rest of that bar. */
     --scale-ground: var(--card);
@@ -401,7 +401,7 @@
   .thread[data-rising] {
     & .face {
       top: auto;
-      bottom: calc(var(--gap) + var(--bar));
+      bottom: calc(var(--gap) + var(--bar-px));
     }
 
     &:not([data-open]) .face-plank > canvas {
@@ -421,7 +421,7 @@
 
     &[data-open] .bar {
       top: calc(var(--words) - 12px);
-      height: calc(var(--bar) + 12px);
+      height: calc(var(--bar-px) + 12px);
     }
 
     &[data-open] .bar::after {

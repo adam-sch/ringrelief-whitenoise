@@ -64,7 +64,8 @@ function InHand({ bind, look, steps, onUndo, onRedo, onReset, onDetail, onTurnOn
       }}
     >
       <h2 className="dial-name" data-fades="">
-        {title}
+        {/* As wide as the words, for the pictures, which keep quiet behind them. */}
+        <span data-place="actions">{title}</span>
       </h2>
       <div className="dial-actions" data-part="actions" data-place="actions" data-fades="">
         {onDetail && (

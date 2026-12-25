@@ -54,7 +54,7 @@ const LABEL_MOST = 1.2;
 export function writeNumber(element, text) {
   if (element.dataset.text === text) return;
   element.dataset.text = text;
-  const pieces = /\d/.test(text) ? text.split(/([\d.]+)/).filter(Boolean) : [text];
+  const pieces = /\d/.test(text) ? text.split(/([+−-]?[\d.]+)/).filter(Boolean) : [text];
   element.replaceChildren(
     ...pieces.map((piece) => {
       if (/\d/.test(piece) || pieces.length === 1) return piece;
@@ -106,7 +106,7 @@ export function createScaleView(root, way) {
   /** The width of the number with its buttons, and the text it was measured for. */
   let wide = 0;
   let measured = "";
-  const css = getComputedStyle(root);
+  const css = getComputedStyle(canvas);
   if (way === "under") root.dataset.side = side;
 
   const width = () => canvas.clientWidth;

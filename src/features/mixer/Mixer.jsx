@@ -52,8 +52,14 @@ const FIRST_IN_SHEET = {
   drift: { id: DRIFT, facet: "depth" },
 };
 
+/** In these nothing can be set; a low screen has better use for the place of the scale. */
+const SHEETS_WITHOUT_BARS = /** @type {Sheet[]} */ (["mixes", "sounds", "themes"]);
+
 /** Filled bars get darker the more of them there are, so that a full screen is no lamp. */
 const DUSK = { from: 1.36, by: 0.12, least: 0.34 };
+
+/** @param {HTMLElement} root @param {string} key @returns {HTMLElement | null} */
+const rowOf = (root, key) => root.querySelector(`[data-bar="${key}"]`);
 
 /**
  * The whole app is one screen: a bar for every sound, and at the foot what belongs to the one
@@ -178,11 +184,10 @@ export default function Mixer({ status }) {
   useEffect(() => {
     const closed = wasSheet.current !== null && sheet === null;
     wasSheet.current = sheet;
-    if (closed && taken) rowOf(`${taken.id}:${taken.facet}`)?.scrollIntoView({ block: "nearest" });
+    if (closed && taken) {
+      rowOf(mixerRef.current, `${taken.id}:${taken.facet}`)?.scrollIntoView({ block: "nearest" });
+    }
   }, [sheet, taken]);
-
-  /** @param {string} key @returns {HTMLElement | null} */
-  const rowOf = (key) => mixerRef.current.querySelector(`[data-bar="${key}"]`);
 
   /** For the keyboard: from a bar to its fine scale. */
   function goToScale() {
@@ -195,7 +200,7 @@ export default function Mixer({ status }) {
     if (event.key !== "Escape" || sheet || opensInRow) return;
     if (!event.target.matches(".dial input")) return;
     event.preventDefault();
-    rowOf(heldKey)?.querySelector("input").focus();
+    rowOf(mixerRef.current, heldKey)?.querySelector("input").focus();
   }
 
   /** A tap beside everything lets go of the bar that is open. */
@@ -333,6 +338,7 @@ export default function Mixer({ status }) {
       data-dragging={dragging ?? undefined}
       data-paused={state.playing ? undefined : ""}
       data-covered={sheet ? "" : undefined}
+      data-scale-idle={sheet && SHEETS_WITHOUT_BARS.includes(sheet) ? "" : undefined}
       style={{ "--even": even.toFixed(3) }}
       onFocus={(event) => (lastFocus.current = event.target)}
     >

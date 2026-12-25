@@ -2,6 +2,8 @@
   --row-height: 54px;
   --row-gap: 22px;
   --bar-height: 16px;
+  /* The way that is left is a dark lane as thick as the bar, like the scale it opens into. */
+  --rest-height: 100%;
 }
 
 @media (max-height: 820px) {
