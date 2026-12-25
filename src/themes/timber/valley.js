@@ -30,6 +30,17 @@ const PATH = ["#29231b", "#322a1f", "#3a3226"];
 const TUFTS = ["#26362c", "#2c3e33"];
 const POND = ["#17221d", "#131c18", "#101815", "#0d1412"];
 
+/** Chance from a list: the ground asks for it at every pixel, and `hash` would take too long. */
+const CHANCE = Float32Array.from({ length: 1024 }, (_, i) => hash(i));
+
+/** Like `noise` of the kit, but quick. */
+function grain(x, seed = 0) {
+  const cell = Math.floor(x);
+  const at = x - cell;
+  const from = CHANCE[(cell + seed * 57) & 1023];
+  return from + (CHANCE[(cell + 1 + seed * 57) & 1023] - from) * at * at * (3 - 2 * at);
+}
+
 /** Between two colors "#rrggbb". */
 function blend(from, to, at) {
   const part = (color, i) => parseInt(color.slice(i, i + 2), 16);
@@ -122,8 +133,8 @@ export function paintSky({ width }, { moon, ridge, swell }, isWord) {
   for (let y = 0; y < horizon; y++) {
     const down = (y / horizon) ** 2.6 * 4.4;
     for (let x = 0; x < width; x++) {
-      const near = Math.exp(-Math.hypot((x - moon.x) * 0.8, y - moon.y) / 34);
-      layer.ramp(x, y, SKY, down + 2.2 * near);
+      const away = Math.hypot((x - moon.x) * 0.8, y - moon.y);
+      layer.ramp(x, y, SKY, down + (away < 170 ? 2.2 * Math.exp(-away / 34) : 0));
     }
   }
   const high = ridge - 14 * swell;
@@ -243,7 +254,7 @@ export function paintLand({ width, height, shape }, place) {
   const deep = shore - wood - 14;
   for (let x = 0; x < width; x++) {
     for (let y = meadow[x]; y < bank[x]; y++) {
-      const rough = 0.8 * noise(x / 17 + y / 5, 21) + 0.35 * noise(x / 4 - y / 3, 22);
+      const rough = 0.8 * grain(x / 17 + y / 5, 21) + 0.35 * grain(x / 4 - y / 3, 22);
       layer.ramp(x, y, GROUND, ((y - meadow[x]) / deep) * 1.4 + rough * 1.2);
     }
   }
@@ -271,7 +282,7 @@ export function paintLand({ width, height, shape }, place) {
   for (let x = 0; x < width; x++) {
     const edge = bank[x];
     for (let y = edge; y < height; y++) {
-      layer.ramp(x, y, POND, (y - edge) / 26 + 0.5 * noise(x / 24, y >> 2));
+      layer.ramp(x, y, POND, (y - edge) / 26 + 0.5 * grain(x / 24, y >> 2));
     }
     layer.put(x, edge - 1, "#2b3e32");
     layer.put(x, edge, "#0d1411");

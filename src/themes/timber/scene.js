@@ -1,8 +1,9 @@
-import { approach, clamp, ease, hash, mix } from "../kit/math";
+import { approach, clamp, hash, mix } from "../kit/math";
 import { cloudLayer, FLAME_PICTURES, flameLayer, glowLayer } from "../kit/nature";
 import { CAT, KEEPER_SITTING, PALETTE, spriteLayer } from "../kit/sprites";
 import { chimneyOf, lanternOf, lanternLayer, windowLayer, windowsOf } from "./cabin";
 import { moonLayer } from "./moon";
+import { alongRoom } from "./room";
 import { logEndLayer, sampleLayer } from "./timbers";
 import { paintLand, paintSky, plan } from "./valley";
 
@@ -41,12 +42,14 @@ export function scene(kit) {
   const palette = { ...PALETTE, 4: PALETTE[8] };
   const awake = kit.bake(spriteLayer(KEEPER_SITTING, { palette }));
   const asleep = kit.bake(spriteLayer(nodding(KEEPER_SITTING), { palette }));
-  const cat = kit.bake(spriteLayer(CAT));
+  const cat = kit.bake(spriteLayer(CAT, { palette: { ...PALETTE, z: "#aba68e" } }));
   /** @type {Map<string, CanvasImageSource>} */
   const flames = new Map();
 
   /** What follows its goal, by name. @type {Record<string, number>} */
   const now = {};
+  /** The bar of the master volume, on its way open or closed. */
+  const ride = {};
   let layout;
   let place;
   let still;
@@ -67,6 +70,15 @@ export function scene(kit) {
   function follow(name, goal) {
     now[name] = frame.still ? goal : approach(now[name] ?? goal, goal, frame.step, PACE);
     return now[name];
+  }
+
+  /** Opens and closes with the bar of the master volume, along the same curve. */
+  function open(goal) {
+    if (frame.still || ride.to === undefined)
+      Object.assign(ride, { from: goal, to: goal, since: 0 });
+    else if (ride.to !== goal) Object.assign(ride, { from: now.opened, to: goal, since: 0 });
+    else ride.since += frame.step;
+    now.opened = mix(ride.from, ride.to, alongRoom(ride.since / ROOM));
   }
 
   function image(picture, x, y, strength = 1) {
@@ -123,7 +135,7 @@ export function scene(kit) {
     // The line of the bar in hand begins with its name, and ends with its buttons.
     const line = { top: foot.top + 4 / px, bottom: foot.top + (LINE - 4) / px };
     const actions = quiet.find((box) => box.top > foot.top - 2 && box.top < line.bottom);
-    const right = actions?.right ?? mix(column.left, column.right, 0.6);
+    const right = actions?.right ?? mix(column.left, column.right, 0.42);
     words.push({ ...line, left: column.left, right });
   }
 
@@ -185,19 +197,23 @@ export function scene(kit) {
     g.globalAlpha = 1;
   }
 
+  /** Lays a row of dark over the picture. */
+  function stretch(row, top, down, strength) {
+    g.globalAlpha = strength;
+    g.drawImage(row, 0, top, layout.width, down);
+    g.globalAlpha = 1;
+  }
+
   /** Behind the rows the valley steps back into the dark, with a soft edge. */
   function darken({ top, bottom }, strength, soft) {
-    const { width } = layout;
     const from = Math.round(top);
     const to = Math.round(bottom);
     for (let i = 1; i <= soft; i++) {
-      g.globalAlpha = (strength * (soft + 1 - i)) / (soft + 1);
-      g.drawImage(still.shade, 0, from - i, width, 1);
-      g.drawImage(still.shade, 0, to + i - 1, width, 1);
+      const less = strength * (1 - i / (soft + 1));
+      stretch(still.shade, from - i, 1, less);
+      stretch(still.shade, to + i - 1, 1, less);
     }
-    g.globalAlpha = strength;
-    g.drawImage(still.shade, 0, from, width, to - from);
-    g.globalAlpha = 1;
+    stretch(still.shade, from, to - from, strength);
   }
 
   /** And behind the line of the bar in hand. */
@@ -372,6 +388,8 @@ export function scene(kit) {
           ...(beside ? [cloud(moon.x + moon.r + 8, moon.y - 24, 52, 11)] : []),
         ],
         shade: shade(width, column),
+        // On a phone on its side the keys stand before the hills.
+        rail: shape === "side" ? shade(width, { left: column.right + 16, right: width }) : null,
         windows: windowsOf(cabin, ground),
         chimney: chimneyOf(cabin, ground),
         lantern: lanternOf(cabin, ground),
@@ -395,15 +413,14 @@ export function scene(kit) {
       let { timber } = place;
       if (master) timber = master.bottom - (BAR + air) / px;
       else if (isSample) timber = layout.foot.top + 15;
-      const isOpening = held?.place === "master";
-      if (isOpening && !frame.still) {
-        now.opened = Math.max(now.opened ?? 0, ease(clamp(held.since / ROOM, 0, 1)));
-      } else follow("opened", isOpening ? 1 : 0);
+      open(held?.place === "master" ? 1 : 0);
 
       drawSky();
       image(still.land, 0, 0);
+      if (still.rail) stretch(still.rail, 0, height, 0.4);
       drawHouse();
-      if (rows) darken(rows, resting ? 0.3 : 0.42, 9);
+      const inHand = follow("in hand", held && !isSample ? 1 : 0);
+      if (rows) darken(rows, (resting ? 0.3 : 0.42) + 0.16 * inHand, 9);
       darkenLine();
       drawRain();
       drawFire(timber);
