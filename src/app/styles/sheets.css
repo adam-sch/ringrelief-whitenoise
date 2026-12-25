@@ -84,7 +84,7 @@
     overflow: hidden auto;
     overscroll-behavior: contain;
     scrollbar-width: none;
-    mask-image: linear-gradient(transparent, #000 8px calc(100% - 20px), transparent);
+    mask-image: linear-gradient(transparent, black 8px calc(100% - 20px), transparent);
     padding-top: 8px;
   }
 
@@ -334,6 +334,10 @@
     align-items: center;
     min-height: 48px;
     margin-right: -14px;
+  }
+
+  .sheet-part:has(.exact) {
+    padding-bottom: 14px;
   }
 
   .exact label {
