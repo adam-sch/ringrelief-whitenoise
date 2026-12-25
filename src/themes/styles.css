@@ -1,0 +1,4 @@
+/* The shape of every theme: one line per theme. Colors are not here but in its theme.js. */
+@import "./lantern/lantern.css";
+@import "./water/water.css";
+@import "./timber/timber.css";

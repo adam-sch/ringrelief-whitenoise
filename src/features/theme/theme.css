@@ -1,0 +1,65 @@
+/* The picture lies between the page's color and everything else. */
+.theme-picture {
+  position: fixed;
+  z-index: -1;
+  top: 0;
+  left: 0;
+  max-width: none;
+  image-rendering: pixelated;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity var(--duration-sheet) var(--ease-calm);
+}
+
+[data-scene="on"] .theme-picture {
+  opacity: 1;
+}
+
+/* The icon as it is, only dimmed for the night. */
+.theme-logo {
+  width: 48px;
+  height: 48px;
+  filter: brightness(var(--logo-light));
+}
+
+.theme-choice {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  width: 100%;
+  padding: 10px 20px;
+  color: var(--muted);
+  text-align: left;
+}
+
+.theme-choice[aria-pressed="true"] {
+  color: var(--ivory);
+}
+
+.theme-choice canvas {
+  flex: none;
+  border: 2px solid transparent;
+  border-radius: 8px;
+}
+
+.theme-choice[aria-pressed="true"] canvas {
+  border-color: var(--held);
+}
+
+.theme-choice-name {
+  display: block;
+  font-size: 18px;
+}
+
+.theme-choice-line {
+  display: block;
+  margin-top: 2px;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+@media (forced-colors: active) {
+  .theme-picture {
+    display: none;
+  }
+}
