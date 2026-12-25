@@ -9,7 +9,7 @@ export const CLOTHES = {
   A: "#1c2930",
   B: "#2b3d46",
   C: "#3b525b",
-  S: "#7a3a2a",
+  S: "#6f3d2e",
   R: "#54281e",
   T: "#4e3b2a",
   E: "#a3743a",

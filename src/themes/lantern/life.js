@@ -98,8 +98,8 @@ export function createLife(land) {
     if (seated > 0) {
       const { x, y } = land.bench;
       const shows = seated < 1 ? (i, j) => dither(i, j) < seated : undefined;
-      stage.stamp(sitting, x, y - 19, GIVES, shows);
-      if (purrs) stage.stamp(cat[0], x + 4, y - 23, GIVES, shows);
+      stage.stamp(sitting, x + 1, y - 21, GIVES, shows);
+      if (purrs) stage.stamp(cat[0], x + 5, y - 25, GIVES, shows);
     }
   }
 
