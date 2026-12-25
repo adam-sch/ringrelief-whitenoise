@@ -9,6 +9,10 @@ const FAR_HILL = ["#33443a", "#2c3b32", "#25322b", "#1f2a24", "#1b2520"];
 const NEAR_HILL = ["#131c17", "#17221c", "#1c2820", "#212f26"];
 const PATH = ["#2a241b", "#332a1f", "#3b3226"];
 
+/** On a phone on its side: how far down the name goes, and how tall the keys are, CSS px. */
+const NAME_PX = 98;
+export const KEYS_PX = 198;
+
 /**
  * Where everything in the valley stands. The hills are the two curves of the logo.
  *
@@ -22,7 +26,11 @@ export function planValley({ width, height, px, shape, column, foot }) {
   const plan = {
     width,
     shore,
-    moon: { x: Math.round(width * 0.6), y: shore - Math.round(35 + 31 * room), r: 11 },
+    moon: {
+      x: Math.round(width * 0.6),
+      y: shore - Math.round(42 + 24 * room),
+      r: Math.round(11 + 4 * room),
+    },
     hut: { x: Math.round(width * 0.075), y: shore - 7 },
     keeper: { x: Math.round(width * 0.47), y: shore - 22 },
     tall: 0.6 + room,
@@ -33,10 +41,17 @@ export function planValley({ width, height, px, shape, column, foot }) {
     isBeside: shape === "side" || side > 60,
     side,
   };
-  plan.moon.r = Math.round(11 + 4 * room);
   if (shape === "side") {
     // The rows take the width; what is left is the strip with the name and the keys.
-    plan.moon = { x: Math.round(column.right + side * 0.5), y: shore - 47, r: 8 };
+    // Its place follows from those, not from the shore.
+    const from = NAME_PX / px;
+    const to = height - KEYS_PX / px;
+    plan.moon = {
+      x: Math.round(column.right + side * 0.5),
+      y: Math.round((from + to) / 2),
+      r: 8,
+      isGone: to - from < 20,
+    };
     plan.tall = 0.8;
   } else if (plan.isBeside) {
     // Beside the rows there is room for all of it.
@@ -46,6 +61,8 @@ export function planValley({ width, height, px, shape, column, foot }) {
     plan.hut.x = Math.round(width - side * 0.5 - 20);
     plan.keeper.x = Math.round(side * 0.5);
   }
+  // The sample in the picker is narrower than any phone, with its light where the moon was.
+  if (width < 140) plan.moon.x = Math.round(width * 0.86);
   plan.fire = { x: plan.keeper.x + 27, y: shore - 6 };
   plan.back = (x) => Math.round(shore - 18 - (103 - backHill(x / width)) * plan.tall);
   plan.front = (x) => Math.round(shore - 14 - (103 - frontHill(x / width)) * 1.3);
@@ -64,7 +81,7 @@ export function paintSky({ width, shore, moon }, words) {
     for (let x = 0; x < width; x++) {
       const isNear = Math.abs(x - moon.x) < moon.r * 9 && Math.abs(y - moon.y) < moon.r * 7;
       const far = isNear ? Math.hypot((x - moon.x) * 0.8, y - moon.y) / (moon.r * 1.9) : 9;
-      const near = isNear ? 1.3 * Math.exp(-far) : 0;
+      const near = isNear ? 0.6 * Math.exp(-far) : 0;
       layer.ramp(x, y, SKY, low * (3.3 + 1.7 * under[x]) + near);
     }
   }
@@ -87,7 +104,7 @@ export function paintSky({ width, shore, moon }, words) {
 }
 
 /** The far hill, bare but for a few pines on its back. @param {Plan} plan */
-export function paintFarHill({ width, shore, moon, back }) {
+export function paintFarHill({ width, shore, moon, back, tall }) {
   const layer = new Layer(width, shore + 2);
   for (let x = 0; x < width; x++) {
     const top = back(x);
@@ -99,6 +116,7 @@ export function paintFarHill({ width, shore, moon, back }) {
   }
   for (let i = 0; i < width / 26; i++) {
     const x = (0.03 + hash(i * 3.3 + 2) * 0.94) * width;
+    if (tall < 1 && Math.abs(x + 4 - moon.x) < moon.r + 10) continue; // it hangs low there
     const count = 2 + Math.round(hash(i) * 3);
     for (let j = 0; j < count; j++) {
       const at = x + j * 4 - 4 + hash(i * 9 + j) * 3;
