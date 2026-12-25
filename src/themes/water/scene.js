@@ -11,11 +11,13 @@ import {
   paintPond,
   rimLayer,
   RING_S,
+  touchesWords,
   waterBand,
 } from "./pond";
 import {
   HUT,
   hutLayer,
+  KEYS_PX,
   moonLayer,
   paintFarHill,
   paintNearHill,
@@ -45,8 +47,15 @@ const RING_EVERY_S = 0.85;
 const NIGHT = "#0a0f0d";
 /** The sprites, with nothing brighter than the words. */
 const DIM = { ...PALETTE, z: "#b5ae99", f: "#d6a65a" };
-/** Nothing behind words gets brighter than this. */
-const UNDER_WORDS = "#5c3a2a";
+/** Behind words on the water nothing is brighter than this: from the edge to the words. */
+const CALM = ["#3a3327", "#2b2f23", "#20291f", "#18221c"];
+const CALM_LAND = "#2b3a30";
+/** The words of the master volume and the keys from their edges, and the keys together, CSS px. */
+const MASTER_NAME_PX = 150;
+const MASTER_VALUE_PX = 84;
+const KEYS_WIDE_PX = 480;
+/** From the top of the foot to the scale, on a low screen, CSS px. */
+const DIAL_PX = 48;
 
 /** A color on its way to another, both "#rrggbb". */
 function blend(from, to, share) {
@@ -62,6 +71,23 @@ function blend(from, to, share) {
       )
       .join("")
   );
+}
+
+/** Where words always stand at the foot, below the scale. @param {import("../scene-types").Layout} at */
+function wordsOnWater({ width, height, px, shape, column, play, scale }, bandBottom) {
+  const { left, right } = column;
+  const isSide = shape === "side";
+  const keysTop = isSide ? height - KEYS_PX / px : play.y - play.r - 2;
+  const keys = isSide
+    ? { left: right, right: width }
+    : { left: play.x - KEYS_WIDE_PX / px / 2, right: play.x + KEYS_WIDE_PX / px / 2 };
+  const master = { top: scale.bottom, bottom: isSide ? height : keysTop };
+  return [
+    { left, right, top: bandBottom, bottom: scale.bottom },
+    { ...master, left, right: left + MASTER_NAME_PX / px },
+    { ...master, left: right - MASTER_VALUE_PX / px, right },
+    { ...keys, top: keysTop, bottom: height },
+  ];
 }
 
 /**
@@ -88,11 +114,13 @@ export function scene(kit) {
   let nearHill;
   let pond;
   let band;
+  /** Boxes at the foot where no ripple may strike through a word. */
+  let footWords;
 
   /** 1 while it plays, 0 when paused: windows, lantern, fire and moonlight on the key. */
   let lamp = 0;
-  /** How far a sheet has taken the place of the rows. */
-  let cover = 0;
+  /** How much is there of what stands or hangs in the valley: all of it, or none. */
+  const there = { moon: 0, cloud: 0, hut: 0, keeper: 0, fire: 0 };
   /** How far the moon is behind its cloud. */
   let veil = 0;
   const weather = { noise: 0, rain: 0, fire: 0, water: 0 };
@@ -107,6 +135,13 @@ export function scene(kit) {
   let sinceTaken = 60;
 
   function paint(next) {
+    const before = layout;
+    if (next.scale.top < next.foot.top) {
+      // A sheet that needs the room has put the scale away. The shore stays behind it.
+      const isSame = before?.width === next.width && before.height === next.height;
+      const top = isSame ? before.foot.top : next.scale.top - Math.round(DIAL_PX / next.px);
+      next.foot = { top: Math.min(next.foot.top, top) };
+    }
     layout = next;
     plan = planValley(next);
     const { width, height, scale, px } = next;
@@ -115,12 +150,13 @@ export function scene(kit) {
     sky = kit.bake(paintSky(plan, next.words));
     farHill = kit.bake(far);
     nearHill = kit.bake(near);
-    pond = kit.bake(paintPond(plan, height, far, near));
     band = {
       top: scale.top - 2,
       bottom: scale.top + Math.round(BAND_PX / px) + 2,
     };
     band.height = band.bottom - band.top;
+    footWords = wordsOnWater(next, band.bottom);
+    pond = kit.bake(paintPond(plan, height, far, near, footWords));
     band.water = kit.bake(waterBand(width, band.height));
     band.fills = new Map();
     rings = [];
@@ -154,18 +190,32 @@ export function scene(kit) {
   }
 
   /**
-   * How much of something is there when the rows come down to it: what they would cut to a
-   * stray slice goes before they reach `top`.
+   * Things are either there or not: before the rows or a sheet reach one, all of it goes.
+   *
+   * @param {number} rowsEnd
+   * @param {boolean} covered
+   * @param {(value: number, goal: number, pace?: number) => number} ease
    */
-  const freeOf = (top, rowsEnd, isBeside = plan.wide) =>
-    isBeside ? 1 : clamp((top - rowsEnd) / 6, 0, 1) * (1 - cover);
+  function clear(rowsEnd, covered, ease) {
+    const { moon, hut, keeper, fire, wide, isBeside } = plan;
+    const isFree = (top) => !covered && top > rowsEnd;
+    const goals = {
+      moon: !moon.isGone && (isBeside || isFree(moon.y - moon.r - 1)),
+      cloud: wide || isFree(rainCloudY() - 13),
+      hut: wide || isFree(hut.y - 34),
+      keeper: wide || isFree(keeper.y),
+      fire: wide || isFree(fire.y - 18),
+    };
+    for (const name in there) there[name] = ease(there[name], goals[name] ? 1 : 0, 0.16);
+  }
 
-  function drawSky(g, { ticks, rowsEnd }) {
+  const rainCloudY = () => plan.moon.y - 2 - 9 * Math.max(0, 1.6 - plan.tall);
+
+  function drawSky(g, ticks) {
     const { moon } = plan;
     g.drawImage(sky, 0, 0);
     const image = (veiled) => keep(`moon ${moon.r} ${veiled}`, () => moonLayer(moon.r, veiled));
-    // Cut by the rows it would be a stray slice, so it goes before they reach it.
-    const free = freeOf(moon.y - moon.r + 5, rowsEnd, plan.isBeside);
+    const free = there.moon;
     glow(
       g,
       glowOf(moon.r + 15),
@@ -185,16 +235,16 @@ export function scene(kit) {
     // Thin clouds that sway, and never drift behind a word.
     const clouds = [
       [-74, -0.5, 50, 5, 9, 1],
-      [-20, 0.55, 64, 8, 14, 1],
+      [-20, moon.r < 13 ? 1.15 : 0.55, 64, 8, 14, 1],
       [-30, -0.05, 58, 21, 6, veil],
       [-22, -0.75, 40, 27, 5, veil],
     ];
     for (const [dx, dy, wide, seed, sway, strength] of clouds) {
-      if (strength < 0.02 || (plan.moon.r < 11 && dx === -74)) continue;
+      if (strength * free < 0.02 || (plan.moon.r < 11 && dx === -74)) continue;
       const cloud = keep(`cloud ${wide}`, () =>
         cloudLayer(wide, ["#2e3327", "#232c23", "#4a3420"], seed),
       );
-      g.globalAlpha = strength;
+      g.globalAlpha = strength * free;
       const x = moon.x + dx + Math.sin(ticks / 420 + seed) * sway;
       g.drawImage(cloud, Math.round(x), Math.round(moon.y + dy * moon.r - 4));
     }
@@ -220,12 +270,12 @@ export function scene(kit) {
     g.globalAlpha = 1;
   }
 
-  function drawWeather(g, { ticks, rowsEnd, isHidden }) {
-    const { moon, width, tall, wide } = plan;
+  function drawWeather(g, { ticks, isHidden }) {
+    const { moon, width, wide } = plan;
     if (weather.rain > 0.02) {
       const cloud = {
         x: (wide ? moon.x - 70 : width * 0.2) + Math.sin(ticks / 90) * 2,
-        y: moon.y - 2 - 9 * Math.max(0, 1.6 - tall),
+        y: rainCloudY(),
         width: 72 + 2 * Math.round(weather.rain * 10),
       };
       const shown = Math.min(1, weather.rain * 4);
@@ -233,12 +283,12 @@ export function scene(kit) {
         g.globalAlpha = lamp * shown;
         drawRain(g, plan, weather.rain, cloud, ticks, isHidden);
       }
-      g.globalAlpha = shown;
+      g.globalAlpha = shown * there.cloud;
       const image = keep(`rain ${cloud.width}`, () => rainCloudLayer(cloud.width));
       g.drawImage(image, Math.round(cloud.x - cloud.width / 2), Math.round(cloud.y - 14));
       g.globalAlpha = 1;
     }
-    const burning = Math.min(1, weather.fire * 4) * freeOf(plan.fire.y - 8, rowsEnd);
+    const burning = Math.min(1, weather.fire * 4) * there.fire;
     if (burning > 0.02) drawFire(g, ticks, burning);
   }
 
@@ -269,10 +319,10 @@ export function scene(kit) {
   }
 
   /** The keeper has done his rounds: he sits at the water, the cat on his cap. */
-  function drawKeeper(g, { ticks, rowsEnd }) {
-    const { hut, keeper } = plan;
-    drawHut(g, ticks, freeOf(hut.y - 18, rowsEnd));
-    const free = freeOf(keeper.y + 8, rowsEnd);
+  function drawKeeper(g, ticks) {
+    const { keeper } = plan;
+    drawHut(g, ticks, there.hut);
+    const free = there.keeper;
     if (free < 0.02) return;
     const { x, y } = keeper;
     const breath = lamp > 0.5 && ticks % 44 < 7 ? 1 : 0;
@@ -385,10 +435,10 @@ export function scene(kit) {
   }
 
   /** Lets go of the light of what was in hand before, and lights the new one. */
-  function follow({ held, playing, resting, covered, still, step, dragging }) {
+  function follow({ held, playing, resting, covered, still, step, dragging }, rowsEnd) {
     const ease = (value, goal, pace = 0.2) => (still ? goal : approach(value, goal, step, pace));
+    clear(rowsEnd, covered, ease);
     lamp = ease(lamp, playing ? (resting ? RESTING_LAMP : 1) : 0);
-    cover = ease(cover, covered ? 1 : 0, 0.12);
     const key = held?.on && held.needle ? held.key : "";
     if (key !== light.key) {
       if (light.strength > ghost.strength) ghost = { x: light.x, strength: light.strength };
@@ -429,12 +479,17 @@ export function scene(kit) {
     const { shore } = plan;
     if (!held || held.needle) drawScale(g, held, held && dyeOf(held, sounds));
 
+    // Rings stay on the water around the scale: none reaches the words below.
+    g.save();
+    g.beginPath();
+    g.rect(0, shore, layout.width, band.bottom - shore);
+    g.clip();
     g.globalCompositeOperation = "lighter";
     for (const ring of rings) {
       // Paused, the pictures end soon after the hand does, and so must the rings.
       drawRing(g, ring, playing ? 1 : clamp(1 - ring.age / 0.7, 0, 1));
     }
-    g.globalCompositeOperation = "source-over";
+    g.restore();
 
     const drawWay = (x, strength, options) => {
       if (strength < 0.02) return;
@@ -450,11 +505,14 @@ export function scene(kit) {
     if (!light.key) return;
     if (held.place === "master") {
       // Its knob lies below the scale, so the light floats between the two.
-      const y = (band.bottom + held.knob.y) / 2;
-      glow(g, glowOf(24, 0.7), light.x, y, 0.8 * light.strength);
+      const { bottom: top } = layout.scale;
+      glow(g, glowOf(24, 0.7), light.x, (top + held.knob.y) / 2, 0.8 * light.strength);
       glow(g, glowOf(19), held.knob.x, held.knob.y, 0.7 * light.strength);
+      const words = masterWords(held);
+      calmWords(g, words);
       g.globalAlpha = light.strength;
-      drawLight(g, Math.round(light.x), band.bottom + 1, held.knob.y - 3, ticks, { kind: "low" });
+      drawLight(g, Math.round(light.x), top, held.knob.y - 4, ticks, { quiet: words });
+      drawTail(g, light.x, band.bottom + 1);
       g.globalAlpha = 1;
       return;
     }
@@ -475,13 +533,25 @@ export function scene(kit) {
     if (grown > 0) drawWay(light.x, light.strength, { grown });
     if (grown === 1) {
       g.globalAlpha = light.strength;
-      drawTail(g, light.x, band.bottom + 1, ticks);
+      drawTail(g, light.x, band.bottom + 1);
       g.globalAlpha = 1;
     } else if (grown === 0 && held.place === "row") {
       const down = (sinceTaken / fall) ** 2;
       g.fillStyle = "#d08d43";
       g.fillRect(Math.round(held.knob.x), Math.round(mix(held.knob.y, shore, down)), 1, 3);
     }
+  }
+
+  /** The number below the needle, and the two words of the master volume, above its bar. */
+  function masterWords({ knob, needle }) {
+    const [, name, value] = footWords;
+    const row = { top: knob.y - 22, bottom: knob.y - 6 };
+    const { bottom } = layout.scale;
+    return [
+      { left: needle.x - 12, right: needle.x + 12, top: band.bottom + 3, bottom: bottom - 3 },
+      { ...name, ...row },
+      { ...value, ...row },
+    ];
   }
 
   /** Small lights that come and go on the water, more of them where water plays. */
@@ -494,8 +564,10 @@ export function scene(kit) {
       const at = ticks * 0.03 + hash(i * 5);
       if (at % 1 >= 0.5) continue;
       const y = shore + 4 + hash(i + 3) * (height - shore - 8);
+      const x = hash(i * 9 + Math.floor(at)) * width;
+      if (touchesWords(footWords, x, y, 5 + (i % 7))) continue;
       g.fillStyle = i % 5 < 3 * weather.water ? "#22332b" : "#1b2822";
-      g.fillRect(Math.round(hash(i * 9 + Math.floor(at)) * width), Math.round(y), 5 + (i % 7), 1);
+      g.fillRect(Math.round(x), Math.round(y), 5 + (i % 7), 1);
     }
     g.globalAlpha = 1;
   }
@@ -530,15 +602,29 @@ export function scene(kit) {
     g.globalAlpha = 1;
   }
 
-  /** Words on the water: the light is held down behind them. */
+  /**
+   * Words on the water: no light behind them. What is as dark as the water stays as it is, so
+   * there is no box to be seen, and the light ends in steps.
+   */
   function calmWords(g, quiet) {
     g.globalCompositeOperation = "darken";
-    g.fillStyle = UNDER_WORDS;
-    for (const { left, top, right, bottom } of quiet) {
-      const x = Math.floor(left) - 2;
-      const y = Math.floor(top) - 2;
-      g.fillRect(x, y, Math.ceil(right) + 2 - x, Math.ceil(bottom) + 2 - y);
-    }
+    const land = plan.shore + 2;
+    CALM.forEach((color, i) => {
+      const out = CALM.length - 1 - i;
+      for (const { left, top, right, bottom } of quiet) {
+        const x = Math.floor(left) - 1 - out * 2;
+        const width = Math.ceil(right) + 1 + out * 2 - x;
+        const from = Math.floor(top) - out;
+        const low = Math.ceil(bottom) + out;
+        // The scale keeps its own ground, and the shore its grass.
+        const to = top < band.top ? Math.min(low, band.top) : low;
+        g.fillStyle = color;
+        if (to > Math.max(from, land))
+          g.fillRect(x, Math.max(from, land), width, to - Math.max(from, land));
+        g.fillStyle = CALM_LAND;
+        if (out === 3 && from < land) g.fillRect(x, from, width, Math.min(to, land) - from);
+      }
+    });
     g.globalCompositeOperation = "source-over";
   }
 
@@ -556,13 +642,13 @@ export function scene(kit) {
         const goal = Math.min(1, sum);
         weather[name] = still ? goal : approach(weather[name], goal, step, 0.2);
       }
-      follow(frame);
-
       // Rows that go on below the foot have no air under them.
       const air = rows
         ? clamp((layout.foot.top - rows.bottom) * 2, 0, BELOW_ROWS_PX / layout.px)
         : 0;
       const rowsEnd = rows ? rows.bottom - air : 0;
+      follow(frame, rowsEnd);
+
       const { left, right } = layout.column;
       const isHidden = (x, y) =>
         (rows && y > rows.top - 3 && y < rowsEnd && x > left - 1 && x < right) ||
@@ -570,12 +656,12 @@ export function scene(kit) {
           (box) => x > box.left - 3 && x < box.right + 3 && y > box.top - 8 && y < box.bottom + 2,
         );
 
-      drawSky(g, { ticks, rowsEnd });
+      drawSky(g, ticks);
       g.drawImage(farHill, 0, 0);
       if (weather.noise > 0.02) drawMist(g, ticks);
       g.drawImage(nearHill, 0, 0);
-      drawWeather(g, { ticks, rowsEnd, isHidden });
-      drawKeeper(g, { ticks, rowsEnd });
+      drawWeather(g, { ticks, isHidden });
+      drawKeeper(g, ticks);
       if (plan.dusk > 0) {
         g.globalAlpha = plan.dusk;
         g.fillStyle = NIGHT;

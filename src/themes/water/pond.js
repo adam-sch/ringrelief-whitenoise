@@ -15,14 +15,18 @@ const FAINT_LIGHT = {
   warm: "#7a4422",
   bright: "#7a4422",
 };
-/** Behind words, so that they can still be read, and with the master volume in hand. */
-const UNDER_WORDS = { dark: "#2e1f15", low: "#4a2c18", warm: "#5a331c", bright: "#623b20" };
 const MOONLIGHT = { dark: "#262a20", low: "#3a3725", warm: "#544a2f", bright: "#6b5c38" };
 
 const dot = (g, x, y, width, color) => {
   g.fillStyle = color;
   g.fillRect(Math.round(x), Math.round(y), Math.round(width), 1);
 };
+
+/** Whether a dash of light would strike through a word. */
+export const touchesWords = (words, x, y, long) =>
+  words.some(
+    (box) => x < box.right + 2 && x + long > box.left - 2 && y > box.top - 2 && y < box.bottom + 2,
+  );
 
 /** Where the water begins at `x`. */
 export const bankAt = (shore, x) =>
@@ -36,8 +40,9 @@ export const bankAt = (shore, x) =>
  * @param {number} height of the screen
  * @param {Layer} far the far hill
  * @param {Layer} near the near hill
+ * @param {import("../scene-types").Box[]} words where words stand at the foot: no ripple there
  */
-export function paintPond({ width, shore }, height, far, near) {
+export function paintPond({ width, shore }, height, far, near, words) {
   const layer = new Layer(width, height);
   const seen = ({ pixels }, x, y) => pixels[y * width + x] !== 0;
   const banks = Array.from({ length: width }, (_, x) => bankAt(shore, x));
@@ -64,7 +69,9 @@ export function paintPond({ width, shore }, height, far, near) {
   for (let i = 0; i < width * (height - shore) * 0.0022; i++) {
     const y = shore + 2 + Math.round(hash(i + 60) ** 1.7 * (height - shore - 4));
     const x = hash(i * 9 + 4) * width;
-    layer.rect(x, y, 4 + Math.round(hash(i * 3) * 14), 1, y < shore + 34 ? "#1f2e27" : "#16211c");
+    const long = 4 + Math.round(hash(i * 3) * 14);
+    if (touchesWords(words, x, y, long)) continue;
+    layer.rect(x, y, long, 1, y < shore + 34 ? "#1f2e27" : "#16211c");
   }
   for (let x = 0; x < width; x++) {
     const bank = banks[x];
@@ -131,25 +138,31 @@ export function rimLayer(radius, thick, isLit) {
  * @param {number} ticks
  * @param {{
  *   grown?: number,
- *   kind?: "bright" | "faint" | "moon" | "low",
+ *   kind?: "bright" | "faint" | "moon",
  *   quiet?: import("../scene-types").Box[],
- * }} [options] `grown` is how much of it is there, from the shore down; it is dim behind the
- *   boxes of `quiet`
+ * }} [options] `grown` is how much of it is there, from the shore down; it breaks off
+ *   around the boxes of `quiet`
  */
 export function drawLight(g, x, top, bottom, ticks, options = {}) {
   const { grown = 1, kind = "bright", quiet = [] } = options;
-  const colors = { bright: LIGHT, faint: FAINT_LIGHT, moon: MOONLIGHT, low: UNDER_WORDS }[kind];
+  const colors = { bright: LIGHT, faint: FAINT_LIGHT, moon: MOONLIGHT }[kind];
   const length = bottom - top;
   for (let j = 0; j <= length * grown; j++) {
     const y = top + j;
-    const words = quiet.filter((box) => y >= box.top - 1 && y <= box.bottom);
-    /** One dash, dim where words stand on it. */
+    const words = quiet.filter((box) => y >= box.top - 1 && y <= box.bottom + 1);
+    /** One dash, or what words leave of it. */
     const dash = (from, long, shade) => {
-      dot(g, from, y, long, colors[shade]);
+      let pieces = [[Math.round(from), Math.round(from) + long]];
       for (const box of words) {
-        const left = Math.max(Math.round(from), Math.floor(box.left) - 1);
-        const right = Math.min(Math.round(from) + long, Math.ceil(box.right) + 1);
-        if (right > left) dot(g, left, y, right - left, UNDER_WORDS[shade]);
+        const left = Math.floor(box.left) - 2;
+        const right = Math.ceil(box.right) + 2;
+        pieces = pieces.flatMap(([start, end]) => [
+          [start, Math.min(end, left)],
+          [Math.max(start, right), end],
+        ]);
+      }
+      for (const [start, end] of pieces) {
+        if (end > start) dot(g, start, y, end - start, colors[shade]);
       }
     };
     const down = j / length;
@@ -166,14 +179,8 @@ export function drawLight(g, x, top, bottom, ticks, options = {}) {
   }
 }
 
-/** What is left of the light below the needle. */
-export function drawTail(g, x, y, ticks) {
-  for (let j = 0; j < 4; j++) {
-    if (j === 1) continue;
-    const half = 5 - j;
-    dot(g, x - half + Math.sin(j * 1.3 + ticks * 0.11), y + j, half * 2 + 1, LIGHT.dark);
-  }
-}
+/** What is left of the light below the needle, above the numbers of the scale. */
+export const drawTail = (g, x, y) => dot(g, x - 5, y, 11, LIGHT.dark);
 
 /** The bar in hand once more, small and broken, right under the shore. */
 export function drawBarOnWater(g, shore, from, to, width, colors, ticks) {
