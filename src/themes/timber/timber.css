@@ -1,15 +1,156 @@
+/*
+ * Plain squared timbers: the bar as thick wood with a lit top edge, up to its value, and the
+ * rest of it in the dark. All of it is painted here, so that it is complete without the picture.
+ */
 [data-theme="timber"] {
   --row-height: 54px;
   --row-gap: 22px;
   --bar-height: 16px;
-  /* The way that is left is a dark lane as thick as the bar, like the scale it opens into. */
+  /* The rest of the bar is as thick as its lit part, like the scale it opens into. */
   --rest-height: 100%;
+  /* A lit edge and one in the shade, for wood that is lit and wood that isn't. */
+  --lip: inset 0 2px var(--fill);
+  --lip-dark: inset 0 2px var(--line);
+  --sole: inset 0 -2px color-mix(in srgb, var(--bar) 55%, var(--background));
+  --sole-dark: inset 0 -2px var(--background);
+  /* The valley is quiet behind words: a pool of dark, as large as they are. */
+  --pool: color-mix(in srgb, var(--background) 62%, transparent);
 }
 
 @media (max-height: 820px) {
   [data-theme="timber"] {
     --row-height: 52px;
     --row-gap: 16px;
-    --bar-height: 16px;
   }
+}
+
+/* ---- the timbers ---- */
+
+[data-theme="timber"] .bar-track > .bar-rest {
+  box-shadow: var(--lip-dark), var(--sole-dark);
+}
+
+[data-theme="timber"] .bar-fill {
+  box-shadow: var(--lip), var(--sole);
+}
+
+/* The peg stands out a little above and below. */
+[data-theme="timber"] .bar-track > .bar-knob {
+  top: -2px;
+  bottom: -2px;
+}
+
+/* As long as the face is there, it and the bar are one piece of wood: no edge between them. */
+[data-theme="timber"] .lane:has(> .face):not([data-rising]) {
+  & .bar-rest {
+    box-shadow: var(--lip-dark);
+  }
+
+  & .bar-fill {
+    box-shadow: var(--lip);
+  }
+}
+
+[data-theme="timber"] .lane[data-rising]:has(> .face) {
+  & .bar-rest {
+    box-shadow: var(--sole-dark);
+  }
+
+  & .bar-fill {
+    box-shadow: var(--sole);
+  }
+}
+
+/* The far edge of the face comes out with it: its sole, or its lit top where it opens upward. */
+[data-theme="timber"] .face-plank::after {
+  --tip: calc(var(--inset) + var(--to) * (100% - 2 * var(--inset)));
+  --start: calc(var(--inset) + var(--from, -1) * (100% - 2 * var(--inset)));
+  --closed: translateY(calc(2px - var(--face)));
+  position: absolute;
+  inset: auto 0 0;
+  height: 2px;
+  content: "";
+  background-color: var(--background);
+  transform: var(--closed);
+  transition: transform var(--duration-room) var(--ease-room);
+}
+
+[data-theme="timber"] .lane[data-rising] .face-plank::after {
+  --closed: translateY(calc(var(--face) - 2px));
+  inset: 0 0 auto;
+  background: linear-gradient(
+    90deg,
+    var(--line) var(--start),
+    var(--fill) var(--start) var(--tip),
+    var(--line) var(--tip)
+  );
+}
+
+[data-theme="timber"] .lane[data-open] .face-plank::after {
+  transform: none;
+
+  @starting-style {
+    transform: var(--closed);
+  }
+}
+
+/* The needle waits until there is wood behind it. */
+[data-theme="timber"] .lane[data-open] .face-needle {
+  transition-delay: 240ms;
+}
+
+/* ---- behind words ---- */
+
+[data-theme="timber"] :is(.bar-name, .bar-number, .head-words, .rows-empty > *) {
+  background-color: var(--pool);
+  border-radius: 6px;
+  box-shadow: 0 0 14px 8px var(--pool);
+}
+
+[data-theme="timber"] .rows-empty button {
+  border-radius: 24px;
+}
+
+[data-theme="timber"] .bar-name {
+  flex: 0 1 auto;
+}
+
+[data-theme="timber"] .bar-number {
+  margin-left: auto;
+}
+
+/* An opened master volume pushes the line above it up, over the last row: the rows end earlier. */
+[data-theme="timber"] .scroller {
+  mask-repeat: no-repeat;
+  mask-size: 100% 100%;
+  transition: mask-size var(--duration-room) var(--ease-room);
+}
+
+[data-theme="timber"] .mixer:has(> .foot[data-master-open]) .scroller {
+  mask-image: linear-gradient(black calc(100% - 16px), transparent);
+  mask-size: 100% calc(100% - 46px);
+}
+
+/* ---- the rest ---- */
+
+/* Play is the sawn end of a log: with rings and bark, or the one in the picture. */
+[data-theme="timber"] .play {
+  background-image: radial-gradient(
+    closest-side,
+    var(--play) 32%,
+    var(--trough) 34% 36%,
+    var(--play) 38% 62%,
+    var(--trough) 64% 66%,
+    var(--play) 68% 86%,
+    var(--trough) 88% 93%,
+    var(--fill) 95%
+  );
+}
+
+[data-theme="timber"][data-scene="on"] .play {
+  background: none;
+}
+
+[data-theme="timber"] :is(.sheet, .notices) {
+  box-shadow: var(--lip);
 }
