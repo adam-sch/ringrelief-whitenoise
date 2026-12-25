@@ -32,8 +32,10 @@ describe("theme store", () => {
       throw new Error("blocked");
     };
     const store = createThemeStore({ getItem: fail, setItem: fail });
+    expect(store.isSaved()).toBe(true); // nothing to save yet
     store.choose("timber");
     expect(store.get().id).toBe("timber");
+    expect(store.isSaved()).toBe(false);
   });
 
   it("sets the attribute before it tells anybody, and ignores an id it doesn't know", () => {

@@ -82,7 +82,7 @@ const rowOf = (root, key) => root.querySelector(`[data-bar="${key}"]`);
 export default function Mixer({ status }) {
   const mixer = useMixer();
   const { state, volumeCap, sleepEndsAt } = mixer;
-  const { theme } = useTheme();
+  const { theme, isSaved: isThemeSaved } = useTheme();
   const opensInRow = theme.scale === "row";
   const history = useHistory(mixer.mixCount);
   const [sheet, setSheet] = useState(/** @type {Sheet | null} */ (null));
@@ -482,10 +482,10 @@ export default function Mixer({ status }) {
           sharedLink={mixer.sharedLink}
           onAcceptShared={mixer.acceptSharedMix}
           onDismissShared={mixer.dismissSharedMix}
-          // The mixes show it in its place, and it would lie over one of the themes.
+          // The mixes show it in its place. Over the themes it would lie on one of them.
           recent={sheet === "mixes" || sheet === "themes" ? null : mixer.recent}
           onUndo={mixer.undoRecent}
-          savingFailed={mixer.savingFailed}
+          savingFailed={sheet !== "themes" && (mixer.savingFailed || !isThemeSaved)}
         />
       </div>
 

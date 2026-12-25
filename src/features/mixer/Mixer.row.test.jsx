@@ -133,6 +133,23 @@ describe("Mixer with the scale in the row", () => {
     expect(screen.queryByRole("region", { name: "In hand" })).toBeNull();
   });
 
+  it("says that a theme can't be saved, once the themes are closed", async () => {
+    const { user, page } = setUp();
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new Error("full");
+    });
+    const themes = await page.open("Themes");
+    await user.click(themes.getByRole("button", { name: /^Water/ }));
+    expect(screen.queryByRole("alert")).toBeNull();
+    await page.close();
+    expect(screen.getByRole("alert")).toHaveTextContent(/^Not saved:/);
+    vi.mocked(Storage.prototype.setItem).mockRestore();
+    await page.open("Themes");
+    await user.click(themes.getByRole("button", { name: /^Timber/ }));
+    await page.close();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
   it("keeps what was set when the theme changes, and changes nothing by it", async () => {
     const { user, page } = setUp();
     drag(page.level("Pink noise").parentElement, 40);
