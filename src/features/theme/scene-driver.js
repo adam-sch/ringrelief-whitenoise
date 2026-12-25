@@ -29,6 +29,7 @@ const LONG_AGO_S = 60;
  * @property {boolean} covered
  */
 
+/** @param {number} width @param {number} height */
 function createSurface(width, height) {
   const image = document.createElement("canvas");
   image.width = Math.max(1, Math.round(width));
@@ -45,7 +46,7 @@ function createSurface(width, height) {
 export function createKit(colors) {
   return {
     colors: structuredClone(colors),
-    surface: (width, height) => createSurface(width, height),
+    surface: createSurface,
     bake(layer) {
       const { g, image } = createSurface(layer.width, layer.height);
       const data = g.createImageData(layer.width, layer.height);
@@ -158,7 +159,6 @@ export function startSceneDriver(canvas, { readDrift, readNeedle }) {
   /** @returns {boolean} whether the scene was laid out anew */
   function arrange() {
     const { innerWidth, innerHeight, devicePixelRatio } = window;
-    if (placesChanged) places = {};
     placesChanged = false;
     places = { ...places, ...measurePlaces() };
     const size = pictureSize(innerWidth, innerHeight, devicePixelRatio);
@@ -226,7 +226,8 @@ export function startSceneDriver(canvas, { readDrift, readNeedle }) {
       scene.draw(g, frame);
       const took = window.performance.now() - began;
       g.restore();
-      if (!arranged) slowPictures = took > BUDGET_MS ? slowPictures + 1 : 0;
+      // Once too slow it stays so: a quick picture now and then doesn't change that.
+      if (!arranged && !isTooSlow()) slowPictures = took > BUDGET_MS ? slowPictures + 1 : 0;
       if (fade) {
         g.globalAlpha = 1 - (now - fade.since) / FADE_MS;
         g.drawImage(fade.picture, 0, 0);
@@ -247,9 +248,14 @@ export function startSceneDriver(canvas, { readDrift, readNeedle }) {
     placesChanged = true;
     handleChange();
   }
+  function handleResize() {
+    places = {};
+    handlePlacesChange();
+  }
   /** Hidden and forced colors: nothing is drawn, and all of it is caught up with afterwards. */
   function handleViewChange() {
     if (forcedColors.matches) clear();
+    slowPictures = 0; // it may have been the phone that was busy, not the scene
     if (canDraw()) handlePlacesChange();
     else cancel();
   }
@@ -265,7 +271,7 @@ export function startSceneDriver(canvas, { readDrift, readNeedle }) {
   const rest = new window.MutationObserver(handleChange);
   rest.observe(root, { attributeFilter: ["data-resting"] });
   const events = [
-    [window, "resize", handlePlacesChange],
+    [window, "resize", handleResize],
     [document, "scroll", handleChange, { capture: true, passive: true }],
     [document, "visibilitychange", handleViewChange],
     [document.fonts, "loadingdone", handlePlacesChange],

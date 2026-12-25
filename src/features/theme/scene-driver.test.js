@@ -309,7 +309,14 @@ describe("scene driver", () => {
       driver.update(theme, { ...PLAYING, sounds: [{ ...PLAYING.sounds[0], level: i / 10 }] });
       expect(picturesIn(theme, QUIET_MS / 2)).toBe(0);
     }
+    theme.cost = 0;
     expect(picturesIn(theme, 5000)).toBe(1);
+    expect(picturesIn(theme, 5000)).toBe(0);
+
+    setHidden(true); // opened again: another chance
+    setHidden(false);
+    settle();
+    expect(picturesIn(theme, 1000)).toBe(1000 / STEP_MS);
   });
 
   it("forgives a slow picture now and then", () => {
