@@ -46,7 +46,9 @@ allows files in `src/themes/` to import only from there, and bans the browser's 
 
 - It draws in steps, about 8 a second, only while playing, visible and not at rest. Paused, at
   rest, hidden or with reduced motion there is no timed drawing, but one still picture after
-  any change: a value, the size, the theme, a restored canvas.
+  any change: a value, the size, the theme, a restored canvas. Unless motion is reduced, the
+  picture first follows the change until it has come to rest (0.8 s, or as long as a sheet or the
+  scale still slides), also while paused: otherwise it would show where things were on their way.
 - It catches every error of a scene, clears the canvas and leaves the plain page color. An error
   boundary around the picture keeps it apart from the mixer, which holds the sound.
 - After several draws over budget it keeps a still picture. A scene that never returns is not
