@@ -11,3 +11,18 @@
     --bar-height: 14px;
   }
 }
+
+/* The scale lies on the pond: the picture has a ground for it, with edges broken by the water. */
+[data-theme="water"][data-scene="on"] .tape {
+  --scale-ground: transparent;
+}
+
+/* The knob in hand is a lantern: its light, which the picture draws, comes through the row. */
+[data-theme="water"][data-scene="on"] .thread[data-held] .bar {
+  --lit: calc(var(--inset) + var(--at) * (100% - 2 * var(--inset)));
+  background: radial-gradient(
+    42px at var(--lit) calc(100% - var(--bar-px, var(--bar-height)) / 2),
+    transparent 30%,
+    var(--row)
+  );
+}
