@@ -99,14 +99,36 @@ describe("Mixer with the scale in the row", () => {
     await user.keyboard("{ArrowRight}");
     expect(page.level("Pink noise")).toHaveAttribute("aria-valuetext", "40.1%");
     await user.keyboard("{Escape}");
-    expect(screen.queryByRole("region", { name: "In hand" })).toBeNull();
+    expect(isOpen(page.level("Pink noise"))).toBe(false);
     expect(document.body).not.toHaveFocus();
   });
 
-  it("opens the timer's bar at once, and closes everything with the sheet", async () => {
+  it("keeps the way back at the foot when a bar closes by itself", async () => {
+    const { user, page } = setUp();
+    const pink = page.level("Pink noise");
+    drag(pink.parentElement, 40);
+    wait(LET_GO_AFTER_MS);
+    expect(isOpen(pink)).toBe(false);
+    expect(page.inHand().getByRole("heading")).toHaveTextContent("Pink noise");
+    await user.click(page.inHand().getByRole("button", { name: "Undo to 40.0%" }));
+    expect(pink).toHaveAttribute("aria-valuetext", "40.0%");
+    expect(isOpen(pink)).toBe(false);
+
+    const drift = await page.open("Gentle drift");
+    const far = drift.getByRole("slider", { name: "How far" });
+    drag(far.parentElement, 40);
+    wait(LET_GO_AFTER_MS);
+    expect(isOpen(far)).toBe(false);
+    expect(page.inHand().getByRole("button", { name: /^Undo to/ })).toBeInTheDocument();
+  });
+
+  it("opens the timer's bar at once and leaves it open, and closes everything with the sheet", async () => {
     const { page } = setUp();
     const timer = await page.open("Sleep timer");
-    expect(isOpen(timer.getByRole("slider", { name: "Stop after" }))).toBe(true);
+    const bar = timer.getByRole("slider", { name: "Stop after" });
+    expect(isOpen(bar)).toBe(true);
+    wait(3 * LET_GO_AFTER_MS);
+    expect(isOpen(bar)).toBe(true);
     await page.close();
     expect(screen.queryByRole("region", { name: "In hand" })).toBeNull();
   });

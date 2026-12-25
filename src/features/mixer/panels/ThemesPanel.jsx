@@ -8,7 +8,7 @@ import { Panel } from "./Panel";
  */
 export function ThemesPanel({ open, onClose }) {
   return (
-    <Panel open={open} title="Themes" onClose={onClose}>
+    <Panel open={open} title="Themes" hangs onClose={onClose}>
       <ThemeChoices />
     </Panel>
   );

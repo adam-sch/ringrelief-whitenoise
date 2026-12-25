@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createInitialState, mixerReducer } from "../mixer-state";
@@ -69,6 +69,25 @@ describe("MixesPanel", () => {
     expect(screen.getByRole("status")).toHaveTextContent("Deleted Evening.");
     await user.click(screen.getByRole("button", { name: "Undo" }));
     expect(onUndo).toHaveBeenCalled();
+  });
+
+  it("leaves the list where it is when a mix is loaded or deleted", () => {
+    const mixes = ["A", "B", "C"].map((name) => ({ name, mix: pink }));
+    const undo = { mix: pink, mixName: null };
+    const recent = { kind: "loaded", source: "saved", name: "B", missing: 0, undo };
+    renderPanel({ mixes, current: "B", recent });
+    const list = screen.getAllByRole("list").at(-1);
+    expect(list.children).toHaveLength(3);
+    expect(list).not.toContainElement(screen.getByRole("status"));
+    cleanup();
+
+    const entry = { name: "B", mix: pink };
+    const deleted = { ...recent, kind: "deleted", undo: { entry, index: 1, mixName: null } };
+    renderPanel({ mixes: [mixes[0], mixes[2]], recent: deleted });
+    const rows = [...screen.getAllByRole("list").at(-1).children];
+    expect(rows).toHaveLength(3);
+    expect(rows[1]).toContainElement(screen.getByRole("button", { name: "Undo" }));
+    expect(rows[2]).toHaveTextContent("C");
   });
 
   it("shows the link when it can't be copied", async () => {

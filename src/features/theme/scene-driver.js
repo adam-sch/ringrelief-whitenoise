@@ -15,6 +15,9 @@ export const SLOW_PICTURES = 8;
 /** How long a scene that is too slow has to be left alone before its next picture. */
 export const QUIET_MS = 300;
 
+/** A scene that failed gets another chance this many times, until another theme is chosen. */
+export const MOST_RETRIES = 3;
+
 const LONGEST_STEP_S = 0.25;
 const LONG_AGO_S = 60;
 
@@ -95,6 +98,7 @@ export function startSceneDriver(canvas, { readDrift, readNeedle }) {
   /** The still things may stand elsewhere now. */
   let placesChanged = true;
   let broken = false;
+  let retries = 0;
   let lost = false;
   let slowPictures = 0;
 
@@ -240,6 +244,7 @@ export function startSceneDriver(canvas, { readDrift, readNeedle }) {
     } catch (error) {
       broken = true;
       clear();
+      places = {};
       console.error(`The picture of the theme "${theme.id}" failed`, error);
     }
   }
@@ -248,13 +253,21 @@ export function startSceneDriver(canvas, { readDrift, readNeedle }) {
     placesChanged = true;
     handleChange();
   }
+  /** Another size or a new look at the page: what went wrong may have been about the old one. */
+  function tryAgain() {
+    if (!broken || retries >= MOST_RETRIES) return;
+    broken = false;
+    retries++;
+  }
   function handleResize() {
+    tryAgain();
     places = {};
     handlePlacesChange();
   }
   /** Hidden and forced colors: nothing is drawn, and all of it is caught up with afterwards. */
   function handleViewChange() {
     if (forcedColors.matches) clear();
+    if (!document.hidden) tryAgain();
     slowPictures = 0; // it may have been the phone that was busy, not the scene
     if (canDraw()) handlePlacesChange();
     else cancel();
@@ -301,6 +314,7 @@ export function startSceneDriver(canvas, { readDrift, readNeedle }) {
         scene = null;
         layout = null;
         broken = false;
+        retries = 0;
         slowPictures = 0;
       }
       handleChange();

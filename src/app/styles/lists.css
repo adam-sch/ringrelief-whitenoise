@@ -155,6 +155,68 @@
     width: auto;
   }
 
+  /*
+   * What was loaded, with the way back, has its place whether something was loaded or not: the
+   * list below stays where it is.
+   */
+  .mixes-line {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    display: grid;
+    align-items: center;
+    min-height: max(56px, 3.5rem);
+    margin-inline: calc(var(--edge) * -1);
+    padding-inline: var(--edge);
+    background-color: var(--sheet);
+
+    & > * {
+      grid-area: 1 / 1;
+    }
+
+    & > .panel-note {
+      padding-block: 4px;
+    }
+
+    & > [data-idle] {
+      visibility: hidden;
+    }
+
+    & p {
+      display: -webkit-box;
+      overflow: hidden;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+    }
+
+    & .recent {
+      margin-right: -14px;
+      font-size: 0.9375rem;
+      line-height: 1.4;
+    }
+  }
+
+  /* A deleted mix leaves its place empty for as long as it can come back. */
+  .mix-gone {
+    & .mix-load {
+      visibility: hidden;
+    }
+
+    /* The end of the line is where "Delete" was. */
+    & .recent {
+      position: absolute;
+      inset: 0 calc(var(--edge) + 5rem) auto var(--edge);
+      color: var(--muted);
+    }
+
+    & .recent > p {
+      flex: 0 1 auto;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+  }
+
   .mix {
     position: relative;
     margin-inline: calc(var(--edge) * -1);

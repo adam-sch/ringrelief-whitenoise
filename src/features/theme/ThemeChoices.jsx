@@ -21,9 +21,13 @@ function Sample({ theme, delay }) {
  */
 export function ThemeChoices() {
   const { theme: current, themes, choose } = useTheme();
+  const chosenRef = useRef(/** @type {HTMLButtonElement | null} */ (null));
+  // On a low screen the one that is chosen may be further down.
+  useEffect(() => chosenRef.current.scrollIntoView?.({ block: "nearest" }), []);
   return themes.map((theme, index) => (
     <button
       key={theme.id}
+      ref={theme.id === current.id ? chosenRef : undefined}
       type="button"
       className="theme-choice"
       aria-pressed={theme.id === current.id}

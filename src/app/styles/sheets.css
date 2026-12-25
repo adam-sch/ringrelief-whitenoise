@@ -26,6 +26,12 @@
     height: 100%;
   }
 
+  /* The foot is taller in one theme than in another. The themes to choose from must not move
+     with it, so this sheet hangs from its top: just enough for the tallest foot. */
+  .sheet[data-hangs] {
+    top: max(0px, 100dvh - 790px);
+  }
+
   .sheet[data-open] {
     opacity: 1;
     visibility: visible;
@@ -463,10 +469,6 @@
     flex: 1;
     min-width: 0;
     overflow-wrap: anywhere;
-  }
-
-  .sheet .recent {
-    margin-right: -14px;
   }
 
   /* ---- little height: the sheet's own head takes less ---- */

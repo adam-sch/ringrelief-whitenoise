@@ -120,10 +120,8 @@ function Detail({
           <button
             type="button"
             className="panel-word"
-            onClick={(event) => {
-              if (event.detail > 1) return; // a double tap would turn it on again
-              onPower();
-            }}
+            data-once=""
+            onClick={onPower}
             aria-label={`Turn ${enabled ? "off" : "on"} ${sound.label}`}
           >
             {enabled ? "Turn off" : "Turn on"}

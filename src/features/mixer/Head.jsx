@@ -12,7 +12,7 @@ import { formatClock } from "./describe";
  */
 export function Head({ stopsAt = null, status, onThemes }) {
   return (
-    <header className="head" data-place="head">
+    <header className="head" data-place="head" data-above-rows="">
       <button
         type="button"
         className="head-logo"

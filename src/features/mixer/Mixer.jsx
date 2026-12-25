@@ -32,6 +32,7 @@ import { Rows } from "./Rows";
 import { encodeMixFragment } from "./share-link";
 import { isStarred, withStar } from "./sound-browser";
 import { useCloseRequest } from "./use-close-request";
+import { useDoubleTaps } from "./use-double-taps";
 import { useDriftMotion } from "./use-drift-motion";
 import { useHistory } from "./use-history";
 import { useKeysInUse } from "./use-keys-in-use";
@@ -58,6 +59,14 @@ const SHEETS_WITHOUT_BARS = /** @type {Sheet[]} */ (["mixes", "sounds", "themes"
 /** Filled bars get darker the more of them there are, so that a full screen is no lamp. */
 const DUSK = { from: 1.36, by: 0.12, least: 0.34 };
 
+/**
+ * A bar that has opened in its row and is closed again: it is still known at the foot, with
+ * the way back.
+ *
+ * @param {(Held & { closed?: boolean }) | null} held
+ */
+const close = (held) => held && { ...held, closed: true };
+
 /** @param {HTMLElement} root @param {string} key @returns {HTMLElement | null} */
 const rowOf = (root, key) => root.querySelector(`[data-bar="${key}"]`);
 
@@ -77,9 +86,9 @@ export default function Mixer({ status }) {
   const opensInRow = theme.scale === "row";
   const history = useHistory(mixer.mixCount);
   const [sheet, setSheet] = useState(/** @type {Sheet | null} */ (null));
-  /** What was taken last among the rows, and since a sheet opened. */
-  const [taken, setTaken] = useState(/** @type {Held | null} */ (null));
-  const [takenInSheet, setTakenInSheet] = useState(/** @type {Held | null} */ (null));
+  /** What was taken last among the rows, and since a sheet opened; see `close`. */
+  const [taken, setTaken] = useState(/** @type {ReturnType<typeof close>} */ (null));
+  const [takenInSheet, setTakenInSheet] = useState(/** @type {ReturnType<typeof close>} */ (null));
   const [dragging, setDragging] = useState(/** @type {"bar" | "tape" | null} */ (null));
   /** Whose detail it is; a sound or the master volume. */
   const [detailOf, setDetailOf] = useState(MASTER);
@@ -91,6 +100,7 @@ export default function Mixer({ status }) {
   useRest(state.playing);
   useKeysInUse();
   useSpaceKey(mixer.togglePlayback);
+  useDoubleTaps();
   const timer = useTimerSetting({
     shown: sheet === "timer",
     dragging: dragging !== null,
@@ -109,30 +119,39 @@ export default function Mixer({ status }) {
   }
 
   /** What was taken, if it still makes sense: another mix may have been loaded. */
-  function stillThere(/** @type {Held | null} */ held) {
+  function stillThere(/** @type {ReturnType<typeof close>} */ held) {
     if (!held) return null;
     const isSound = held.id in state.sounds;
     if (isSound && !isShown(held.id)) return null;
     if (!isSound || hasFacet(state, held)) return held;
-    return { id: held.id, facet: /** @type {const} */ ("level") };
+    return { ...held, facet: /** @type {const} */ ("level") };
   }
 
-  /** @returns {Held | null} null only where a bar opens in its row, and none is open */
-  function whatIsHeld() {
+  /**
+   * What the foot is about: null if nothing was taken, or if there is nothing to take but the
+   * master volume, which has a bar of its own.
+   */
+  function whatIsAtFoot() {
     const inSheet = sheet && stillThere(takenInSheet);
     if (inSheet) return inSheet;
     if (opensInRow) return sheet ? null : stillThere(taken);
-    return stillThere(taken) ?? { id: activeSounds[0]?.id ?? MASTER, facet: "level" };
+    const [first] = activeSounds;
+    return stillThere(taken) ?? (first ? { id: first.id, facet: "level" } : null);
   }
-  const held = whatIsHeld();
-  const heldKey = held && `${held.id}:${held.facet}`;
+  const atFoot = whatIsAtFoot();
+  const footKey = atFoot && `${atFoot.id}:${atFoot.facet}`;
+  /** Where a bar opens in its row it is in hand only as long as it is open. */
+  const held = opensInRow && atFoot?.closed ? null : atFoot;
+  const heldKey = held && footKey;
   const heldSound = SOUNDS.find((sound) => sound.id === held?.id);
 
   const mixerRef = useRef(/** @type {HTMLDivElement | null} */ (null));
   const stageRef = useRef(/** @type {HTMLDivElement | null} */ (null));
   const needleRef = useRef(/** @type {(() => object | null) | null} */ (null));
   useDriftMotion(mixerRef, state.playing && state.drift, mixer.readDrift);
-  useLetGo(opensInRow && !dragging ? heldKey : null, letGo);
+  // The timer's bar is the only one in its sheet: there is nothing to make room for.
+  const closesItself = opensInRow && !dragging && held?.id !== TIMER;
+  useLetGo(closesItself ? heldKey : null, letGo);
   useCloseRequest(opensInRow && sheet === null && held !== null, letGo);
 
   /** @param {string} id @param {Facet} facet */
@@ -142,8 +161,8 @@ export default function Mixer({ status }) {
   }
 
   function letGo() {
-    setTaken(null);
-    setTakenInSheet(null);
+    if (sheet) setTakenInSheet(close);
+    else setTaken(close);
   }
 
   /** @param {Sheet} next */
@@ -159,7 +178,7 @@ export default function Mixer({ status }) {
     if (sheet === "sounds" || sheet === "mixes") setTurnedOff({ mixCount: 0, ids: [] });
     setSheet(null);
     setTakenInSheet(null);
-    if (opensInRow) setTaken(null);
+    if (opensInRow) setTaken(close);
   }
 
   /** @param {string} id of a sound, or the master volume */
@@ -327,8 +346,9 @@ export default function Mixer({ status }) {
   const getShareUrl = () =>
     `${window.location.origin}${window.location.pathname}${encodeMixFragment(toMix(state))}`;
   /** Only one that is on its own row has more to it, or the master volume. */
-  const hasDetail = held && (heldSound || held.id === MASTER) && sheet !== "detail";
-  const actions = held && held.id !== TIMER ? setters(held.id, held.facet) : null;
+  const footSound = state.sounds[atFoot?.id];
+  const hasDetail = atFoot && (footSound || atFoot.id === MASTER) && sheet !== "detail";
+  const actions = atFoot && atFoot.id !== TIMER ? setters(atFoot.id, atFoot.facet) : null;
 
   return (
     <div
@@ -462,7 +482,8 @@ export default function Mixer({ status }) {
           sharedLink={mixer.sharedLink}
           onAcceptShared={mixer.acceptSharedMix}
           onDismissShared={mixer.dismissSharedMix}
-          recent={sheet !== "mixes" ? mixer.recent : null}
+          // The mixes show it in its place, and it would lie over one of the themes.
+          recent={sheet === "mixes" || sheet === "themes" ? null : mixer.recent}
           onUndo={mixer.undoRecent}
           savingFailed={mixer.savingFailed}
         />
@@ -475,18 +496,14 @@ export default function Mixer({ status }) {
         onKeyDown={handleFootKey}
       >
         <Dial
-          bind={held && bind(held.id, held.facet)}
+          bind={atFoot && bind(atFoot.id, atFoot.facet)}
           look={look}
-          steps={held ? history.stepsOf(heldKey) : undefined}
+          steps={atFoot ? history.stepsOf(footKey) : undefined}
           onUndo={actions?.onUndo}
           onRedo={actions?.onRedo}
           onReset={actions?.onReset}
-          onDetail={hasDetail ? () => openDetail(held.id) : undefined}
-          onTurnOn={
-            heldSound && !state.sounds[heldSound.id].enabled
-              ? () => turnOn(heldSound.id)
-              : undefined
-          }
+          onDetail={hasDetail ? () => openDetail(atFoot.id) : undefined}
+          onTurnOn={footSound && !footSound.enabled ? () => turnOn(atFoot.id) : undefined}
         />
         <div className="master" data-place="master">
           <Bar bind={bind(MASTER, "level")} />

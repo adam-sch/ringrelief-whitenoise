@@ -61,4 +61,20 @@ describe("layout", () => {
     document.querySelector("#scroller").scrollTop = 50;
     expect(measurePlaces()).toEqual({ head: { left: 20, top: 20, right: 120, bottom: 60 } });
   });
+
+  it("knows that what stands beside the scrolled part doesn't scroll with it", () => {
+    document.body.innerHTML = `<div style="position: relative">
+        <div id="scroller"><div style="position: absolute" data-place="head">
+          <div data-place="logo"></div></div></div></div>`;
+    const box = { left: 20, top: 10, right: 120, bottom: 50, width: 100, height: 40 };
+    for (const name of ["head", "logo"]) {
+      document.querySelector(`[data-place="${name}"]`).getBoundingClientRect = () => box;
+    }
+    document.querySelector("#scroller").scrollTop = 50;
+    const place = { left: 20, top: 10, right: 120, bottom: 50 };
+    expect(measurePlaces()).toEqual({ head: place, logo: place });
+    // Where the scrolled part is what it is placed in, it does.
+    document.querySelector("#scroller").style.position = "relative";
+    expect(measurePlaces().logo.top).toBe(60);
+  });
 });

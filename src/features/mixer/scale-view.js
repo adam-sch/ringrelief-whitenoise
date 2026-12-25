@@ -68,7 +68,7 @@ export function writeNumber(element, text) {
 
 /**
  * @param {HTMLElement} root holds the parts drawn in, each marked with `data-part`:
- *   `number`, `scale` (a canvas), `needle`, and for `under` also `actions`
+ *   `number`, `scale` (a canvas) and `needle`
  * @param {Way} way
  *
  * @typedef {object} ScalePicture
@@ -86,7 +86,6 @@ export function createScaleView(root, way) {
   const number = part("number");
   const canvas = part("scale");
   const needle = part("needle");
-  const actions = part("actions");
 
   /** @type {ScalePicture | null} */
   let picture = null;
@@ -103,7 +102,7 @@ export function createScaleView(root, way) {
   let turning = /** @type {ReturnType<typeof setTimeout> | undefined} */ (undefined);
   /** @type {import("./number-side").Side} */
   let side = "right";
-  /** The width of the number with its buttons, and the text it was measured for. */
+  /** The width of the number, and the text it was measured for. */
   let wide = 0;
   let measured = "";
   const css = getComputedStyle(canvas);
@@ -127,19 +126,12 @@ export function createScaleView(root, way) {
   function room() {
     const text = number.dataset.text ?? "";
     // Digits are all equally wide, so only their count matters.
-    const key = `${text.length} ${actions.childElementCount} ${width()}`;
+    const key = `${text.length} ${width()}`;
     if (key !== measured) {
       measured = key;
       const range = document.createRange();
-      const rects = [number, actions].map((element) => {
-        range.selectNodeContents(element);
-        return range.getBoundingClientRect?.() ?? { left: 0, right: 0, width: 0 };
-      });
-      const seen = rects.filter((rect) => rect.width > 0);
-      wide =
-        Math.max(0, ...seen.map(({ right }) => right)) -
-        Math.min(Infinity, ...seen.map(({ left }) => left));
-      if (!Number.isFinite(wide)) wide = 0;
+      range.selectNodeContents(number);
+      wide = range.getBoundingClientRect?.().width ?? 0;
     }
     return { width: width(), edge: parseFloat(css.getPropertyValue("--edge")) || 0, wide };
   }

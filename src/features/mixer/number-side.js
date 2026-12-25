@@ -2,15 +2,15 @@ import { clamp } from "@/lib/audio/params";
 
 /**
  * Where the scale's needle stands straight under the knob, it would now and then run through
- * the big number. So the number, with Detail and Undo, changes sides with the name. It does
- * that rarely: never for a small move, and never while the fine scale is dragged.
+ * the big number. So the number changes sides with the name. It does that rarely: never for a
+ * small move, and never while the fine scale is dragged. What can be tapped stays in place.
  *
  * @typedef {"left" | "right"} Side where the number is
  *
  * @typedef {object} Room
  * @property {number} width of the screen, px
  * @property {number} edge between the number and the side of the screen, px
- * @property {number} wide the number with its buttons, px
+ * @property {number} wide the number, px
  */
 
 /** The needle may come this close to the number while the finger is still down, px. */

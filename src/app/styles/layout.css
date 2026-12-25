@@ -5,6 +5,8 @@
 @layer components {
   .mixer {
     --edge: 20px;
+    /* How much is left of the words and bars at rest. */
+    --rest-light: 0.5;
     /* Room for the keys on a phone that lies on its side. */
     --rail: 0px;
     --column: 100vw;
@@ -54,7 +56,9 @@
     align-items: center;
     min-height: var(--head-height);
     padding-inline: calc(var(--edge) - 3px) var(--edge);
-    transition: opacity var(--duration-calm) var(--ease-calm);
+    transition:
+      opacity var(--duration-calm) var(--ease-calm),
+      transform var(--duration-room) var(--ease-room);
   }
 
   .head-logo {
@@ -186,21 +190,39 @@
 
   /* ---- untouched for a while: the words sink back and leave the bars and Play ---- */
   .bar-words,
-  .dial > *,
-  .sheet,
+  .dial > :not(.range),
+  .face,
+  .sheet > *,
+  .notices > *,
   .key {
     transition: opacity var(--duration-calm) var(--ease-calm);
   }
 
+  /* Dim, but there for someone who looks for them; and the bars go down with their words. In a
+     sheet only what stands on it: the ground stays, or the picture would shine through. Nothing
+     that is dimmed lies in something else that is. */
   [data-resting] {
-    & :is(.head, .key, .dial > *, .lane .bar-words, .turn-on) {
-      opacity: 0.32;
-      transition-duration: 6s;
+    &
+      :is(
+        .head,
+        .key,
+        .dial > :not(.range),
+        .stage > .scroller .bar-words,
+        .stage > .scroller .bar-track,
+        .master .bar-words,
+        .master .bar-track,
+        .face,
+        .turn-on,
+        .rows-empty,
+        .notices > *,
+        .sheet[data-open] > *
+      ) {
+      opacity: var(--rest-light);
+      transition: opacity 6s var(--ease-calm);
     }
 
-    & .sheet[data-open] {
-      opacity: 0.4;
-      transition-duration: 6s;
+    & .sheet .face {
+      opacity: 1;
     }
 
     & .play {

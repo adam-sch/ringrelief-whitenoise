@@ -86,6 +86,27 @@ describe("the room between the rows", () => {
     expect(view.scrollTop).toBe(FACE_PX);
   });
 
+  it("pushes no row over what stands above a list that is too short to scroll", async () => {
+    vi.stubGlobal("getComputedStyle", () => ({ position: "static", paddingBottom: "" }));
+    const { rows, seen, view, box } = setUp(5);
+    const head = document.createElement("header");
+    head.dataset.aboveRows = "";
+    view.prepend(head);
+    const close = openRow(rows[4]);
+    expect(rows[4]).toHaveAttribute("data-rising");
+    expect(seen()).toEqual([0, 1, 2, 3, 4 + FACE_PX / ROW_PX].map((i) => i * ROW_PX - FACE_PX));
+    expect(view.scrollTop).toBe(FACE_PX);
+    expect(head.style.transform).toBe("");
+
+    // Closing takes it back, and nothing of it is left.
+    close();
+    await Promise.resolve();
+    expect(head.style.transform).toBe("");
+    vi.advanceTimersByTime(ROOM_MS + 100);
+    expect([view.scrollTop, box.style.paddingBottom]).toEqual([0, ""]);
+    expect(seen()).toEqual([0, 1, 2, 3, 4].map((i) => i * ROW_PX));
+  });
+
   it("stays open when the same bar is taken again in the same moment", async () => {
     const { rows, shifts } = setUp(3);
     const close = openRow(rows[0]);

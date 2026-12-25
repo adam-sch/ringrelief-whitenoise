@@ -4,6 +4,7 @@ import {
   FADE_MS,
   FOLLOW_MS,
   LONGEST_FOLLOW_MS,
+  MOST_RETRIES,
   QUIET_MS,
   SLOW_PICTURES,
   startSceneDriver,
@@ -294,6 +295,33 @@ describe("scene driver", () => {
       settle();
       expect(root.dataset.scene).toBeUndefined();
     }
+  });
+
+  it("tries a broken scene again when the page is seen anew, but not for ever", () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const theme = createTheme();
+    const { push } = theme.frames;
+    const fail = () => {
+      throw new Error("broken");
+    };
+    theme.frames.push = fail;
+    driver.update(theme, PLAYING);
+    settle();
+    expect(log).toHaveBeenCalledTimes(1);
+    theme.frames.push = push;
+    window.dispatchEvent(new Event("resize"));
+    settle();
+    expect(root.dataset.scene).toBe("on");
+
+    theme.frames.push = fail;
+    settle();
+    for (let i = 0; i < 6; i++) {
+      setHidden(true);
+      setHidden(false);
+      settle();
+    }
+    expect(log).toHaveBeenCalledTimes(1 + MOST_RETRIES);
+    expect(root.dataset.scene).toBeUndefined();
   });
 
   it("leaves a scene that is too slow with one picture after each change", () => {

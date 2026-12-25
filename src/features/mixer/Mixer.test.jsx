@@ -139,13 +139,15 @@ describe("Mixer", () => {
       expect(Number(page.level("White noise").value)).toBeCloseTo(before + 0.2);
     });
 
-    it("offers the sounds and holds the master volume once the last one is gone", async () => {
-      const { page } = setUp();
+    it("offers the sounds once the last one is gone, and has nothing in hand", async () => {
+      const { page, user } = setUp();
       await page.toggle("Pink noise");
       await page.turnOff("Pink noise");
       await page.open("Sounds");
       await page.close();
 
+      expect(screen.queryByRole("region", { name: "In hand" })).toBeNull();
+      await user.click(screen.getByRole("slider", { name: "Master volume" }));
       expect(page.shown()).toEqual(["Master volume", "50.0%"]);
       expect(await screen.findByText("No sounds are on.")).toBeInTheDocument();
       await page.click("Pick some");

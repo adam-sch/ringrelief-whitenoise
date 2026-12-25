@@ -135,7 +135,7 @@
     transition: transform var(--duration-room) var(--ease-room);
   }
 
-  [data-still] :is(.lane, .lane *, [data-row]) {
+  [data-still] :is(.lane, .lane *, [data-row], .head) {
     transition: none !important;
   }
 

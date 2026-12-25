@@ -20,6 +20,7 @@ export const TIMER = "timer";
  * @property {string} key unique per sound and facet
  * @property {string} name on the bar itself, e.g. "Balance"
  * @property {string} title away from its bar, e.g. "Brown noise balance"
+ * @property {string} [part] the end of the title that says which of the sound's values it is
  * @property {string} label for screen readers
  * @property {import("./scales").Scale} scale
  * @property {number} max how far it can be set: the scale's end, or the volume limit
@@ -144,6 +145,7 @@ export function describeHeld(state, { id, facet }, volumeCap) {
     ...base,
     name: facet === "level" ? sound.label : name,
     title: facet === "level" ? sound.label : label,
+    part: facet === "level" ? undefined : name.toLowerCase(),
     label,
     on: state.sounds[id].enabled,
     category: sound.category,

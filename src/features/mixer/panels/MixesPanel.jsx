@@ -1,4 +1,4 @@
-import { Fragment, useId, useState } from "react";
+import { useId, useState } from "react";
 import { SOUNDS } from "@/data/sounds";
 import { parseMix } from "../mixer-storage";
 import { RecentChange } from "../RecentChange";
@@ -45,57 +45,62 @@ function Mixes({
   getShareUrl,
 }) {
   const deletedAt = recent?.kind === "deleted" ? Math.min(recent.undo.index, mixes.length) : -1;
-  const recentRow = recent && (
-    <li className="panel-arrive">
-      <RecentChange recent={recent} onUndo={onUndo} />
+  const loaded = recent?.kind === "loaded" && recent.source === "saved" ? recent : null;
+  const rows = mixes.map(({ name, mix }) => (
+    <li key={name} className="mix">
+      <button
+        type="button"
+        onClick={() => onLoad(name)}
+        aria-label={`Load ${name}`}
+        aria-current={name === current ? "true" : undefined}
+        className="mix-load"
+      >
+        <span className="mix-name">
+          {name}
+          {name === current && <span className="mix-loaded"> · loaded</span>}
+        </span>
+        <Swatch mix={mix} />
+      </button>
+      <button
+        type="button"
+        onClick={() => onDelete(name)}
+        aria-label={`Delete ${name}`}
+        className="panel-word mix-delete"
+      >
+        Delete
+      </button>
     </li>
-  );
+  ));
+  // The mixes below it stay where they are, so nobody deletes the next one by accident.
+  if (deletedAt !== -1) {
+    rows.splice(
+      deletedAt,
+      0,
+      <li key="deleted" className="mix mix-gone">
+        <span aria-hidden="true" className="mix-load">
+          <span className="mix-name">&nbsp;</span>
+          <Swatch mix={recent.undo.entry.mix} />
+        </span>
+        <RecentChange recent={recent} onUndo={onUndo} />
+      </li>,
+    );
+  }
 
   return (
     <div className="mixes-body">
       <SaveForm mixes={mixes} onSave={onSave} />
       {mixes.length === 0 && deletedAt === -1 && <p className="panel-note">No saved mixes yet.</p>}
-      {(mixes.length > 0 || deletedAt !== -1) && (
-        <ul className="mixes">
-          {mixes.map(({ name, mix }, index) => (
-            <Fragment key={name}>
-              {index === deletedAt && recentRow}
-              <li className="mix">
-                <button
-                  type="button"
-                  onClick={() => onLoad(name)}
-                  aria-label={`Load ${name}`}
-                  aria-current={name === current ? "true" : undefined}
-                  className="mix-load"
-                >
-                  <span className="mix-name">
-                    {name}
-                    {name === current && <span className="mix-loaded"> · loaded</span>}
-                  </span>
-                  <Swatch mix={mix} />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onDelete(name)}
-                  aria-label={`Delete ${name}`}
-                  className="panel-word mix-delete"
-                >
-                  Delete
-                </button>
-              </li>
-              {recent?.kind === "loaded" &&
-                recent.source === "saved" &&
-                recent.name === name &&
-                recentRow}
-            </Fragment>
-          ))}
-          {deletedAt === mixes.length && recentRow}
-        </ul>
-      )}
-      {mixes.length > 1 && (
-        <p className="panel-note">
-          The lock screen&apos;s previous / next buttons step through these mixes.
-        </p>
+      {rows.length > 0 && (
+        <>
+          <div className="mixes-line">
+            <p className="panel-note" data-idle={loaded ? "" : undefined} aria-hidden={!!loaded}>
+              {mixes.length > 1 &&
+                "The lock screen's previous / next buttons step through these mixes."}
+            </p>
+            {loaded && <RecentChange recent={loaded} onUndo={onUndo} />}
+          </div>
+          <ul className="mixes">{rows}</ul>
+        </>
       )}
       {getShareUrl && <ShareLink getUrl={getShareUrl} />}
       <BackupControls onBackup={onBackup} onRestore={onRestore} recent={recent} onUndo={onUndo} />

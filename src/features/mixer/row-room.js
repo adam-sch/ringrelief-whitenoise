@@ -51,13 +51,31 @@ export function createRowRoom(box, { view, pads }) {
   /** The row that is open. @type {HTMLElement | null} */
   let opened = null;
   let rising = false;
+  /** What the list has at its end anyway, px. */
+  const ownPadding = parseFloat(getComputedStyle(box).paddingBottom) || 0;
   let closing = /** @type {ReturnType<typeof setTimeout> | undefined} */ (undefined);
 
   const rows = () => /** @type {HTMLElement[]} */ ([...box.querySelectorAll("[data-row]")]);
+  /**
+   * What stands above the rows and scrolls with them goes up with the first one, or the rows
+   * would be pushed over it. On a phone on its side it stands beside them.
+   */
+  const above = () =>
+    /** @type {HTMLElement[]} */ ([...view.querySelectorAll("[data-above-rows]")]).filter(
+      (element) => getComputedStyle(element).position !== "absolute",
+    );
 
   /** @param {number} px */
   function pad(px) {
-    if (pads) box.style.paddingBottom = px ? `${px}px` : "";
+    if (pads) box.style.paddingBottom = px ? `${px + ownPadding}px` : "";
+  }
+
+  /** How far the view can be scrolled is made enough for this, px. @param {number} top */
+  function padFor(top) {
+    if (!pads || view.scrollHeight - view.clientHeight >= top) return;
+    const plenty = view.clientHeight + top;
+    pad(plenty);
+    pad(plenty - (view.scrollHeight - view.clientHeight - top));
   }
 
   /**
@@ -65,11 +83,14 @@ export function createRowRoom(box, { view, pads }) {
    * @param {boolean} [glides] false for a change that must not be seen
    */
   function place(goal, glides = true) {
-    if (!glides) box.toggleAttribute("data-still", true);
+    if (!glides) view.toggleAttribute("data-still", true);
     const next = new Map();
     const setOff = [];
-    rows().forEach((row, index) => {
-      const y = goal(row, index);
+    const goals = [
+      ...above().map((element) => [element, Math.min(0, goal(element, -1))]),
+      ...rows().map((row, index) => [row, goal(row, index)]),
+    ];
+    goals.forEach(([row, y]) => {
       next.set(row, y);
       if (y === (moved.get(row) ?? 0)) return;
       row.style.transform = y ? `translateY(${y}px)` : "";
@@ -81,7 +102,7 @@ export function createRowRoom(box, { view, pads }) {
       return;
     }
     void box.offsetWidth; // so the browser takes the new places without a transition
-    box.toggleAttribute("data-still", false);
+    view.toggleAttribute("data-still", false);
   }
 
   function spread(glides) {
@@ -103,9 +124,11 @@ export function createRowRoom(box, { view, pads }) {
       rising = isBelowRoom ? fitsAbove || !fitsBelow : !fitsBelow && fitsAbove;
       let nextBase = rising ? from - FACE_PX : from;
       pad(nextBase + FACE_PX);
-      if (nextBase !== 0 && view.scrollHeight > view.clientHeight) {
-        // The same picture, told by the scroll position: then nothing is out of reach.
+      if (nextBase !== 0) {
+        // The same picture, told by the scroll position: then nothing is out of reach. A list
+        // that is too short to scroll gets the height for it.
         const before = view.scrollTop;
+        padFor(before - nextBase);
         view.scrollTop = before - nextBase;
         const scrolled = view.scrollTop - before;
         if (scrolled !== 0) {
@@ -129,7 +152,7 @@ export function createRowRoom(box, { view, pads }) {
     close(row) {
       if (opened !== row) return;
       opened = null;
-      const padding = pads ? parseFloat(box.style.paddingBottom) || 0 : 0;
+      const padding = pads ? (parseFloat(box.style.paddingBottom) || ownPadding) - ownPadding : 0;
       const end = Math.max(0, view.scrollHeight - padding - view.clientHeight);
       const over = pads ? Math.max(0, view.scrollTop - end) : 0;
       base = over;

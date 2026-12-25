@@ -39,6 +39,28 @@ function boxOf(element) {
   return box.width > 0 && box.height > 0 ? box : null;
 }
 
+/**
+ * How far an element has been scrolled, px. What is placed `absolute` is scrolled only by
+ * something that is around the box it is placed in: the name of the app stands beside the
+ * rows on a phone on its side, and stays there.
+ *
+ * @param {Element} element
+ */
+function scrollOf(element) {
+  let scrolled = 0;
+  let isLoose = false;
+  for (let at = element; at; at = at.parentElement) {
+    const { position } = getComputedStyle(at);
+    if (at !== element) {
+      if (position !== "static") isLoose = false;
+      if (!isLoose) scrolled += at.scrollTop;
+    }
+    if (position === "fixed") break;
+    if (position === "absolute") isLoose = true;
+  }
+  return scrolled;
+}
+
 const all = (name) => [...document.querySelectorAll(`[data-place="${name}"]`)];
 
 /** @typedef {Pick<DOMRect, "left" | "top" | "right" | "bottom">} Rect */
@@ -56,8 +78,7 @@ export function measurePlaces() {
     const element = all(name).find(boxOf);
     if (!element) continue;
     const { left, top, right, bottom } = boxOf(element);
-    let scrolled = 0;
-    for (let up = element.parentElement; up; up = up.parentElement) scrolled += up.scrollTop;
+    const scrolled = scrollOf(element);
     places[name] = { left, top: top + scrolled, right, bottom: bottom + scrolled };
   }
   return places;

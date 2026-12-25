@@ -19,10 +19,21 @@ const LEAVE_MS = 700;
  * @param {string} [props.back] where `onBack` leads
  * @param {() => void} [props.onBack] a step back inside the sheet
  * @param {boolean} [props.full] always as tall as there is room, for lists that change
+ * @param {boolean} [props.hangs] its top stays where it is, however tall the foot is
  * @param {import("react").ReactNode} [props.top] stays at the top while the rest scrolls
  * @param {import("react").ReactNode} props.children
  */
-export function Panel({ open, title, onClose, back, onBack, full = false, top, children }) {
+export function Panel({
+  open,
+  title,
+  onClose,
+  back,
+  onBack,
+  full = false,
+  hangs = false,
+  top,
+  children,
+}) {
   const headingId = useId();
   const panelRef = useRef(/** @type {HTMLDivElement | null} */ (null));
   const headingRef = useRef(/** @type {HTMLHeadingElement | null} */ (null));
@@ -82,6 +93,7 @@ export function Panel({ open, title, onClose, back, onBack, full = false, top, c
       inert={!open}
       data-open={open ? "" : undefined}
       data-full={full ? "" : undefined}
+      data-hangs={hangs ? "" : undefined}
       data-place={open ? "sheet" : undefined}
       className="sheet"
     >
