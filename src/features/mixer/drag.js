@@ -16,10 +16,11 @@ export const GIVE_UP_PX = 24;
 export const SCROLL_AFTER_ALL_PX = 40;
 
 /**
- * Lifting a finger rolls it a few px, which would undo a careful setting. If the last `ms`
- * went no further than `within` px, the value from before them counts.
+ * Lifting a finger rolls it a few px, which would undo a careful setting. If the finger was at
+ * rest (no more than `still` px in `restMs`) and the last `ms` went no further than `within`
+ * px, the value from before them counts. A slow drag that is still going keeps where it ended.
  */
-export const LIFT = Object.freeze({ ms: 110, within: 8 });
+export const LIFT = Object.freeze({ ms: 110, within: 8, restMs: 120, still: 1 });
 
 /**
  * @param {number} dx
@@ -51,9 +52,13 @@ export function isScrollAfterAll(dx, dy, farthest) {
  */
 export function valueAtLift(trail, time) {
   const last = trail.at(-1);
-  const since = trail.findLastIndex((point) => point.time <= time - LIFT.ms);
-  if (since === -1) return last.value;
-  const rest = trail[since];
-  const still = trail.slice(since).every(({ x }) => Math.abs(x - rest.x) <= LIFT.within);
-  return still ? rest.value : last.value;
+  const at = (when) => trail.findLastIndex((point) => point.time <= when);
+  const before = at(time - LIFT.ms);
+  const earlier = at(time - LIFT.ms - LIFT.restMs);
+  if (earlier === -1) return last.value;
+  const rest = trail[before];
+  const within = (from, to, px) =>
+    trail.slice(from, to).every(({ x }) => Math.abs(x - rest.x) <= px);
+  const rolled = within(earlier, before, LIFT.still) && within(before, undefined, LIFT.within);
+  return rolled ? rest.value : last.value;
 }
