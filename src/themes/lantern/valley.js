@@ -36,12 +36,23 @@ const PATH = [
 ];
 
 /**
+ * The log cabin in two sizes. `door` is its left, width and height, `window` its left, how
+ * high it is above the ground, and its size; all inside the frames.
+ */
+const CABINS = {
+  large: { width: 34, door: [12, 6, 12], window: [22, 11, 6], attic: [14, 22, 5], pipe: [24, 5] },
+  small: { width: 26, door: [8, 5, 10], window: [16, 10, 5], attic: [11, 17, 4], pipe: [18, 4] },
+};
+/** The chimney ends this much above the roof. */
+const PIPE = 3;
+
+/**
  * Where things are. Everything grows from the top of the foot upward, so that the meadow is
  * always right above the words there; the hills may stand behind the rows.
  *
  * @param {import("../scene-types").Layout} layout
  */
-export function survey({ width, height, shape, column, rowsTop, foot, scale }) {
+export function survey({ width, height, shape, column, rowsTop, foot, scale, px }) {
   const { left, right } = column;
   const ground = foot.top;
   const share = shape === "tall" ? 0.5 : 0.8;
@@ -49,10 +60,17 @@ export function survey({ width, height, shape, column, rowsTop, foot, scale }) {
   const wide = shape === "wide";
   // On a phone the logo is the moon. On a large screen it is far from it: there a real one stands.
   const hasMoon = wide && width - right > 66;
+  // The cabin stands beside the rows where there is room, else in what they leave free.
+  const isBeside = wide && width - right > 62;
+  const isLow = !isBeside && height * px <= 820;
+  const cabin = isLow ? CABINS.small : CABINS.large;
   const hut = {
-    x: wide ? right + 12 : left + 27,
-    y: ground - clamp(Math.round(tall * 0.24 - (92 - tall) * 0.15), 5, 24),
+    ...cabin,
+    x: isBeside ? right + 20 : left + 27,
+    y: isLow ? ground - 6 : ground - clamp(Math.round(tall * 0.24 - (92 - tall) * 0.15), 5, 24),
   };
+  const top = hut.y - cabin.width - PIPE;
+  const bench = { x: hut.x + (isBeside ? -15 : cabin.width + 4), y: hut.y + 2 };
   return {
     width,
     height,
@@ -68,12 +86,23 @@ export function survey({ width, height, shape, column, rowsTop, foot, scale }) {
     walk: ground - 4,
     moon: hasMoon ? { x: Math.round((width + right) / 2 - 7), y: 37, r: 17 } : null,
     shore: Math.min(height, scale.bottom + 4),
+    isBeside,
     hut,
-    window: { x: hut.x + 22, y: hut.y - 11 },
-    chimney: { x: hut.x + 26, y: hut.y - 39 },
-    bench: { x: hut.x + (wide ? -15 : 38), y: hut.y + 2 },
+    window: { x: hut.x + cabin.window[0], y: hut.y - cabin.window[1], size: cabin.window[2] },
+    chimney: { x: hut.x + cabin.pipe[0] + 2, y: top - 2 },
+    bench,
+    /** The cabin with its chimney and its bench. */
+    home: {
+      left: Math.min(hut.x - 4, bench.x),
+      top,
+      right: Math.max(hut.x + cabin.width + 4, bench.x + 14),
+      bottom: ground,
+    },
     fire: {
-      x: Math.round(mix(left, right, wide ? 0.28 : 0.44)),
+      // Never up against the bench, however small the screen.
+      x: isBeside
+        ? Math.round(mix(left, right, 0.28))
+        : Math.max(Math.round(mix(left, right, 0.44)), bench.x + 28),
       y: ground - 5 - Math.round(tall * 0.1),
     },
   };
@@ -82,7 +111,8 @@ export function survey({ width, height, shape, column, rowsTop, foot, scale }) {
 /** @typedef {ReturnType<typeof survey>} Land */
 
 /**
- * Paints everything that stands still, from back to front.
+ * Paints everything that stands still, from back to front: once the valley alone, and once
+ * with the cabin, its bench and the path to its door.
  *
  * @param {Land} land
  * @param {import("../scene-types").Layout} layout
@@ -92,11 +122,16 @@ export function paintValley(land, layout) {
   paintSky(matter, land, layout);
   paintHills(matter, land);
   paintMeadow(matter, land);
-  paintHut(matter, land);
-  paintTallPines(matter, land);
-  paintPond(matter, land);
-  matter.findEdges();
-  return matter;
+  paintNearWood(matter, land);
+  const home = matter.copy();
+  paintPath(home, land);
+  paintHut(home, land);
+  for (const one of [matter, home]) {
+    paintTallPines(one, land);
+    paintPond(one, land);
+    one.findEdges();
+  }
+  return { bare: matter, home };
 }
 
 function paintSky(matter, { width, height, ridge, moon: own }, { logo, words }) {
@@ -163,30 +198,20 @@ function paintHills(matter, { width, left, right, ground, tall, ridge, field }) 
   }
 }
 
-function paintMeadow(matter, land) {
-  const { width, left, right, ground, field, shore, hut, shape } = land;
-  const wide = shape === "wide";
-  const door = hut.x + 16;
-  const end = mix(left, right, wide ? 0.36 : 0.6);
+/** How uneven the ground is. */
+const roughAt = (x, y) => noise(x / 17 + y / 5, 21) * 0.8 + noise(x / 4 - y / 3, 22) * 0.35;
+
+function paintMeadow(matter, { width, ground, field, shore }) {
   matter.thing(120);
   for (let x = 0; x < width; x++) {
     const top = field + 3 + 4 * noise(x / 30, 11);
     for (let y = Math.round(top); y < shore + 4; y++) {
       const down = clamp((y - top) / (ground - top), 0, 1);
-      const rough = noise(x / 17 + y / 5, 21) * 0.8 + noise(x / 4 - y / 3, 22) * 0.35;
+      const rough = roughAt(x, y);
       const deep = clamp((y - ground + 8) / 26, 0, 1);
       matter.gift = Math.round(120 - 40 * deep);
       const tone = mix(down * 1.4 + rough * 1.2 + 0.7, 0.55 + 0.9 * rough, deep);
       matter.ramp(x, y, MEADOW, tone, mix(0.44, 1, deep));
-
-      const along = (y - hut.y) / (ground + 14 - hut.y);
-      if (along <= 0 || along >= 1) continue;
-      const middle = mix(door, end, ease(along)) + 2 * Math.sin(y / 6);
-      const aside = Math.abs(x - middle) / (2 + along * 8);
-      if (aside >= 1 - 0.35 * noise(x / 3 + y, 23)) continue;
-      const pale = ease(clamp((along - 0.45) / 0.5, 0, 1));
-      matter.gift = 200;
-      matter.ramp(x, y, PATH[Math.round(pale * 6)], 2.1 - 1.5 * aside + rough * 0.4);
     }
   }
   for (let i = 0; i < width * 0.36; i++) {
@@ -201,66 +226,91 @@ function paintMeadow(matter, land) {
   }
 }
 
-/** A log cabin, 34 wide and 33 high, its gable to us; with pines behind it and a bench. */
-function paintHut(matter, { hut: { x, y }, tall, bench, window }) {
+/** A few pines behind the cabin. */
+function paintNearWood(matter, { hut, tall }) {
+  const share = hut.width / 34;
   [
     [-7, 34, 0],
     [30, 40, 2],
     [42, 30, 0],
   ].forEach(([aside, height, lower], i) => {
     matter.thing(150);
-    const size = height * (0.55 + 0.45 * Math.min(1.1, tall / 92));
-    paintPine(matter, x + aside, y + lower, size, BY_THE_HUT, { seed: 300 + i * 13, light: -1 });
+    const size = share * height * (0.55 + 0.45 * Math.min(1.1, tall / 92));
+    const x = hut.x + aside * share;
+    paintPine(matter, x, hut.y + lower, size, BY_THE_HUT, { seed: 300 + i * 13, light: -1 });
   });
+}
 
-  const middle = x + 17;
-  const roof = (i) => y - 33 + Math.round(Math.abs(i - 16.5) * 1.02);
-  matter.thing(185);
-  matter.rect(x + 24, y - 36, 5, 14, "#262924");
-  for (let j = 0; j < 14; j += 2) {
-    matter.rect(x + 24 + (j % 4 ? 1 : 0), y - 36 + j, 3, 1, "#363a32");
+/** From the door down to the foot, where it is lost in the grass. */
+function paintPath(matter, { left, right, ground, hut, isBeside }) {
+  const door = hut.x + hut.door[0] + 4;
+  const end = mix(left, right, isBeside ? 0.36 : 0.6);
+  matter.thing(200);
+  for (let y = hut.y + 1; y < ground + 14; y++) {
+    const along = (y - hut.y) / (ground + 14 - hut.y);
+    const middle = mix(door, end, ease(along)) + 2 * Math.sin(y / 6);
+    const half = 2 + along * 8;
+    const pale = ease(clamp((along - 0.45) / 0.5, 0, 1));
+    if (pale > 0.95) continue;
+    for (let x = Math.ceil(middle - half); x <= middle + half; x++) {
+      const aside = Math.abs(x - middle) / half;
+      if (aside >= 1 - 0.35 * noise(x / 3 + y, 23)) continue;
+      const tone = 2.1 - 1.5 * aside + roughAt(x, y) * 0.4;
+      matter.ramp(x, y, PATH[Math.round(pale * 6)], tone);
+    }
   }
-  matter.rect(x + 23, y - 37, 7, 1, "#41433a");
+}
+
+/** A log cabin, its gable to us, and a bench. */
+function paintHut(matter, { hut, bench }) {
+  const { x, y, width, door, window, attic, pipe } = hut;
+  const half = (width - 1) / 2;
+  const roof = (i) => y - width + 1 + Math.round(Math.abs(i - half) * 1.02);
+  const top = y - width - PIPE + 1;
+  matter.thing(185);
+  matter.rect(x + pipe[0], top, pipe[1], 14, "#262924");
+  for (let j = 0; j < 14; j += 2) {
+    matter.rect(x + pipe[0] + (j % 4 ? 1 : 0), top + j, pipe[1] - 2, 1, "#363a32");
+  }
+  matter.rect(x + pipe[0] - 1, top - 1, pipe[1] + 2, 1, "#41433a");
 
   matter.thing(215);
-  for (let i = 2; i < 32; i++) {
+  for (let i = 2; i < width - 2; i++) {
     for (let at = roof(i) + 2; at < y; at++) {
       const log = (y - at) % 3;
       const knot = hash(i * 0.7 + Math.floor((y - at) / 3) * 9) > 0.9;
-      matter.put(
-        x + i,
-        at,
-        log === 1 ? "#1f1811" : log === 0 ? "#4a3a29" : knot ? "#30251a" : "#3b2e20",
-      );
+      const bark = knot ? "#30251a" : "#3b2e20";
+      matter.put(x + i, at, log === 1 ? "#1f1811" : log === 0 ? "#4a3a29" : bark);
     }
   }
-  for (let j = 0; j < 15; j += 3) {
-    for (const end of [x + 1, x + 30]) {
+  for (let j = 0; j < width * 0.42; j += 3) {
+    for (const end of [x + 1, x + width - 4]) {
       matter.rect(end, y - j - 3, 3, 2, "#5a4732");
       matter.put(end + 1, y - j - 3, "#3a2c1f");
     }
   }
-  for (let i = 2; i < 32; i++) matter.rect(x + i, roof(i) + 2, 1, 3, "#17130f");
+  for (let i = 2; i < width - 2; i++) matter.rect(x + i, roof(i) + 2, 1, 3, "#17130f");
 
   matter.thing(255);
-  for (let i = -4; i < 38; i++) {
+  for (let i = -4; i < width + 4; i++) {
     matter.put(x + i, roof(i) - 1, "#6a5539");
     matter.put(x + i, roof(i), "#4e3b2a");
     matter.put(x + i, roof(i) + 1, "#30241a");
   }
-  matter.rect(middle - 1, y - 36, 2, 3, "#5a4732");
+  matter.rect(x + half - 0.5, top, 2, 3, "#5a4732");
 
   matter.gift = 215;
-  matter.rect(x + 2, y - 1, 30, 2, "#2e312b");
-  matter.rect(x + 11, y - 13, 8, 13, "#17130f");
-  matter.rect(x + 12, y - 12, 6, 12, "#38291c");
-  matter.rect(x + 14, y - 12, 1, 12, "#251d16");
-  matter.put(x + 17, y - 6, "#a3743a");
-  matter.rect(x + 9, y, 12, 1, "#41433a");
-  matter.rect(window.x - 1, window.y - 1, 8, 8, "#5a4732");
-  matter.rect(window.x, window.y, 6, 6, "#1a1a14");
-  matter.rect(x + 14, y - 22, 5, 5, "#4e3b2a");
-  matter.rect(x + 15, y - 21, 3, 3, "#15140f");
+  matter.rect(x + 2, y - 1, width - 4, 2, "#2e312b");
+  const [doorX, doorWide, doorTall] = [x + door[0], door[1], door[2]];
+  matter.rect(doorX - 1, y - doorTall - 1, doorWide + 2, doorTall + 1, "#17130f");
+  matter.rect(doorX, y - doorTall, doorWide, doorTall, "#38291c");
+  matter.rect(doorX + 2, y - doorTall, 1, doorTall, "#251d16");
+  matter.put(doorX + doorWide - 1, y - doorTall / 2, "#a3743a");
+  matter.rect(doorX - 3, y, doorWide + 6, 1, "#41433a");
+  const frame = window[2] + 2;
+  matter.rect(x + window[0] - 1, y - window[1] - 1, frame, frame, "#5a4732");
+  matter.rect(x + attic[0], y - attic[1], attic[2], attic[2], "#4e3b2a");
+  matter.rect(x + attic[0] + 1, y - attic[1] + 1, attic[2] - 2, attic[2] - 2, "#15140f");
 
   matter.thing(215);
   matter.rect(bench.x - 1, bench.y - 7, 14, 2, "#5a4732");

@@ -1,5 +1,5 @@
 import { approach, clamp, ease, mix } from "../kit/math";
-import { createLife, STEPS } from "./life";
+import { createLife, flameHeight, STEPS } from "./life";
 import { beamReach, shade } from "./light";
 import { Stage } from "./matter";
 import { paintValley, survey } from "./valley";
@@ -13,6 +13,8 @@ const RESTING = 0.62;
 const PAUSED = 0.55;
 /** From the last words of the rows to the end of the rows, CSS px: a bar and some room. */
 const ROOM_BELOW = 52;
+/** From the last bar to the end of the rows. */
+const ROWS_END = 34;
 /** How far on its way to the needle the light has turned when it reaches the ground. */
 const TURNED = 0.42;
 
@@ -37,6 +39,11 @@ export function scene(kit) {
   let calmGoal;
   let words;
 
+  /**
+   * How much of each thing in the valley can be seen. A thing is there or it isn't: when rows,
+   * a sheet or words reach it, all of it goes.
+   */
+  const there = { home: 0, keeper: 0, fire: 0, air: 0 };
   /** What follows slowly. */
   const light = { strength: 0, lamp: 0, spread: 1, toX: null, seated: 0 };
   /** Where the light started when the thing in hand was changed, and where it starts now. */
@@ -46,6 +53,51 @@ export function scene(kit) {
   let before = null;
   let lastTick = null;
   let lastFires = [];
+
+  /** Where the rows end; the top of the foot when they go on below it. */
+  function findOpen({ rows }) {
+    if (!rows) return layout.rowsTop;
+    const goesOn = rows.bottom >= layout.foot.top - 1;
+    return goesOn ? layout.foot.top : rows.bottom - ROWS_END / layout.px;
+  }
+
+  /** @returns {{ top: number, bottom: number }} two lines say that no sound is on */
+  function emptyWords() {
+    const top = layout.rowsTop + layout.height * 0.12;
+    return { top, bottom: top + 66 / layout.px };
+  }
+
+  function findThere(frame) {
+    const { rows, sheet, sounds, quiet, still, step } = frame;
+    const { left, right } = layout.column;
+    const taken = [...quiet];
+    if (rows) taken.push({ left, right, top: rows.top, bottom: findOpen(frame) });
+    else if (!sheet && !sounds.length) taken.push({ left, right, ...emptyWords() });
+    if (sheet) taken.push(sheet);
+    const isFree = (box) =>
+      taken.every(
+        (some) =>
+          some.right <= box.left ||
+          some.left >= box.right ||
+          some.bottom + 2 <= box.top ||
+          some.top >= box.bottom,
+      );
+    const meadow = (tall, bottom = land.ground) => ({ left, right, top: bottom - tall, bottom });
+    const fire = Math.max(0, ...sounds.map(({ category, level }) => category === "fire" && level));
+    const hasCat = sounds.some(({ category }) => category === "purr");
+    const goals = {
+      home: isFree(land.home),
+      keeper: isFree(meadow(hasCat ? 28 : 23, land.walk)),
+      fire: isFree(meadow(flameHeight(Math.sqrt(clamp(fire, 0, 1))), land.fire.y)),
+      air: isFree(meadow(30)),
+    };
+    for (const [name, isThere] of Object.entries(goals)) {
+      const goal = Number(isThere);
+      const next = approach(there[name], goal, step, 0.13);
+      there[name] = still || Math.abs(next - goal) < 0.01 ? goal : next;
+    }
+    return goals;
+  }
 
   /** The lantern, on its way from one bar to the next. */
   function findLantern({ held, still }) {
@@ -73,7 +125,7 @@ export function scene(kit) {
   }
 
   /** @returns {import("./light").Beam} */
-  function findBeam(frame) {
+  function findBeam(frame, hasBench) {
     const { held, covered, playing, resting, dragging, still, step } = frame;
     const near = (name, goal, pace) => {
       const next = approach(light[name] ?? goal, goal, step, pace);
@@ -86,7 +138,7 @@ export function scene(kit) {
     const goal = isLit ? (playing ? awake : PAUSED) : 0;
     near("strength", goal, 0.2);
     near("spread", dragging ? 1.14 : 1, 0.2);
-    near("seated", playing ? 0 : 1, 0.16);
+    near("seated", !playing && hasBench ? 1 : 0, 0.16);
 
     const middle = (layout.column.left + layout.column.right) / 2;
     if (!held) key = null;
@@ -132,7 +184,8 @@ export function scene(kit) {
     }
     if (!rows && !sounds.length) {
       // Two lines say that no sound is on.
-      cover(layout.rowsTop + layout.height * 0.13, layout.rowsTop + layout.height * 0.13 + 42);
+      const { top, bottom } = emptyWords();
+      cover(top, bottom);
     }
     if (sheet) cover(sheet.top, sheet.bottom);
     for (const box of quiet) cover(box.top, box.bottom);
@@ -161,7 +214,8 @@ export function scene(kit) {
     layout(next) {
       layout = next;
       land = survey(layout);
-      stage = new Stage(paintValley(land, layout));
+      const { bare, home } = paintValley(land, layout);
+      stage = new Stage(bare, home);
       life = createLife(land);
       const { width, height, column, shape } = layout;
       picture = kit.surface(1, 1).g.createImageData(width, height);
@@ -185,13 +239,15 @@ export function scene(kit) {
       const steps = lastTick === null ? 0 : clamp(tick - lastTick, 0, 4);
       lastTick = tick;
       if (frame.still) lines.fill(1);
-      const beam = findBeam(frame);
+      const { home: hasBench } = findThere(frame);
+      const beam = findBeam(frame, hasBench);
       findCalm(frame);
 
       const mixNow = {};
       for (const { category, level } of frame.sounds) {
         mixNow[category] = Math.max(mixNow[category] ?? 0, Math.sqrt(clamp(level, 0, 1)));
       }
+      stage.furnish(there.home);
       stage.clear(lines);
       const fires = life.draw(
         stage,
@@ -203,7 +259,8 @@ export function scene(kit) {
           seated: light.seated,
           beam,
           mix: mixNow,
-          open: frame.rows ? frame.rows.bottom - 24 / layout.px : layout.rowsTop,
+          there,
+          open: findOpen(frame),
         },
         layout,
       );
