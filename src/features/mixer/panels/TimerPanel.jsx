@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Bar } from "../Bar";
 import { describeMinutes, formatClock, formatRemaining } from "../describe";
+import { watchResting } from "../use-rest";
 import { Panel } from "./Panel";
 
 /** Lengths offered as one tap: short enough for one line on a small phone. */
@@ -60,12 +61,24 @@ export function TimerPanel({ open, onClose, endsAt, bind, onSet }) {
   );
 }
 
-/** Its own component so only this renders every second. @param {{ endsAt: number }} props */
+/**
+ * Its own component so only this renders every second; at rest every minute.
+ *
+ * @param {{ endsAt: number }} props
+ */
 function Countdown({ endsAt }) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
-    const interval = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(interval);
+    let interval;
+    const unwatch = watchResting((isResting) => {
+      clearInterval(interval);
+      setNow(Date.now());
+      interval = setInterval(() => setNow(Date.now()), isResting ? 60_000 : 1000);
+    });
+    return () => {
+      unwatch();
+      clearInterval(interval);
+    };
   }, []);
   return (
     <>

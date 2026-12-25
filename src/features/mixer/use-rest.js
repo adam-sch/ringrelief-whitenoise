@@ -7,6 +7,26 @@ export const REST_AFTER_MS = 60_000;
 export const WAKING_MS = 350;
 
 /**
+ * Tells whether the page rests: now, and whenever that changes. For what would go on moving.
+ *
+ * @param {(isResting: boolean) => void} listener
+ * @returns {() => void} stops it
+ */
+export function watchResting(listener) {
+  const root = document.documentElement;
+  let last = root.dataset.resting !== undefined;
+  const observer = new MutationObserver(() => {
+    const now = root.dataset.resting !== undefined;
+    if (now === last) return;
+    last = now;
+    listener(now);
+  });
+  observer.observe(root, { attributeFilter: ["data-resting"] });
+  listener(last);
+  return () => observer.disconnect();
+}
+
+/**
  * Marks the page for the styles: `data-playing` while playing, and `data-resting` once
  * nobody has touched it for a while, when the words dim and leave the bars and Play.
  * They stay dim when the sleep timer stops the sound, so the room doesn't get brighter.

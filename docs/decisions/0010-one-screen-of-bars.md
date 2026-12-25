@@ -40,12 +40,18 @@ on a row that has just moved under it.
   that says what was loaded, a deleted mix and the themes keep their places. Where that is not
   possible `use-double-taps.js` stops a second tap at the same place within half a second.
 - **At rest** words and bars go down to half together, which leaves every word at 2:1 or more. The
-  ground of a sheet stays.
+  ground of a sheet stays. Nothing moves or is drawn again then: the drift is still heard, but the
+  bars stand at their level until the screen wakes (`e2e/screens.spec.js`). Moving bars kept the
+  graphics chip at work all night.
 - **The fine slider for the keyboard is at the foot in every theme,** so the order of the controls
   is the same. Enter goes there from a bar, Escape goes back.
 - **Turning a sound off** closes its detail. Its row stays, with "Turn on", and the foot offers Undo,
   until the list of sounds or mixes has been open or a mix was loaded.
 - On a low screen (up to 500 px) the scale leaves its place to the sheets in which nothing is set.
+- **In a very low window** (up to 300 px, or a narrow one wider than high, such as a desktop at 400%
+  zoom) the page scrolls as one plain column without a picture (`plain.css`).
+- **In forced colors** (`forced.css`) bars, knobs, needles and marks have system colors, and there is
+  no picture.
 
 ## Rejected
 
