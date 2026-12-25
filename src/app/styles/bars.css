@@ -6,6 +6,21 @@
 @layer components {
   /* ---- rows ---- */
 
+  /*
+   * Rows that make way are moved with a transform, but the boxes around them stay behind and
+   * would lie over their neighbors. So only what can be seen takes a touch.
+   */
+  .rows :is(.sound, .sound-rows, .sound-bars, .lane, .face),
+  .master .lane {
+    pointer-events: none;
+  }
+
+  .bar,
+  .face-grip,
+  .turn-on {
+    pointer-events: auto;
+  }
+
   .rows {
     padding-bottom: 24px;
   }
@@ -384,9 +399,15 @@
     }
   }
 
+  /*
+   * It reaches a little into the bar beside it: where a finger may have meant either, it sets
+   * finely. The strip of the bar and what lies on its other side set the whole range.
+   */
   .face-grip {
+    --seam: 4px;
     position: absolute;
-    inset: 0 0 calc(var(--gap) * -1);
+    inset: calc(var(--seam) * -1) 0 calc(var(--gap) * -1);
+    z-index: 1;
     cursor: grab;
     touch-action: pan-y;
   }
@@ -419,22 +440,16 @@
       bottom: 0;
     }
 
-    &[data-open] .bar {
-      top: calc(var(--words) - 12px);
-      height: calc(var(--bar-px) + 12px);
-    }
-
     &[data-open] .bar::after {
       display: block;
     }
 
     &[data-open] .bar-words {
-      top: calc(12px - var(--words));
       transform: translateY(calc(var(--face) * -1));
     }
 
     & .face-grip {
-      inset: calc(var(--words) * -1) 0 12px;
+      inset: calc(var(--words) * -1) 0 calc(var(--seam) * -1);
     }
   }
 

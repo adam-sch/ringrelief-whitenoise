@@ -71,17 +71,41 @@ export async function atRest(it) {
 }
 
 /**
+ * How large a fingertip is, px. Chrome gives a touch to something nearby that can be clicked,
+ * if the finger covers it as well, so this has to be true to life.
+ */
+const FINGER = { radiusX: 11, radiusY: 13 };
+
+/**
  * Real touches, so the browser decides between scrolling and dragging as on a phone.
  *
  * @param {import("@playwright/test").Page} page
  */
 export async function touchscreen(page) {
   const session = await page.context().newCDPSession(page);
-  const send = (type, ...touchPoints) =>
-    session.send("Input.dispatchTouchEvent", { type, touchPoints });
+  const send = (type, ...points) =>
+    session.send("Input.dispatchTouchEvent", {
+      type,
+      touchPoints: points.map((point) => ({ ...FINGER, ...point })),
+    });
+  /**
+   * Drags from a point, slowly enough for the finger to be followed.
+   *
+   * @param {number} x @param {number} y @param {number} dx @param {number} [dy]
+   */
+  async function drag(x, y, dx, dy = 0) {
+    await send("touchStart", { x, y });
+    for (let step = 1; step <= 12; step++) {
+      await send("touchMove", { x: x + (dx * step) / 12, y: y + (dy * step) / 12 });
+      await page.waitForTimeout(16);
+    }
+    await page.waitForTimeout(150); // it comes to rest before it lifts
+    await send("touchEnd");
+  }
   return {
+    drag,
     /**
-     * Drags from the middle of an element, slowly enough for the finger to be followed.
+     * Drags from the middle of an element.
      *
      * @param {import("@playwright/test").Locator} it
      * @param {number} dx @param {number} [dy]
@@ -89,14 +113,12 @@ export async function touchscreen(page) {
      */
     async swipe(it, dx, dy = 0, from = 0.5) {
       const box = await atRest(it);
-      const start = { x: box.x + box.width * from, y: box.y + box.height / 2 };
-      await send("touchStart", start);
-      for (let step = 1; step <= 12; step++) {
-        await send("touchMove", { x: start.x + (dx * step) / 12, y: start.y + (dy * step) / 12 });
-        await page.waitForTimeout(16);
-      }
-      await page.waitForTimeout(150); // it comes to rest before it lifts
-      await send("touchEnd");
+      await drag(box.x + box.width * from, box.y + box.height / 2, dx, dy);
+    },
+    /** Puts a finger down and takes it away without a click. @param {number} x @param {number} y */
+    async feel(x, y) {
+      await send("touchStart", { x, y });
+      await send("touchCancel");
     },
     /** @param {number} x @param {number} y */
     async tap(x, y) {

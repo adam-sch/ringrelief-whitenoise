@@ -24,13 +24,11 @@ const settledAt = new WeakMap();
 
 /**
  * A finger that comes down on a row still moving, or only just at rest, was meant for what
- * lay there before: it must not change anything.
+ * lay there before: it must not change anything. For its click, see `use-aim.js`.
  *
  * @param {Element | null} row
- * @param {number} [late] ms more, for the click that comes after such a touch
  */
-export const isEarly = (row, late = 0) =>
-  (settledAt.get(row) ?? -Infinity) + late > performance.now();
+export const isEarly = (row) => (settledAt.get(row) ?? -Infinity) > performance.now();
 
 /** @param {Iterable<Element>} rows @param {number} ms how long they will be moving */
 export function markMoving(rows, ms) {

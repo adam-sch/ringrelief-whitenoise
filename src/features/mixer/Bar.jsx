@@ -1,7 +1,6 @@
-import { useRef } from "react";
 import { RangeInput } from "./RangeInput";
-import { isEarly } from "./row-room";
 import { RowScale } from "./RowScale";
+import { useAim } from "./use-aim";
 import { useLinger } from "./use-linger";
 import { useValueDrag } from "./use-value-drag";
 
@@ -23,8 +22,8 @@ const CLOSE_MS = 700;
 export function Bar({ bind, drift, describedBy }) {
   const { held, isHeld, look, onTake, onStep } = bind;
   const { key, name, label, scale, max, value, category } = held;
-  const rowRef = useRef(/** @type {HTMLDivElement | null} */ (null));
-  const drag = useValueDrag("bar", bind, () => isEarly(rowRef.current));
+  const { isAimed, ignores } = useAim();
+  const drag = useValueDrag("bar", bind, ignores);
   const opens = look.way === "row";
   const isOpen = useLinger(opens && isHeld, CLOSE_MS);
 
@@ -35,7 +34,6 @@ export function Bar({ bind, drift, describedBy }) {
 
   return (
     <div
-      ref={rowRef}
       className="lane"
       data-row=""
       data-bar={key}
@@ -54,7 +52,7 @@ export function Bar({ bind, drift, describedBy }) {
       {/* The range input inside is what the keyboard and screen readers use. */}
       <div
         className="bar"
-        onClick={onTake}
+        onClick={(event) => isAimed(event) && onTake()}
         onKeyDown={(event) => event.key === "Enter" && bind.onSettle()}
         {...drag}
       >

@@ -40,27 +40,6 @@
   bottom: -2px;
 }
 
-/* As long as the face is there, it and the bar are one piece of wood: no edge between them. */
-[data-theme="timber"] .lane:has(> .face):not([data-rising]) {
-  & .bar-rest {
-    box-shadow: var(--lip-dark);
-  }
-
-  & .bar-fill {
-    box-shadow: var(--lip);
-  }
-}
-
-[data-theme="timber"] .lane[data-rising]:has(> .face) {
-  & .bar-rest {
-    box-shadow: var(--sole-dark);
-  }
-
-  & .bar-fill {
-    box-shadow: var(--sole);
-  }
-}
-
 /* The far edge of the face comes out with it: its sole, or its lit top where it opens upward. */
 [data-theme="timber"] .face-plank::after {
   --tip: calc(var(--inset) + var(--to) * (100% - 2 * var(--inset)));

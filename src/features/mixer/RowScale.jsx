@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef } from "react";
-import { isEarly, openRow } from "./row-room";
+import { openRow } from "./row-room";
+import { useAim } from "./use-aim";
 import { useScaleView } from "./use-scale-view";
 import { useValueDrag, useWheelSteps } from "./use-value-drag";
 
@@ -18,7 +19,7 @@ const rowOf = (element) => element.closest(ROW);
 export function RowScale({ bind }) {
   const scaleRef = useRef(/** @type {HTMLDivElement | null} */ (null));
   const { held, isHeld, dragging, look } = bind;
-  const drag = useValueDrag("tape", bind, () => isEarly(rowOf(scaleRef.current)));
+  const drag = useValueDrag("tape", bind, useAim().ignores);
   const handleWheel = useWheelSteps(bind);
 
   // Before the scale is drawn, which lies the other way round in a row that opens upward.
@@ -40,7 +41,9 @@ export function RowScale({ bind }) {
         <canvas data-part="scale" />
         <i data-part="needle" className="face-needle" />
       </div>
-      <div className="face-grip" onWheel={handleWheel} {...drag} />
+      {/* The tap does nothing here. But a browser gives a touch to what can be tapped nearby,
+          which is the bar, unless this can be tapped as well. */}
+      <div className="face-grip" onClick={bind.onTake} onWheel={handleWheel} {...drag} />
     </div>
   );
 }
