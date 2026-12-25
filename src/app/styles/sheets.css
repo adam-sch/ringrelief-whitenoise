@@ -361,6 +361,7 @@
     flex-wrap: wrap;
     align-items: center;
     margin-right: -14px;
+    padding-bottom: 14px;
   }
 
   .choice legend {

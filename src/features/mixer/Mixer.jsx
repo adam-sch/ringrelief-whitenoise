@@ -52,6 +52,9 @@ const FIRST_IN_SHEET = {
   drift: { id: DRIFT, facet: "depth" },
 };
 
+/** In these nothing can be set; a low screen has better use for the place of the scale. */
+const SHEETS_WITHOUT_BARS = /** @type {Sheet[]} */ (["mixes", "sounds", "themes"]);
+
 /** Filled bars get darker the more of them there are, so that a full screen is no lamp. */
 const DUSK = { from: 1.36, by: 0.12, least: 0.34 };
 
@@ -335,6 +338,7 @@ export default function Mixer({ status }) {
       data-dragging={dragging ?? undefined}
       data-paused={state.playing ? undefined : ""}
       data-covered={sheet ? "" : undefined}
+      data-scale-idle={sheet && SHEETS_WITHOUT_BARS.includes(sheet) ? "" : undefined}
       style={{ "--even": even.toFixed(3) }}
       onFocus={(event) => (lastFocus.current = event.target)}
     >
