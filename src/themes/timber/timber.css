@@ -103,6 +103,26 @@
   box-shadow: 0 0 14px 8px var(--pool);
 }
 
+/* The words of the foot stand close together: each has a smaller one, as wide as itself. */
+[data-theme="timber"] .dial-actions > button {
+  position: relative;
+  isolation: isolate;
+
+  &::before {
+    position: absolute;
+    inset: 12px;
+    z-index: -1;
+    content: "";
+  }
+}
+
+[data-theme="timber"] .dial-words,
+[data-theme="timber"] .dial-actions > button::before {
+  background-color: var(--pool);
+  border-radius: 6px;
+  box-shadow: 0 0 8px 4px var(--pool);
+}
+
 [data-theme="timber"] .rows-empty button {
   border-radius: 24px;
 }
