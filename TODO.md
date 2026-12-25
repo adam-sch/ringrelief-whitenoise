@@ -61,7 +61,8 @@ Owner tags: **[You]** = Adam · **[Claude]** = Claude Code · **[Both]** = needs
       slightly over its drawing budget; the longest names are cut after two lines in narrow places;
       with many sounds the rows cover most of the picture
 - [ ] **[Both]** Never tried with the themes: a real phone, a whole night, battery use, Firefox,
-      Safari, a screen reader, the update of an installed version 1
+      Safari, a screen reader. (Tried in Chromium: an installed version 1 updates at the first
+      opening, keeps its mix, and plays without the server)
 - [ ] **[Claude]** The lifting-finger fix (a slow drag lost up to 2%) is in `feat/themes`;
       version 1 still has the fault
 - [x] **[Claude]** A fourth design, more daring (decision 44): "The night keeper"
