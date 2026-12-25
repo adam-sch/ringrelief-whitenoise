@@ -64,6 +64,8 @@ export function scene(kit) {
   let isSample;
   /** Boxes with words in them. */
   let words;
+  /** One of them. @type {import("../scene-types").Box | null} */
+  let line;
   /** How far down the rows come. */
   let lowest;
 
@@ -127,16 +129,17 @@ export function scene(kit) {
     );
   }
 
-  function findWords() {
+  /** The line of the bar in hand at the foot, from its name to its last button. */
+  function findLine() {
     const { quiet, held } = frame;
     const { column, foot, px } = layout;
-    words = [...quiet];
-    if (!held || held.place === "master" || isSample) return;
-    // The line of the bar in hand begins with its name, and ends with its buttons.
-    const line = { top: foot.top + 4 / px, bottom: foot.top + (LINE - 4) / px };
-    const actions = quiet.find((box) => box.top > foot.top - 2 && box.top < line.bottom);
-    const right = actions?.right ?? mix(column.left, column.right, 0.42);
-    words.push({ ...line, left: column.left, right });
+    if (!held || held.place === "master" || isSample) return null;
+    const bottom = foot.top + LINE / px;
+    const rights = quiet
+      .filter((box) => box.top > foot.top - 2 && box.top < bottom)
+      .map((box) => box.right);
+    if (rights.length === 0) return null;
+    return { left: column.left, top: foot.top + 4 / px, right: Math.max(...rights), bottom };
   }
 
   function drawSky() {
@@ -216,14 +219,12 @@ export function scene(kit) {
     stretch(still.shade, from, to - from, strength);
   }
 
-  /** And behind the line of the bar in hand. */
+  /** And behind the line at the foot. */
   function darkenLine() {
-    const held = isSample ? null : frame.held;
-    const shows = follow("line", held && held.place !== "master" ? 1 : 0);
+    const shows = follow("line", line ? 1 : 0);
     if (shows < 0.02) return;
     const { column, foot, px } = layout;
-    const goal = shows > 0.5 && held ? words.at(-1).right : (now.end ?? column.right);
-    const end = follow("end", goal);
+    const end = follow("end", line ? line.right : (now.end ?? column.right));
     g.fillStyle = kit.colors.background;
     g.globalAlpha = 0.17 * shows;
     for (let out = 0; out < 8; out++) {
@@ -363,7 +364,7 @@ export function scene(kit) {
       const { moon, beside, cabin, ground } = place;
       const name =
         shape === "side"
-          ? { left: column.right, right: width, bottom: logo.y + logo.r + 30 }
+          ? { left: column.right, right: width, bottom: next.height }
           : {
               left: logo.x - logo.r - 4,
               right: logo.x + logo.r + Math.round(170 / px),
@@ -407,7 +408,8 @@ export function scene(kit) {
       const { rows, held, master, resting } = frame;
       const { px, height } = layout;
       lowest = rows?.bottom ?? -Infinity;
-      findWords();
+      line = findLine();
+      words = line ? [...frame.quiet, line] : frame.quiet;
       // On a low screen there is a little air below the bar (bars.css).
       const air = height * px <= 500 ? 8 : 0;
       let { timber } = place;
@@ -420,7 +422,7 @@ export function scene(kit) {
       if (still.rail) stretch(still.rail, 0, height, 0.4);
       drawHouse();
       const inHand = follow("in hand", held && !isSample ? 1 : 0);
-      if (rows) darken(rows, (resting ? 0.3 : 0.42) + 0.16 * inHand, 9);
+      if (rows) darken(rows, (resting ? 0.3 : 0.42) + 0.24 * inHand, 9);
       darkenLine();
       drawRain();
       drawFire(timber);
