@@ -23,6 +23,15 @@ const SHELL_URLS = Object.freeze([
 /** Files downloaded at a time. */
 const BATCH_SIZE = 3;
 
+/**
+ * All sounds together are more than 80 MB: nobody should pay for that without asking for it.
+ * Browsers that can't tell (Safari, Firefox) say nothing here, and save as before.
+ *
+ * @param {{ saveData?: boolean, type?: string }} [connection] navigator.connection
+ */
+export const isMetered = (connection) =>
+  connection?.saveData === true || connection?.type === "cellular";
+
 /** How long the service worker gets to answer: a quick look-up, or a batch of downloads. */
 const LOOKUP_TIMEOUT_MS = 10_000;
 const SAVE_TIMEOUT_MS = 130_000;
@@ -95,8 +104,9 @@ function ask(worker, message, timeoutMs) {
 
 /**
  * @typedef {object} OfflineProgress
- * @property {"saving" | "incomplete" | "ready"} status `ready` only when this very build
- *   and every sound are saved; `incomplete` when some files couldn't be downloaded
+ * @property {"saving" | "incomplete" | "waiting" | "ready"} status `ready` only when this very
+ *   build and every sound are saved; `incomplete` when some files couldn't be downloaded;
+ *   `waiting` when the sounds wait for a connection that isn't metered
  * @property {number} saved files on the device
  * @property {number} total
  */
@@ -113,10 +123,20 @@ function ask(worker, message, timeoutMs) {
  * @param {() => Promise<unknown>} options.loadApp loads the parts of the app that load
  *   after the page, so their files are known and saved too
  * @param {(progress: OfflineProgress) => void} options.onProgress
+ * @param {EventTarget & { saveData?: boolean, type?: string }} [options.connection] the sounds
+ *   are saved only while it isn't metered; what is played comes over it in any case
  * @param {StorageManager} [options.storage] asked to keep the files even when space runs low
  * @returns {() => void} stops
  */
-export function startOffline({ serviceWorker, window, origin, loadApp, onProgress, storage }) {
+export function startOffline({
+  serviceWorker,
+  window,
+  origin,
+  loadApp,
+  onProgress,
+  connection,
+  storage,
+}) {
   const { document, performance } = window;
   let active = true;
   let running = false;
@@ -143,25 +163,36 @@ export function startOffline({ serviceWorker, window, origin, loadApp, onProgres
       if (active) onProgress({ status, saved, total: urls.length });
     };
 
-    for (let start = 0; start < missing.length && active; start += BATCH_SIZE) {
+    const sounds = new Set(SOUND_URLS);
+    const isSound = (url) => sounds.has(url);
+    const isWaiting = () => isMetered(connection) && missing.some(isSound);
+    let appSaved = true;
+    // The app itself first: it is small, and it is saved in any case.
+    const queue = [...missing.filter((url) => !isSound(url)), ...missing.filter(isSound)];
+    for (let start = 0; start < queue.length && active; start += BATCH_SIZE) {
+      let batch = queue.slice(start, start + BATCH_SIZE);
+      if (isMetered(connection)) batch = batch.filter((url) => !isSound(url));
+      if (batch.length === 0) break;
       report("saving");
-      const batch = missing.slice(start, start + BATCH_SIZE);
       try {
         const { failed } = await ask(worker, { type: "save", urls: batch }, SAVE_TIMEOUT_MS);
         saved += batch.length - failed.length;
+        appSaved &&= failed.every(isSound);
       } catch {
+        appSaved &&= batch.every(isSound);
         // The worker was stopped or replaced; a later run looks again.
       }
     }
+    const adopt = { type: "adopt", scripts, app, sounds: [...SOUND_URLS] };
     if (saved < urls.length) {
-      report("incomplete");
+      const waiting = isWaiting();
+      report(waiting ? "waiting" : "incomplete");
+      // The app opens offline already, with the sounds it makes itself. Older recordings stay
+      // until the new ones are here.
+      if (waiting && appSaved) await ask(worker, { ...adopt, keepOld: true }, LOOKUP_TIMEOUT_MS);
       return;
     }
-    const { current } = await ask(
-      worker,
-      { type: "adopt", scripts, app, sounds: [...SOUND_URLS] },
-      LOOKUP_TIMEOUT_MS,
-    );
+    const { current } = await ask(worker, adopt, LOOKUP_TIMEOUT_MS);
     if (current) {
       ready = true;
       report("ready");
@@ -196,6 +227,7 @@ export function startOffline({ serviceWorker, window, origin, loadApp, onProgres
     run();
   };
   window.addEventListener("online", retry);
+  connection?.addEventListener?.("change", retry);
   document.addEventListener("visibilitychange", onVisible);
   serviceWorker.addEventListener("controllerchange", onNewWorker);
 
@@ -205,6 +237,7 @@ export function startOffline({ serviceWorker, window, origin, loadApp, onProgres
   return () => {
     active = false;
     window.removeEventListener("online", retry);
+    connection?.removeEventListener?.("change", retry);
     document.removeEventListener("visibilitychange", onVisible);
     serviceWorker.removeEventListener("controllerchange", onNewWorker);
   };
@@ -222,6 +255,8 @@ export function offlineLabel({ status, saved, total }) {
       return "Works offline";
     case "saving":
       return `Saving for offline: ${saved} of ${total}`;
+    case "waiting":
+      return "Offline once on Wi-Fi";
     default:
       return `Offline: ${saved} of ${total} saved`;
   }

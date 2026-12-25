@@ -25,6 +25,7 @@ export function OfflineStatus({ enabled = process.env.NODE_ENV === "production" 
       // The mixer loads after the page (see ClientMixer), so its files need naming too.
       loadApp: () => import("@/features/mixer/Mixer"),
       storage: navigator.storage,
+      connection: navigator.connection,
       onProgress: setProgress,
     });
   }, [enabled]);

@@ -9,8 +9,9 @@
  *
  * - { type: "missing", urls } → { missing }: which of them aren't saved yet
  * - { type: "save", urls } → { failed }: downloads the ones that aren't saved
- * - { type: "adopt", scripts, app, sounds } → { current }: makes the newest page the one
- *   that opens offline, if it is the build this page runs, and drops files no longer used
+ * - { type: "adopt", scripts, app, sounds, keepOld } → { current }: makes the newest page the
+ *   one that opens offline, if it is the build this page runs, and drops files no longer used
+ *   unless `keepOld` is set
  *
  * How requests are answered:
  *
@@ -217,13 +218,14 @@ async function reuseSavedCopy(cache, url) {
 }
 
 /**
- * The page calls this when every file it runs on is saved. `scripts` identifies its build:
+ * The page calls this when every file it runs on is saved; with `keepOld` while its sounds are
+ * still to come, so that older copies of them can fill in. `scripts` identifies its build:
  * script names carry a content hash, so a page whose scripts are all among them is the
  * same build. An older tab therefore can't adopt a newer page, or drop its files.
  *
- * @param {{ scripts: string[], app: string[], sounds: string[] }} message
+ * @param {{ scripts: string[], app: string[], sounds: string[], keepOld?: boolean }} message
  */
-async function adopt({ scripts, app, sounds }) {
+async function adopt({ scripts, app, sounds, keepOld = false }) {
   const cache = await caches.open(CACHE_NAME);
   const isThisBuild = async (key) => {
     const page = await cache.match(key, MATCH);
@@ -244,7 +246,7 @@ async function adopt({ scripts, app, sounds }) {
   if (!(await isThisBuild(PAGE))) {
     return { current: false };
   }
-  if (!(await cache.match(NEXT_PAGE, MATCH))) {
+  if (!keepOld && !(await cache.match(NEXT_PAGE, MATCH))) {
     // Nothing newer around: whatever this build doesn't use belongs to an older one.
     const used = new Set([...scripts, ...app, ...sounds]);
     for (const request of await cache.keys()) {

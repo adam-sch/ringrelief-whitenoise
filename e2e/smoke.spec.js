@@ -22,6 +22,13 @@ test("loads with the mixer, and credits a recording in its details", async ({ pa
   await expect(ocean.getByRole("link", { name: /^CC/ })).toBeInViewport();
 });
 
+test("makes sound with one tap in an app that was never opened before", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Play", exact: true }).tap();
+  await expect.poll(() => playbackState(page)).toBe("playing");
+  await expect(page.getByRole("slider", { name: "Pink noise level", exact: true })).toBeAttached();
+});
+
 test("plays generated noise and a recording", async ({ page }) => {
   await page.goto("/");
   const loop = page.waitForResponse((response) => response.url().includes("/sounds/"));
