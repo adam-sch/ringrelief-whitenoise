@@ -2,7 +2,7 @@ import { Layer } from "../kit/layer";
 import { backHill, frontHill } from "../kit/logo";
 import { clamp, hash, mix, noise } from "../kit/math";
 import { paintPine } from "../kit/nature";
-import { CABIN_WIDTH, paintCabin, SHELTER_WIDTH } from "./cabin";
+import { CABIN_WIDTH, houseBox, paintCabin, SHELTER_WIDTH } from "./cabin";
 
 const SKY = [
   "#0a0f0d",
@@ -77,7 +77,11 @@ export function plan({ width, height, px, shape, column, rowsTop, foot }) {
     : right - CABIN_WIDTH - (shape === "side" ? 7 : 9);
   const ridge =
     shape === "side" ? Math.round(foot.top * 0.62) : beside ? rowsTop + 62 : rowsTop + 9;
-  const r = beside ? 21 : shape === "side" ? 12 : clamp(Math.round(width / 13), 8, 16);
+  const r = beside
+    ? 21
+    : shape === "side"
+      ? 12
+      : clamp(Math.round(Math.min(width / 13, height / 22)), 8, 16);
   const moon = {
     x: beside
       ? Math.round(column.right + free * 0.42)
@@ -110,7 +114,6 @@ export function plan({ width, height, px, shape, column, rowsTop, foot }) {
           most: Math.min(timber - ground, Math.round(room * 0.34)),
         },
     cabin,
-    door: cabin + 31,
     beside,
     moon,
     light: /** @type {-1 | 1} */ (moon.x < cabin + 31 ? -1 : 1),
@@ -121,13 +124,12 @@ export function plan({ width, height, px, shape, column, rowsTop, foot }) {
 /** @typedef {ReturnType<typeof plan>} Plan */
 
 /**
- * The sky: a little warm around the moon, with stars where there are no words.
+ * The sky: a little warm around the moon.
  *
  * @param {import("../scene-types").Layout} layout
  * @param {Plan} place
- * @param {(x: number, y: number) => boolean} isWord
  */
-export function paintSky({ width }, { moon, ridge, swell }, isWord) {
+export function paintSky({ width }, { moon, ridge }) {
   const horizon = ridge + 6;
   const layer = new Layer(width, horizon);
   for (let y = 0; y < horizon; y++) {
@@ -137,7 +139,19 @@ export function paintSky({ width }, { moon, ridge, swell }, isWord) {
       layer.ramp(x, y, SKY, down + (away < 170 ? 2.2 * Math.exp(-away / 34) : 0));
     }
   }
+  return layer;
+}
+
+/**
+ * The stars, where there are no words.
+ *
+ * @param {import("../scene-types").Layout} layout
+ * @param {Plan} place
+ * @param {(x: number, y: number) => boolean} isWord
+ */
+export function paintStars({ width }, { moon, ridge, swell }, isWord) {
   const high = ridge - 14 * swell;
+  const layer = new Layer(width, Math.max(1, Math.ceil(high) + 1));
   for (let i = 0; i < width * 0.32; i++) {
     const x = Math.floor(hash(i + 9) * width);
     const y = Math.floor(hash(i * 3 + 5) ** 1.1 * high);
@@ -164,7 +178,7 @@ export function paintSky({ width }, { moon, ridge, swell }, isWord) {
  * @param {Plan} place
  */
 export function paintLand({ width, height, shape }, place) {
-  const { ridge, ground, timber, shore, cabin, door, beside, moon, light, swell } = place;
+  const { ridge, ground, timber, shore, cabin, beside, moon, swell } = place;
   const layer = new Layer(width, height);
   /** A line across the picture: its height at every x. */
   const line = (at) => Array.from({ length: width }, (_, x) => Math.round(at(x)));
@@ -249,8 +263,8 @@ export function paintLand({ width, height, shape }, place) {
     paintPine(layer, x, ground - 7 + (dx % 3), size, HOUSE_PINES, { seed: 300 + dx, light: -1 });
   }
 
-  // The clearing, with a path from the door down to the timber.
-  const bank = line((x) => shore + 1.5 * Math.sin(x / 23) + 1.5 * noise(x / 6, 13));
+  // The clearing.
+  const bank = line((x) => bankAt(x, shore));
   const deep = shore - wood - 14;
   for (let x = 0; x < width; x++) {
     for (let y = meadow[x]; y < bank[x]; y++) {
@@ -258,20 +272,9 @@ export function paintLand({ width, height, shape }, place) {
       layer.ramp(x, y, GROUND, ((y - meadow[x]) / deep) * 1.4 + rough * 1.2);
     }
   }
-  for (let y = ground; y < shore + 3; y++) {
-    const down = (y - ground) / Math.max(1, shore - ground);
-    const middle = door - 9 * down * down;
-    const half = 5 + 6 * down;
-    for (let x = Math.floor(middle - half); x <= middle + half; x++) {
-      const out = Math.abs(x - middle) / half;
-      if (x < 0 || x >= width || y >= bank[x] || out > 1 - 0.35 * noise(x / 3 + y, 23)) continue;
-      layer.ramp(x, y, PATH, 2.1 - 1.6 * out + 0.4 * noise(x / 4 + y, 22));
-    }
-  }
   for (let i = 0; i < width * 0.34; i++) {
     const x = hash(i + 700) * width;
     const y = mix(wood + 24, shore - 5, hash(i * 5 + 3) ** 0.8);
-    if (Math.abs(x - door) < 14 && y > ground) continue;
     const color = TUFTS[i & 1];
     layer.put(x, y, color);
     layer.put(x - 1, y - 1, color);
@@ -294,8 +297,6 @@ export function paintLand({ width, height, shape }, place) {
     layer.rect(hash(i * 9 + 4) * width, y, 4 + Math.round(14 * hash(i * 3)), 1, "#1a2620");
   }
 
-  paintCabin(layer, cabin, ground, light);
-
   const pines = beside
     ? [
         [20, timber - 2, 150],
@@ -315,6 +316,31 @@ export function paintLand({ width, height, shape }, place) {
       trunk: false,
     });
   }
+  return layer;
+}
+
+const bankAt = (x, shore) => shore + 1.5 * Math.sin(x / 23) + 1.5 * noise(x / 6, 13);
+
+/**
+ * The house and the path from its door down to the timber, by themselves: they can go as one.
+ *
+ * @param {Plan} place
+ */
+export function paintHouse({ ground, shore, cabin, light }) {
+  const { left, top, right, bottom } = houseBox(cabin, ground, shore);
+  const layer = new Layer(right - left, bottom - top);
+  const door = cabin + 31;
+  for (let y = ground; y < shore + 3; y++) {
+    const down = (y - ground) / Math.max(1, shore - ground);
+    const middle = door - 9 * down * down;
+    const half = 5 + 6 * down;
+    for (let x = Math.floor(middle - half); x <= middle + half; x++) {
+      const out = Math.abs(x - middle) / half;
+      if (y >= Math.round(bankAt(x, shore)) || out > 1 - 0.35 * noise(x / 3 + y, 23)) continue;
+      layer.ramp(x - left, y - top, PATH, 2.1 - 1.6 * out + 0.4 * noise(x / 4 + y, 22));
+    }
+  }
+  paintCabin(layer, cabin - left, ground - top, light);
   return layer;
 }
 

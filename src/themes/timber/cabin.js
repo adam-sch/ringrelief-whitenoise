@@ -32,6 +32,14 @@ export const windowsOf = (x, y) =>
 /** Where the smoke leaves the chimney. */
 export const chimneyOf = (x, y) => ({ x: x + 49, y: y - 81 });
 
+/** The box around it with its shelter, its chimney and the path down to the shore. */
+export const houseBox = (x, y, shore) => ({
+  left: x - SHELTER_WIDTH,
+  top: y - CABIN_HEIGHT,
+  right: x + CABIN_WIDTH + 5,
+  bottom: shore + 3,
+});
+
 /** The lantern beside the door. */
 export const lanternOf = (x, y) => ({
   left: x + 39,

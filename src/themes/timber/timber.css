@@ -73,6 +73,23 @@
   }
 }
 
+/*
+ * The face is darker than the strip of the bar beside it: another piece of wood, which sets
+ * finely. It also keeps a large lit surface quiet.
+ */
+[data-theme="timber"] .face {
+  --scale-fill: color-mix(in srgb, var(--dye) 62%, var(--background));
+}
+
+/* On a small screen the other bars step back meanwhile, or it would shine too much. */
+@media (max-height: 560px) {
+  [data-theme="timber"] .mixer:not([data-paused]):has(.lane[data-open]) {
+    & .lane:not([data-open]) .bar-fill {
+      opacity: calc(var(--even) * min(1, var(--drift, 1)) * 0.6);
+    }
+  }
+}
+
 /* The needle waits until there is wood behind it. */
 [data-theme="timber"] .lane[data-open] .face-needle {
   transition-delay: 240ms;
@@ -98,16 +115,28 @@
   margin-left: auto;
 }
 
-/* An opened master volume pushes the line above it up, over the last row: the rows end earlier. */
-[data-theme="timber"] .scroller {
-  mask-repeat: no-repeat;
-  mask-size: 100% 100%;
-  transition: mask-size var(--duration-room) var(--ease-room);
-}
+/*
+ * The rows end at the foot in a soft fade. When the line of the bar in hand comes there, they end
+ * at a clean edge, so that no half row stands above its words. An opened master volume pushes the
+ * line up, and the edge with it. The picture draws a line there.
+ */
+[data-theme="timber"] {
+  & .scroller {
+    clip-path: inset(0);
+    mask-repeat: no-repeat;
+    mask-size: 100% 100%;
+    transition:
+      mask-size var(--duration-room) var(--ease-room),
+      clip-path var(--duration-room) var(--ease-room);
+  }
 
-[data-theme="timber"] .mixer:has(> .foot[data-master-open]) .scroller {
-  mask-image: linear-gradient(black calc(100% - 16px), transparent);
-  mask-size: 100% calc(100% - 46px);
+  & .mixer:has(> .foot > .dial:not(:empty)) .scroller {
+    mask-size: 100% calc(100% + 16px);
+  }
+
+  & .mixer:has(> .foot[data-master-open]) .scroller {
+    clip-path: inset(0 0 48px);
+  }
 }
 
 /* ---- the rest ---- */
