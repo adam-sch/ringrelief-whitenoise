@@ -50,6 +50,8 @@ Owner tags: **[You]** = Adam · **[Claude]** = Claude Code · **[Both]** = needs
 - [ ] **[Claude]** Themes (ADR 0009), branch `feat/themes`, which replaces pull request #40:
       shared controls, driver and picker first, then Lantern, Water and Timber
   - [x] Theme machinery (ADR 0009) and shared controls for all three ways of the scale (ADR 0010)
+  - [x] What the critics found in the controls: dead touches, double taps, words at rest
+        (`e2e/touch.spec.js`)
   - [ ] The scenes of Lantern, Water and Timber, on their own branches
   - [ ] Browser tests that measure the finished pictures: contrast, brightness, time per picture
 - [ ] **[Claude]** The lifting-finger fix (a slow drag lost up to 2%) goes live with the next deploy;

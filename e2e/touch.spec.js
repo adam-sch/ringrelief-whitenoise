@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { THEMES } from "../src/themes/list";
 import { bars, collectProblems, storedMix, touchscreen } from "./mixer";
 
 /** What moves in the row theme has come to rest and can be touched again, ms. */
@@ -184,3 +185,135 @@ for (const viewport of [
     });
   });
 }
+
+test.describe("double taps", () => {
+  /** Two taps, as somebody does who is not sure that the first one counted. */
+  async function tapTwice(page, tap, place) {
+    await tap(...place);
+    await page.waitForTimeout(120);
+    await tap(...place);
+    await page.waitForTimeout(DOUBLE_TAP_MS);
+  }
+  const button = (page, name) => page.getByRole("button", { name, exact: true });
+
+  for (const { id: theme } of THEMES) {
+    test(`do nothing more than one: ${theme}`, async ({ page }) => {
+      const key = "brown-noise:level";
+      const { tap, drag } = await start(page, theme, mixOf(3));
+      const [x, y] = middle(await boxOf(page, key, ".bar"));
+      await drag(x, y, 60);
+      await page.waitForTimeout(SETTLE_MS);
+      const changed = await storedMix(page);
+      expect(changed.sounds["brown-noise"].volume).toBeGreaterThan(0.5);
+      const undo = middle(await page.getByRole("button", { name: /^Undo to/ }).boundingBox());
+      await tapTwice(page, tap, undo);
+      expect((await storedMix(page)).sounds["brown-noise"].volume).toBe(0.46);
+      await tap(...middle(await page.getByRole("button", { name: /^Redo to/ }).boundingBox()));
+      await expect.poll(() => storedMix(page)).toEqual(changed);
+      // What can be tapped is where it was.
+      const again = middle(await page.getByRole("button", { name: /^Undo to/ }).boundingBox());
+      expect(again).toEqual(undo);
+
+      // Three mixes: load one, delete another.
+      await button(page, "Mixes").click();
+      for (const name of ["A", "B", "C"]) {
+        await page.getByLabel("Mix name").fill(name);
+        await button(page, "Save current mix").click();
+      }
+      const spots = {};
+      for (const name of ["Load A", "Load B", "Delete B", "Load C"]) {
+        spots[name] = await button(page, name).boundingBox();
+      }
+      await page.waitForTimeout(DOUBLE_TAP_MS);
+      const [bx, by] = middle(spots["Load B"]);
+      await tapTwice(page, tap, [bx - 60, by]);
+      await expect(button(page, "Load B")).toHaveAttribute("aria-current", "true");
+      await expect(page.getByRole("status").filter({ hasText: "Loaded B." })).toBeVisible();
+      for (const name of ["Load A", "Load B", "Load C"]) {
+        expect(await button(page, name).boundingBox()).toEqual(spots[name]);
+      }
+      await tapTwice(page, tap, middle(spots["Delete B"]));
+      await expect(button(page, "Load B")).toHaveCount(0);
+      expect(await button(page, "Load A").boundingBox()).toEqual(spots["Load A"]);
+      expect(await button(page, "Load C").boundingBox()).toEqual(spots["Load C"]);
+      // And back with one tap, or two.
+      await tapTwice(page, tap, middle(await button(page, "Undo").boundingBox()));
+      await expect(button(page, "Load B")).toHaveCount(1);
+      await expect(page.locator(".mixes [aria-current]")).toHaveCount(1);
+    });
+  }
+
+  test("choose the theme that was tapped, which stays where it is", async ({ page }) => {
+    const { tap } = await start(page, "lantern", mixOf(2));
+    await button(page, "Themes").click();
+    const choices = page.getByRole("dialog", { name: "Themes" }).locator(".theme-choice");
+    await expect(choices).toHaveCount(THEMES.length);
+    await page.waitForTimeout(DOUBLE_TAP_MS);
+    const places = () =>
+      choices.evaluateAll((all) => all.map((one) => one.getBoundingClientRect().top));
+    const before = await places();
+    for (const index of [2, 1, 0]) {
+      await tapTwice(page, tap, middle(await choices.nth(index).boundingBox()));
+      await expect(page.locator("html")).toHaveAttribute("data-theme", THEMES[index].id);
+      expect(await places()).toEqual(before);
+    }
+  });
+});
+
+test.describe("the words at the foot", () => {
+  test.use({ viewport: { width: 360, height: 740 } });
+  const LONG = "crickets-montenegro-beach"; // Night cicadas above a small beach (Montenegro)
+
+  for (const { id: theme } of THEMES) {
+    test(`stay on the screen, and say what is set: ${theme}`, async ({ page }) => {
+      const mix = { masterVolume: 0.5, sounds: { [LONG]: { enabled: true, volume: 0.9 } } };
+      const { tap } = await start(page, theme, mix);
+      const words = () =>
+        page.locator(".dial-words").evaluate((element) => {
+          const range = document.createRange();
+          range.selectNodeContents(element);
+          const rects = [...range.getClientRects()].filter(({ width }) => width > 0);
+          const part = element.querySelector(".dial-part");
+          return {
+            left: Math.min(...rects.map(({ left }) => left)),
+            right: Math.max(...rects.map(({ right }) => right)),
+            isCut: part !== null && part.scrollWidth > part.clientWidth,
+            part: part?.textContent,
+          };
+        });
+      await tap(...middle(await boxOf(page, `${LONG}:level`, ".bar")));
+      await page.waitForTimeout(SETTLE_MS);
+      const { left, right } = await words();
+      expect(left).toBeGreaterThanOrEqual(15);
+      expect(right).toBeLessThanOrEqual(345);
+
+      await page.getByRole("button", { name: "Detail", exact: true }).click();
+      await page.waitForTimeout(SETTLE_MS);
+      await tap(...middle(await boxOf(page, `${LONG}:balance`, ".bar")));
+      await page.waitForTimeout(SETTLE_MS);
+      const balance = await words();
+      expect(balance).toMatchObject({ part: "balance", isCut: false });
+      expect(balance.right).toBeLessThanOrEqual(345);
+
+      // At rest the sheet keeps its ground, and nothing on it is dimmed twice.
+      const lights = await page.evaluate(() => {
+        document.documentElement.dataset.resting = "";
+        document.head.insertAdjacentHTML(
+          "beforeend",
+          "<style>* { transition: none !important }</style>",
+        );
+        const lightOf = (selector) => {
+          let light = 1;
+          for (let at = document.querySelector(selector); at; at = at.parentElement) {
+            light *= Number(getComputedStyle(at).opacity);
+          }
+          return light;
+        };
+        return [".sheet[data-open]", ".sheet[data-open] .bar-name", ".dial-words", ".key"].map(
+          lightOf,
+        );
+      });
+      expect(lights).toEqual([1, 0.5, 0.5, 0.5]);
+    });
+  }
+});

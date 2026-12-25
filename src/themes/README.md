@@ -61,7 +61,8 @@ already remembers.
 
 **A scene only draws.** It imports only from `src/themes` and uses no global of the browser: no
 elements, timers, storage, sound, `Date` or `Math.random`. Lint sees to it. An error is caught:
-the picture goes and the plain page color stays until another theme is chosen.
+the picture goes and the plain page color stays until another theme is chosen, or one of 3 more
+tries goes well (after a new size, or when the app is opened again).
 
 **Lengths are in art pixels**, from the top left of the screen. One is 2 CSS pixels on a phone
 and 3 on a large screen, or near that, so that it is a whole number of real pixels. A phone of

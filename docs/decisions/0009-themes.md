@@ -49,7 +49,8 @@ allows files in `src/themes/` to import only from there, and bans the browser's 
   any change: a value, the size, the theme, a restored canvas. Unless motion is reduced, the
   picture first follows the change until it has come to rest (0.8 s, or as long as a sheet or the
   scale still slides), also while paused: otherwise it would show where things were on their way.
-- It catches every error of a scene, clears the canvas and leaves the plain page color. An error
+- It catches every error of a scene, clears the canvas and leaves the plain page color. It
+  tries again after a new size or when the page is shown again, 3 times at most. An error
   boundary around the picture keeps it apart from the mixer, which holds the sound.
 - After several draws over budget it keeps a still picture. A scene that never returns is not
   covered; the tests are the guard against that.

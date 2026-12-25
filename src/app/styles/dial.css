@@ -25,6 +25,11 @@
     vertical-align: top;
   }
 
+  .dial-words[data-long] {
+    font-size: 0.9375rem;
+    line-height: 1.25rem;
+  }
+
   .dial-of {
     display: -webkit-box;
     min-width: 0;
@@ -141,8 +146,6 @@
 
     & .dial-actions {
       grid-area: 2 / 1;
-      /* Only with very large text. */
-      flex-wrap: wrap;
       padding-left: calc(var(--edge) - 12px);
     }
 
@@ -164,7 +167,7 @@
 
   .dial[data-way="under"] {
     display: grid;
-    grid-template: 48px auto 44px / minmax(0, 1fr) auto;
+    grid-template: minmax(48px, auto) auto minmax(44px, auto) / minmax(0, 1fr) auto;
     column-gap: 14px;
     align-items: center;
 
@@ -272,6 +275,22 @@
 
   /* Only with very large text: what can be done stands below the name. */
   @container mixer (width < 19rem) {
+    .dial[data-way="middle"] {
+      grid-template-rows: auto minmax(44px, auto) auto auto;
+
+      & .dial-actions {
+        grid-area: 2 / 1 / 3 / 3;
+      }
+
+      & .dial-number {
+        grid-area: 3 / 2;
+      }
+
+      & .tape {
+        grid-area: 4 / 1 / 5 / 3;
+      }
+    }
+
     .dial[data-way="row"] {
       flex-wrap: wrap;
 
@@ -295,6 +314,14 @@
   @media (width <= 380px) {
     .dial {
       --number: min(2.375rem, 14vw);
+    }
+
+    .dial-actions > * {
+      padding-inline: 10px;
+    }
+
+    .dial[data-way] .dial-actions {
+      margin-left: 2px;
     }
   }
 

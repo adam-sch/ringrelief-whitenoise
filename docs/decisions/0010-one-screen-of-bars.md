@@ -22,11 +22,25 @@ on a row that has just moved under it.
   same in the `"row"`.
 - **`"under"`** (`number-side.js`): the number and the name trade sides when the needle comes close
   to the number, with different limits for a finger that is down and one that has left, and never
-  during a fine drag.
+  during a fine drag. Detail and Undo don't move with them: they stand below the scale, where they
+  are also clear of a picture that runs down to the needle.
 - **`"row"`** (`row-room.js`): there is one room between the rows. A bar above it opens downward,
   one below it upward, so the bar under the finger does not move and nothing moves after lifting.
   Rows that moved ignore touches until 250 ms after they have come to rest. An open bar closes
-  after 14 seconds without a touch, but not while its slider has the keyboard.
+  after 14 seconds without a touch, but not while its slider has the keyboard, and not the timer's.
+  Its name stays at the foot, with Undo.
+- **Fine when in doubt.** On an open bar the whole face sets finely, and 4 px of the bar beside it;
+  where the bar opens upward its words as well. The strip of the bar sets the whole range. A line
+  parts the two.
+- **What is seen is what is touched** (`e2e/touch.spec.js`). Moved rows leave the boxes around them
+  behind, so only bars, scales and buttons take a touch (`pointer-events`). Chrome also gives a
+  touch to something near it that can be clicked, as far as the finger reaches: so the scale has a
+  click handler too, and the tests touch with a finger of true size.
+- **Nothing that was tapped becomes something else under the finger.** Words at the foot, the line
+  that says what was loaded, a deleted mix and the themes keep their places. Where that is not
+  possible `use-double-taps.js` stops a second tap at the same place within half a second.
+- **At rest** words and bars go down to half together, which leaves every word at 2:1 or more. The
+  ground of a sheet stays.
 - **The fine slider for the keyboard is at the foot in every theme,** so the order of the controls
   is the same. Enter goes there from a bar, Escape goes back.
 - **Turning a sound off** closes its detail. Its row stays, with "Turn on", and the foot offers Undo,

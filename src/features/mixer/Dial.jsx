@@ -4,6 +4,9 @@ import { RangeInput } from "./RangeInput";
 import { useScaleView } from "./use-scale-view";
 import { useValueDrag, useWheelSteps } from "./use-value-drag";
 
+/** Longer names than this are written smaller, so that two lines are enough. */
+const LONG_TITLE = 28;
+
 /**
  * How the theme wants the scale, and what a scale needs to go along with it.
  *
@@ -70,7 +73,11 @@ function InHand({ bind, look, steps, onUndo, onRedo, onReset, onDetail, onTurnOn
     >
       <h2 className="dial-name" data-fades="">
         {/* As wide as the words, for the pictures, which keep quiet behind them. */}
-        <span className="dial-words" data-place="actions">
+        <span
+          className="dial-words"
+          data-place="actions"
+          data-long={title.length > LONG_TITLE ? "" : undefined}
+        >
           <span className="dial-of">{part ? title.slice(0, -part.length - 1) : title}</span>
           {part && <> </>}
           {part && <span className="dial-part">{part}</span>}
