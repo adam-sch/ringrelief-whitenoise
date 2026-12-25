@@ -52,7 +52,7 @@ function Mixes({
   );
 
   return (
-    <div className="panel-scroll">
+    <div className="mixes-body">
       <SaveForm mixes={mixes} onSave={onSave} />
       {mixes.length === 0 && deletedAt === -1 && <p className="panel-note">No saved mixes yet.</p>}
       {(mixes.length > 0 || deletedAt !== -1) && (
@@ -140,8 +140,7 @@ function SaveForm({ mixes, onSave }) {
 }
 
 /**
- * A mix drawn as its threads side by side: one per sound, as long and as thick as it is
- * loud. The names below say which sounds they are.
+ * A mix drawn as its bars, close together. The names below say which sounds they are.
  *
  * @param {{ mix: unknown }} props as stored
  */
@@ -150,8 +149,12 @@ function Swatch({ mix }) {
   const on = SOUNDS.filter((sound) => sounds[sound.id].enabled);
   return (
     <span aria-hidden="true" className="swatch">
-      {on.map(({ id }) => (
-        <span key={id} className="swatch-thread" style={{ "--level": sounds[id].volume }} />
+      {on.map(({ id, category }) => (
+        <span
+          key={id}
+          className="swatch-bar"
+          style={{ "--at": sounds[id].volume, "--dye": `var(--dye-${category}, var(--bar))` }}
+        />
       ))}
       <span className="swatch-names">{on.map(({ label }) => label).join(", ")}</span>
     </span>

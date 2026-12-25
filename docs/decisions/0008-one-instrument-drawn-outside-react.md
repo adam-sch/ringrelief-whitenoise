@@ -1,6 +1,6 @@
 # 0008: One instrument, drawn outside React
 
-Date: 2026-12-23. Status: accepted.
+Date: 2026-12-23. Status: accepted; its screens are replaced by 0010, its sky by 0009.
 
 ## Context
 

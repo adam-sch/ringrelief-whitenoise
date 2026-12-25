@@ -48,13 +48,13 @@
 
 .theme-choice-name {
   display: block;
-  font-size: 18px;
+  font-size: 1.125rem;
 }
 
 .theme-choice-line {
   display: block;
   margin-top: 2px;
-  font-size: 14px;
+  font-size: 0.875rem;
   color: var(--muted);
 }
 

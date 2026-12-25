@@ -1,6 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
+import { fakeBind } from "../testing/fake-bind";
 import { MasterPanel } from "./MasterPanel";
 import { Notices } from "./Notices";
 
@@ -57,13 +58,16 @@ describe("MasterPanel", () => {
   it("sets the volume now as the maximum, and removes it", async () => {
     const user = userEvent.setup();
     const props = { open: true, onClose: () => {}, onSet: vi.fn(), onRemove: vi.fn() };
-    const { rerender } = render(<MasterPanel {...props} cap={null} volume={0.4} />);
+    const balance = fakeBind("master", "balance");
+    const { rerender } = render(
+      <MasterPanel {...props} balance={balance} cap={null} volume={0.4} />,
+    );
     await user.click(screen.getByRole("button", { name: "Set 40% as maximum volume" }));
     expect(props.onSet).toHaveBeenCalled();
-    rerender(<MasterPanel {...props} cap={0.4} volume={0.3} />);
+    rerender(<MasterPanel {...props} balance={balance} cap={0.4} volume={0.3} />);
     await user.click(screen.getByRole("button", { name: "Remove maximum" }));
     expect(props.onRemove).toHaveBeenCalled();
-    rerender(<MasterPanel {...props} cap={null} volume={0} />);
+    rerender(<MasterPanel {...props} balance={balance} cap={null} volume={0} />);
     expect(screen.getByRole("button", { name: /as maximum volume/ })).toBeDisabled();
   });
 });

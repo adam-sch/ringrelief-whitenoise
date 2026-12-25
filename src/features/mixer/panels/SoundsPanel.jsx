@@ -1,4 +1,4 @@
-import { useDeferredValue, useEffect, useRef, useState } from "react";
+import { useDeferredValue, useState } from "react";
 import { SOUNDS } from "@/data/sounds";
 import { SoundCredit } from "@/features/credits/SoundCredit";
 import {
@@ -32,10 +32,15 @@ const CATEGORY_LIST = categoriesWithSounds();
  */
 export function SoundsPanel({ open, onClose, ...sounds }) {
   const [view, setView] = useState(/** @type {string | null} */ (null));
+  const [query, setQuery] = useState("");
   const [wasOpen, setWasOpen] = useState(open);
   if (open !== wasOpen) {
     setWasOpen(open);
-    if (open) setView(null); // it opens on the menu
+    // It opens on the menu, with nothing searched for.
+    if (open) {
+      setView(null);
+      setQuery("");
+    }
   }
   const isInside = open && view !== null;
   // On top of the panel's own: Back goes to the menu first.
@@ -44,18 +49,30 @@ export function SoundsPanel({ open, onClose, ...sounds }) {
   return (
     <Panel
       open={open}
+      full
       title={category?.label ?? (view === STARRED ? "Starred" : "Sounds")}
-      back={isInside ? "Sounds" : "Mix"}
+      back="Sounds"
       onBack={isInside ? () => setView(null) : undefined}
       onClose={onClose}
+      top={
+        view === null && (
+          <input
+            type="search"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            aria-label="Search sounds"
+            placeholder={`Search ${SOUNDS.length} sounds`}
+            className="panel-field sounds-search"
+          />
+        )
+      }
     >
-      <Sounds view={view} onView={setView} {...sounds} />
+      <Sounds view={view} onView={setView} query={query} {...sounds} />
     </Panel>
   );
 }
 
-function Sounds({ view, onView, isOn, onToggle, stars, onStarsChange }) {
-  const [query, setQuery] = useState("");
+function Sounds({ view, onView, query, isOn, onToggle, stars, onStarsChange }) {
   const [detailed, setDetailed] = useState(/** @type {string | null} */ (null));
 
   // What the starred view shows is settled when it opens, so a sound that is turned off
@@ -72,11 +89,6 @@ function Sounds({ view, onView, isOn, onToggle, stars, onStarsChange }) {
     onView(next);
   }
 
-  const listRef = useRef(/** @type {HTMLDivElement | null} */ (null));
-  useEffect(() => {
-    listRef.current.scrollTop = 0;
-  }, [view]);
-
   // Typing stays smooth: the list may lag a letter behind.
   const search = useDeferredValue(query).trim();
   let found = [];
@@ -87,68 +99,61 @@ function Sounds({ view, onView, isOn, onToggle, stars, onStarsChange }) {
 
   return (
     <div className="sounds">
-      {view === null && (
-        <input
-          type="search"
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          aria-label="Search sounds"
-          placeholder={`Search ${SOUNDS.length} sounds`}
-          className="panel-field"
-        />
-      )}
-      <div ref={listRef} className="panel-scroll">
-        {view === null && !search && (
-          <div key="menu" role="group" aria-label="Category" className="categories panel-arrive">
-            <button type="button" onClick={() => show(STARRED)}>
-              Starred
+      {view === null && !search && (
+        <div key="menu" role="group" aria-label="Category" className="categories panel-arrive">
+          <button type="button" onClick={() => show(STARRED)}>
+            Starred
+          </button>
+          {CATEGORY_LIST.map(({ id, short }) => (
+            <button
+              key={id}
+              type="button"
+              onClick={() => show(id)}
+              style={{ "--dye": `var(--dye-${id}, var(--bar))` }}
+            >
+              {short}
+              {soundsIn(id).some((sound) => isOn(sound.id)) && (
+                <>
+                  <i aria-hidden="true" className="lamp" />
+                  <span className="sr-only">, on</span>
+                </>
+              )}
             </button>
-            {CATEGORY_LIST.map(({ id, short }) => (
-              <button key={id} type="button" onClick={() => show(id)}>
-                {short}
-                {soundsIn(id).some((sound) => isOn(sound.id)) && (
-                  <>
-                    <i aria-hidden="true" className="lamp" />
-                    <span className="sr-only">, on</span>
-                  </>
-                )}
-              </button>
+          ))}
+        </div>
+      )}
+      {search && view === null && found.length === 0 && (
+        <p className="panel-note">No sounds match “{search}”.</p>
+      )}
+      {groups.map((category) => (
+        <section
+          key={`${view}-${category.id}`}
+          aria-label={category.label}
+          className="panel-arrive"
+        >
+          {/* One category's name is the title of the screen already. */}
+          {category.id !== view && <h3>{category.label}</h3>}
+          <ul>
+            {soundsIn(category.id, found).map((sound) => (
+              <SoundRow
+                key={sound.id}
+                sound={sound}
+                on={isOn(sound.id)}
+                starred={isStarred(sound, stars)}
+                detailed={detailed === sound.id}
+                onToggle={() => onToggle(sound.id)}
+                onDetailsToggle={() =>
+                  setDetailed((current) => (current === sound.id ? null : sound.id))
+                }
+                onStarToggle={() => {
+                  const starred = !isStarred(sound, stars);
+                  onStarsChange((current) => withStar(current, sound, starred));
+                }}
+              />
             ))}
-          </div>
-        )}
-        {search && view === null && found.length === 0 && (
-          <p className="panel-note">No sounds match “{search}”.</p>
-        )}
-        {groups.map((category) => (
-          <section
-            key={`${view}-${category.id}`}
-            aria-label={category.label}
-            className="panel-arrive"
-          >
-            {/* One category's name is the title of the screen already. */}
-            {category.id !== view && <h3>{category.label}</h3>}
-            <ul>
-              {soundsIn(category.id, found).map((sound) => (
-                <SoundRow
-                  key={sound.id}
-                  sound={sound}
-                  on={isOn(sound.id)}
-                  starred={isStarred(sound, stars)}
-                  detailed={detailed === sound.id}
-                  onToggle={() => onToggle(sound.id)}
-                  onDetailsToggle={() =>
-                    setDetailed((current) => (current === sound.id ? null : sound.id))
-                  }
-                  onStarToggle={() => {
-                    const starred = !isStarred(sound, stars);
-                    onStarsChange((current) => withStar(current, sound, starred));
-                  }}
-                />
-              ))}
-            </ul>
-          </section>
-        ))}
-      </div>
+          </ul>
+        </section>
+      ))}
     </div>
   );
 }
@@ -172,7 +177,7 @@ function easeIntoView(element) {
 function SoundRow({ sound, on, starred, detailed, onToggle, onStarToggle, onDetailsToggle }) {
   const { id, label } = sound;
   return (
-    <li className="sound-row">
+    <li className="sound-row" style={{ "--dye": `var(--dye-${sound.category}, var(--bar))` }}>
       <div className="sound-line">
         <button
           type="button"

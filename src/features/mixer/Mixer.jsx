@@ -1,147 +1,171 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { SOUNDS } from "@/data/sounds";
+import { Picture, useTheme } from "@/features/theme";
 import { DRIFT_SHAPE } from "@/lib/audio/constants";
-import { describeHeld, DRIFT, hasFacet, MASTER, readFacet, writeFacet } from "./facets";
-import { Field } from "./Field";
-import { HomeBar } from "./HomeBar";
-import { Instrument } from "./Instrument";
+import { clamp } from "@/lib/audio/params";
+import { Bar } from "./Bar";
+import { Dial } from "./Dial";
+import {
+  describeHeld,
+  describeTimer,
+  DRIFT,
+  hasFacet,
+  MASTER,
+  readFacet,
+  TIMER,
+  writeFacet,
+} from "./facets";
+import { Head } from "./Head";
 import { KeyBar } from "./KeyBar";
 import { toMix } from "./mixer-storage";
-import { BackBar, Beside, OneThing } from "./OneThing";
+import { DetailPanel } from "./panels/DetailPanel";
 import { DriftPanel } from "./panels/DriftPanel";
 import { MasterPanel } from "./panels/MasterPanel";
 import { MixesPanel } from "./panels/MixesPanel";
 import { Notices } from "./panels/Notices";
-import { ShapePanel } from "./panels/ShapePanel";
 import { SoundsPanel } from "./panels/SoundsPanel";
+import { ThemesPanel } from "./panels/ThemesPanel";
 import { TimerPanel } from "./panels/TimerPanel";
-import { partThreads } from "./part-threads";
+import { Rows } from "./Rows";
 import { encodeMixFragment } from "./share-link";
 import { isStarred, withStar } from "./sound-browser";
-import { StrandGradient } from "./Strand";
-import { Thread } from "./Thread";
 import { useCloseRequest } from "./use-close-request";
 import { useDriftMotion } from "./use-drift-motion";
 import { useHistory } from "./use-history";
 import { useKeysInUse } from "./use-keys-in-use";
+import { useLetGo } from "./use-let-go";
 import { useMixer } from "./use-mixer";
 import { useRest } from "./use-rest";
 import { useSpaceKey } from "./use-space-key";
+import { useTimerSetting } from "./use-timer-setting";
 
 /** @typedef {import("./facets").Held} Held */
 /** @typedef {import("./facets").Facet} Facet */
 
+/** @typedef {"timer" | "drift" | "mixes" | "sounds" | "detail" | "themes"} Sheet */
+
+/** What is in hand in a sheet as soon as it opens. @type {Partial<Record<Sheet, Held>>} */
+const FIRST_IN_SHEET = {
+  timer: { id: TIMER, facet: "timer" },
+  drift: { id: DRIFT, facet: "depth" },
+};
+
+/** In these nothing can be set; a low screen has better use for the place of the scale. */
+const SHEETS_WITHOUT_BARS = /** @type {Sheet[]} */ (["mixes", "sounds", "themes"]);
+
+/** Filled bars get darker the more of them there are, so that a full screen is no lamp. */
+const DUSK = { from: 1.36, by: 0.12, least: 0.34 };
+
+/** @param {HTMLElement} root @param {string} key @returns {HTMLElement | null} */
+const rowOf = (root, key) => root.querySelector(`[data-bar="${key}"]`);
+
 /**
- * The screens, of which one is shown: the mix, one sound of it, or a panel.
+ * The whole app is one screen: a bar for every sound, and at the foot what belongs to the one
+ * in hand, the master volume and the keys. Everything else lies in sheets over the bars.
  *
- * @typedef {"home" | "one" | "timer" | "drift" | "mixes" | "sounds"} Place
- */
-
-/** What the choices under the fine scale are called. */
-const WAYS = /** @type {const} */ ({
-  level: "Level",
-  balance: "Balance",
-  tone: "Tone",
-  shift: "Pitch shift",
-});
-
-/**
- * One thing at a time. The home screen is the mix, hung up as threads. Touching one opens it
- * to the whole screen, where the instrument sets it; everything else has a screen of its own
- * too. The moon at the bottom plays and pauses, on all of them.
+ * A theme draws the picture behind all that and says where the fine scale is: at the foot,
+ * with its needle in the middle or under the knob, or in the row of the bar.
  *
  * @param {{ status?: import("react").ReactNode }} props `status` is the offline status
  */
 export default function Mixer({ status }) {
   const mixer = useMixer();
   const { state, volumeCap, sleepEndsAt } = mixer;
+  const { theme } = useTheme();
+  const opensInRow = theme.scale === "row";
   const history = useHistory(mixer.mixCount);
-  const [wanted, setWanted] = useState(/** @type {(Held & { mixCount: number }) | null} */ (null));
-  const [dragging, setDragging] = useState(/** @type {"thread" | "rail" | "tape" | null} */ (null));
-  const [place, setPlace] = useState(/** @type {Place} */ ("home"));
-  const [detail, setDetail] = useState(false);
+  const [sheet, setSheet] = useState(/** @type {Sheet | null} */ (null));
+  /** What was taken last among the rows, and since a sheet opened. */
+  const [taken, setTaken] = useState(/** @type {Held | null} */ (null));
+  const [takenInSheet, setTakenInSheet] = useState(/** @type {Held | null} */ (null));
+  const [dragging, setDragging] = useState(/** @type {"bar" | "tape" | null} */ (null));
+  /** Whose detail it is; a sound or the master volume. */
+  const [detailOf, setDetailOf] = useState(MASTER);
+  /** Sounds that were turned off here and keep their row, with the way back, for a while. */
+  const [turnedOff, setTurnedOff] = useState({
+    mixCount: 0,
+    ids: /** @type {string[]} */ ([]),
+  });
   useRest(state.playing);
   useKeysInUse();
   useSpaceKey(mixer.togglePlayback);
+  const timer = useTimerSetting({
+    shown: sheet === "timer",
+    dragging: dragging !== null,
+    endsAt: sleepEndsAt,
+    onStart: mixer.startSleepTimer,
+    onCancel: mixer.cancelSleepTimer,
+  });
 
+  const offIds = turnedOff.mixCount === mixer.mixCount ? turnedOff.ids : [];
   const activeSounds = SOUNDS.filter((sound) => state.sounds[sound.id].enabled);
-  const activeIds = activeSounds.map((sound) => sound.id);
-  const held = whatIsHeld();
-  const heldValue = describeHeld(state, held, volumeCap);
-  const heldSound = SOUNDS.find((sound) => sound.id === held.id);
-  const settings = heldSound && state.sounds[heldSound.id];
+  const rowIds = SOUNDS.filter(({ id }) => isShown(id)).map(({ id }) => id);
 
-  /** What was taken last, as long as it still makes sense; else the first sound. @returns {Held} */
-  function whatIsHeld() {
-    // Another mix may have been loaded since, without this sound.
-    const isGone =
-      wanted?.mixCount !== mixer.mixCount && state.sounds[wanted?.id]?.enabled === false;
-    if (wanted && !isGone) {
-      return hasFacet(state, wanted) ? wanted : { id: wanted.id, facet: "level" };
-    }
-    return { id: activeIds[0] ?? MASTER, facet: "level" };
+  /** @param {string} id of a sound */
+  function isShown(id) {
+    return state.sounds[id].enabled || offIds.includes(id);
   }
 
-  // The threads in order, with the one that is open even if it has just been turned off.
-  const order = SOUNDS.filter(({ id }) => state.sounds[id].enabled || id === held.id).map(
-    ({ id }) => id,
-  );
-  order.push(MASTER);
-  const at = order.indexOf(held.id);
+  /** What was taken, if it still makes sense: another mix may have been loaded. */
+  function stillThere(/** @type {Held | null} */ held) {
+    if (!held) return null;
+    const isSound = held.id in state.sounds;
+    if (isSound && !isShown(held.id)) return null;
+    if (!isSound || hasFacet(state, held)) return held;
+    return { id: held.id, facet: /** @type {const} */ ("level") };
+  }
 
+  /** @returns {Held | null} null only where a bar opens in its row, and none is open */
+  function whatIsHeld() {
+    const inSheet = sheet && stillThere(takenInSheet);
+    if (inSheet) return inSheet;
+    if (opensInRow) return sheet ? null : stillThere(taken);
+    return stillThere(taken) ?? { id: activeSounds[0]?.id ?? MASTER, facet: "level" };
+  }
+  const held = whatIsHeld();
+  const heldKey = held && `${held.id}:${held.facet}`;
+  const heldSound = SOUNDS.find((sound) => sound.id === held?.id);
+
+  const mixerRef = useRef(/** @type {HTMLDivElement | null} */ (null));
   const stageRef = useRef(/** @type {HTMLDivElement | null} */ (null));
-  const homeRef = useRef(/** @type {HTMLDivElement | null} */ (null));
-  const oneRef = useRef(/** @type {HTMLDivElement | null} */ (null));
-
-  // Before the browser paints, so that the threads set off in the same frame.
-  const openId = place === "one" ? held.id : null;
-  const threadsKey = order.join();
-  // Known before that: whatever measures first already starts the threads' transitions.
-  const openedId = place === "one" || place === "home" ? held.id : null;
-  useLayoutEffect(() => {
-    if (place !== "home") partThreads(homeRef.current, oneRef.current, openId);
-  }, [place, openId, threadsKey]);
-
-  useDriftMotion(stageRef, state.playing && state.drift, mixer.readDrift);
-
-  // The keyboard goes along to the screen of a sound, and back to its thread.
-  useEffect(() => {
-    if (place !== "one") return;
-    const home = homeRef.current;
-    const one = oneRef.current;
-    const stage = stageRef.current;
-    one.querySelector("input").focus({ preventScroll: true });
-    return () => {
-      const { activeElement } = document;
-      if (activeElement !== document.body && !stage.contains(activeElement)) return;
-      const thread = home.querySelector("[data-opened] input") ?? stage;
-      thread.focus({ preventScroll: true });
-      thread.scrollIntoView?.({ block: "nearest" });
-    };
-  }, [place]);
+  const needleRef = useRef(/** @type {(() => object | null) | null} */ (null));
+  useDriftMotion(mixerRef, state.playing && state.drift, mixer.readDrift);
+  useLetGo(opensInRow && !dragging ? heldKey : null, letGo);
+  useCloseRequest(opensInRow && sheet === null && held !== null, letGo);
 
   /** @param {string} id @param {Facet} facet */
-  const take = (id, facet) => setWanted({ id, facet, mixCount: mixer.mixCount });
-
-  /** @param {string} id */
-  function open(id) {
-    take(id, "level");
-    setPlace("one");
+  function take(id, facet) {
+    if (sheet) setTakenInSheet({ id, facet });
+    else setTaken({ id, facet });
   }
 
-  function goHome() {
-    setPlace("home");
-    setDetail(false);
-    if (heldSound && !settings.enabled) setWanted(null);
+  function letGo() {
+    setTaken(null);
+    setTakenInSheet(null);
   }
-  useCloseRequest(place === "one", goHome);
 
-  /** A sound that was turned off there has nothing to go back to. */
-  function closeDetail() {
-    if (heldSound && !settings.enabled) goHome();
-    else setDetail(false);
+  /** @param {Sheet} next */
+  function openSheet(next) {
+    setSheet(next);
+    // Where bars open in their rows, the timer's does so at once, as it is the only one there.
+    const first = !opensInRow || next === "timer" ? FIRST_IN_SHEET[next] : undefined;
+    setTakenInSheet(first ?? null);
+  }
+
+  function closeSheet() {
+    // Those that are off have been passed over in the lists of sounds and mixes too.
+    if (sheet === "sounds" || sheet === "mixes") setTurnedOff({ mixCount: 0, ids: [] });
+    setSheet(null);
+    setTakenInSheet(null);
+    if (opensInRow) setTaken(null);
+  }
+
+  /** @param {string} id of a sound, or the master volume */
+  function openDetail(id) {
+    setDetailOf(id);
+    openSheet("detail");
   }
 
   // Some buttons go away when they are used (Undo, Dismiss) and would take the focus with
@@ -150,11 +174,40 @@ export default function Mixer({ status }) {
   useEffect(() => {
     if (document.activeElement !== document.body || lastFocus.current?.isConnected !== false)
       return;
-    const stage = stageRef.current;
-    const near =
-      stage.querySelector("[data-open] .tape input") ?? stage.querySelector("[data-open]");
-    (near ?? stage).focus({ preventScroll: true });
+    const root = mixerRef.current;
+    const near = root.querySelector(".sheet[data-open]") ?? root.querySelector(".dial input");
+    (near ?? stageRef.current).focus({ preventScroll: true });
   });
+
+  // A sound that has just been picked may be far down.
+  const wasSheet = useRef(sheet);
+  useEffect(() => {
+    const closed = wasSheet.current !== null && sheet === null;
+    wasSheet.current = sheet;
+    if (closed && taken) {
+      rowOf(mixerRef.current, `${taken.id}:${taken.facet}`)?.scrollIntoView({ block: "nearest" });
+    }
+  }, [sheet, taken]);
+
+  /** For the keyboard: from a bar to its fine scale. */
+  function goToScale() {
+    // After the render in which it was taken.
+    requestAnimationFrame(() => mixerRef.current?.querySelector(".dial input")?.focus());
+  }
+
+  /** And back. @param {import("react").KeyboardEvent<HTMLElement>} event */
+  function handleFootKey(event) {
+    if (event.key !== "Escape" || sheet || opensInRow) return;
+    if (!event.target.matches(".dial input")) return;
+    event.preventDefault();
+    rowOf(mixerRef.current, heldKey)?.querySelector("input").focus();
+  }
+
+  /** A tap beside everything lets go of the bar that is open. */
+  function handleStageClick(event) {
+    if (!opensInRow || sheet || event.target.closest("[data-row], button, a, input")) return;
+    letGo();
+  }
 
   /**
    * Everything that sets a value the same way, whichever control does it.
@@ -163,9 +216,21 @@ export default function Mixer({ status }) {
    * @param {Facet} facet
    */
   function setters(id, facet) {
+    if (id === TIMER) {
+      return {
+        onChange: timer.setDraft,
+        onChanged: (from, to) => (from === to ? timer.setDraft(null) : timer.set(to)),
+        onStep: timer.setDraft,
+      };
+    }
     const key = `${id}:${facet}`;
-    const set = (value) => writeFacet(mixer, id, facet, value);
     const now = () => readFacet(state, id, facet);
+    /** @param {number} value */
+    function set(value) {
+      // Nothing would be heard of a drift that is off.
+      if (id === DRIFT && !state.drift) mixer.setDrift(true);
+      writeFacet(mixer, id, facet, value);
+    }
     return {
       onChange: set,
       onChanged(from, to) {
@@ -187,266 +252,208 @@ export default function Mixer({ status }) {
     };
   }
 
-  /** What the instrument needs for one part of the drift. @param {Facet} part */
-  function bindDrift(part) {
-    const { onChange, onStep, ...rest } = setters(DRIFT, part);
-    /** Nothing would be heard of a drift that is off. @param {(value: number) => void} set */
-    const turningOn = (set) => (value) => {
-      if (!state.drift) mixer.setDrift(true);
-      set(value);
-    };
+  const look = { way: theme.scale, themeId: theme.id, needleRef };
+
+  /** What a bar and its scale need. @param {string} id @param {Facet} facet */
+  function bind(id, facet) {
+    const isHeld = heldKey === `${id}:${facet}`;
+    const { onChange, onChanged, onStep } = setters(id, facet);
+    const onTake = () => take(id, facet);
     return {
-      ...rest,
-      held: describeHeld(state, { id: DRIFT, facet: part }, null),
-      steps: history.stepsOf(`${DRIFT}:${part}`),
-      onChange: turningOn(onChange),
-      onStep: turningOn(onStep),
+      held:
+        id === TIMER ? describeTimer(timer.minutes) : describeHeld(state, { id, facet }, volumeCap),
+      isHeld,
+      dragging: isHeld ? dragging : null,
+      look,
+      onTake,
+      onDragging: setDragging,
+      onChange,
+      onChanged,
+      onStep(value) {
+        if (!isHeld) onTake();
+        onStep(value);
+      },
+      onSettle() {
+        onTake();
+        goToScale();
+      },
     };
   }
 
-  /** The handlers of a level's thread. @param {string} id */
-  function bindLevel(id) {
-    const { onChange, onChanged, onStep } = setters(id, "level");
-    return { onChange, onChanged, onStep, onGiveUp: goHome, onDragging: setDragging };
-  }
-
-  /** @param {string} id */
+  /** In the list of sounds. @param {string} id */
   function toggleSound(id) {
-    if (!state.sounds[id].enabled) take(id, "level");
+    if (!state.sounds[id].enabled && !opensInRow) {
+      setTaken({ id, facet: "level" });
+      setTakenInSheet(null);
+    }
     mixer.toggleSound(id);
   }
 
-  const master = describeHeld(state, { id: MASTER, facet: "level" }, volumeCap);
-  const isHome = place === "home";
-  const getShareUrl = () =>
-    `${window.location.origin}${window.location.pathname}${encodeMixFragment(toMix(state))}`;
-
-  /** The way to the sound above or below. @param {"Previous" | "Next"} way @param {string} [id] */
-  function beside(way, id) {
-    if (id === undefined) return null;
-    const thread =
-      id === MASTER
-        ? { id, name: master.title, level: master.value / 100, steady: true }
-        : {
-            id,
-            name: SOUNDS.find((sound) => sound.id === id).label,
-            level: state.sounds[id].volume,
-            steady: state.sounds[id].steady,
-          };
-    return <Beside key={id} way={way} thread={thread} onOpen={() => open(id)} />;
+  /** @param {string} id */
+  function turnOff(id) {
+    setTurnedOff({ mixCount: mixer.mixCount, ids: [...offIds, id] });
+    closeSheet();
+    setTaken(opensInRow ? null : { id, facet: "level" });
+    mixer.toggleSound(id);
   }
 
-  /** @param {Facet} facet @param {string} label */
-  const way = (facet, label) => (
-    <button
-      key={facet}
-      type="button"
-      aria-pressed={held.facet === facet}
-      onClick={() => take(held.id, facet)}
-    >
-      {label}
-    </button>
-  );
-  const isTone = heldSound?.kind === "tone";
+  /** @param {string} id */
+  function turnOn(id) {
+    if (!sheet) setTaken({ id, facet: "level" });
+    mixer.toggleSound(id);
+  }
+
+  const loudness = activeSounds.reduce((sum, { id }) => sum + state.sounds[id].volume, 0);
+  const even = clamp(DUSK.from - DUSK.by * (loudness + state.masterVolume), DUSK.least, 1);
+  const isRow = held && !(sheet && takenInSheet === held);
+  const frame = {
+    playing: state.playing,
+    dragging: dragging !== null,
+    sounds: activeSounds.map(({ id, category }) => ({
+      id,
+      category,
+      level: state.sounds[id].volume,
+    })),
+    held: held && {
+      key: heldKey,
+      on: heldSound === undefined || state.sounds[heldSound.id].enabled,
+      place: heldKey === `${MASTER}:level` ? "master" : isRow ? "row" : "sheet",
+    },
+    covered: sheet !== null,
+  };
+
+  const detailSound = SOUNDS.find((sound) => sound.id === detailOf);
+  const detailSettings = detailSound && state.sounds[detailSound.id];
+  const getShareUrl = () =>
+    `${window.location.origin}${window.location.pathname}${encodeMixFragment(toMix(state))}`;
+  /** Only one that is on its own row has more to it, or the master volume. */
+  const hasDetail = held && (heldSound || held.id === MASTER) && sheet !== "detail";
+  const actions = held && held.id !== TIMER ? setters(held.id, held.facet) : null;
 
   return (
     <div
-      className="loom"
+      ref={mixerRef}
+      className="mixer"
+      data-way={theme.scale}
       data-dragging={dragging ?? undefined}
       data-paused={state.playing ? undefined : ""}
+      data-covered={sheet ? "" : undefined}
+      data-scale-idle={sheet && SHEETS_WITHOUT_BARS.includes(sheet) ? "" : undefined}
+      style={{ "--even": even.toFixed(3) }}
+      onFocus={(event) => (lastFocus.current = event.target)}
     >
-      <StrandGradient />
-      <div
-        ref={stageRef}
-        tabIndex={-1}
-        className="stage"
-        onFocus={(event) => (lastFocus.current = event.target)}
-      >
-        <div className="screens">
-          <div
-            ref={homeRef}
-            className="home"
-            data-away={isHome ? undefined : ""}
-            // A drag that began on a thread goes on, so the thread stays in use until its end.
-            inert={!isHome && dragging !== "thread"}
-          >
-            <HomeBar
-              sounds={activeSounds.map(({ id }) => ({ id, volume: state.sounds[id].volume }))}
-              mixName={mixer.mixName}
-              stopsAt={state.playing ? sleepEndsAt : null}
-              status={status}
-              onMixes={() => setPlace("mixes")}
-              onSounds={() => setPlace("sounds")}
-            />
-            <Field
-              ids={activeIds}
-              state={state}
-              openedId={openedId}
-              onOpen={open}
-              bind={bindLevel}
-              onPick={() => setPlace("sounds")}
-            />
-            <div className="ground">
-              <Thread
-                id={MASTER}
-                className="master"
-                steady
-                label="Master volume"
-                name="Master volume"
-                value={master.value}
-                max={master.max}
-                opened={openedId === MASTER}
-                onOpen={() => open(MASTER)}
-                {...bindLevel(MASTER)}
-              />
-            </div>
-          </div>
-
-          <div
-            ref={oneRef}
-            className="one"
-            data-open={place === "one" && !detail ? "" : undefined}
-            inert={place !== "one" || detail}
-          >
-            <BackBar to="Mix" onBack={goHome} />
-            <OneThing
-              above={beside("Previous", order[at - 1])}
-              below={beside("Next", order[at + 1])}
-            >
-              <Instrument
-                region="In hand"
-                held={heldValue}
-                dragging={dragging}
-                onDragging={setDragging}
-                steps={history.stepsOf(heldValue.key)}
-                {...setters(held.id, held.facet)}
-              >
-                <div className="ways">
-                  <div className="ways-list">
-                    {way("level", WAYS.level)}
-                    {way("balance", WAYS.balance)}
-                    {isTone && way("frequency", "Pitch")}
-                    {!isTone &&
-                      settings &&
-                      settings.filter !== "none" &&
-                      way("frequency", "Filter")}
-                    {/* Only what this sound has been given; the rest is under Detail. */}
-                    {(settings?.tone || held.facet === "tone") && way("tone", WAYS.tone)}
-                    {(settings?.shift || held.facet === "shift") && way("shift", WAYS.shift)}
-                  </div>
-                  <button type="button" onClick={() => setDetail(true)}>
-                    {heldSound ? "Detail" : "Maximum"}
-                  </button>
-                </div>
-              </Instrument>
-            </OneThing>
-          </div>
-
-          {heldSound ? (
-            <ShapePanel
-              key={heldSound.id}
-              open={detail}
-              onClose={closeDetail}
-              sound={heldSound}
-              settings={settings}
-              onHold={(facet) => {
-                take(heldSound.id, facet);
-                closeDetail();
-              }}
-              onFilterChange={(filter) => mixer.setSoundFilter(heldSound.id, filter)}
-              onWidthChange={(width) => mixer.setSoundWidth(heldSound.id, width)}
-              onFrequencyChange={(hz) => {
-                history.record(
-                  `${heldSound.id}:frequency`,
-                  readFacet(state, heldSound.id, "frequency"),
-                );
-                mixer.setSoundFrequency(heldSound.id, hz);
-                take(heldSound.id, "frequency");
-              }}
-              onReset={() => {
-                setters(heldSound.id, "tone").onReset(0);
-                if (settings.shift !== undefined) setters(heldSound.id, "shift").onReset(0);
-              }}
-              onSteadyChange={
-                state.drift ? (steady) => mixer.setSoundSteady(heldSound.id, steady) : undefined
-              }
-              onNotchOthers={
-                isTone && activeSounds.length > 1
-                  ? () => mixer.notchOthersAt(settings.frequency)
-                  : undefined
-              }
-              playing={state.playing}
-              starred={isStarred(heldSound, mixer.stars)}
-              onStarToggle={() => {
-                const starred = !isStarred(heldSound, mixer.stars);
-                mixer.changeStars((stars) => withStar(stars, heldSound, starred));
-              }}
-              onPower={() => {
-                take(held.id, held.facet); // so it stays here, with "Turn on"
-                mixer.toggleSound(heldSound.id);
-              }}
-            />
-          ) : (
-            <MasterPanel
-              open={detail}
-              onClose={closeDetail}
-              cap={volumeCap}
-              volume={state.masterVolume}
-              onSet={mixer.setVolumeCap}
-              onRemove={mixer.removeVolumeCap}
-            />
-          )}
-
-          <TimerPanel
-            open={place === "timer"}
-            onClose={goHome}
-            dragging={dragging}
-            onDragging={setDragging}
-            endsAt={sleepEndsAt}
-            onStart={mixer.startSleepTimer}
-            onCancel={mixer.cancelSleepTimer}
+      <Picture frame={frame} readDrift={mixer.readDrift} needleRef={needleRef} />
+      <div ref={stageRef} tabIndex={-1} className="stage" onClick={handleStageClick}>
+        <div className="scroller" data-scrolls="" inert={sheet !== null}>
+          <Head
+            stopsAt={state.playing ? sleepEndsAt : null}
+            status={status}
+            onThemes={() => openSheet("themes")}
           />
-          <DriftPanel
-            open={place === "drift"}
-            onClose={goHome}
-            on={state.drift}
-            onToggle={mixer.setDrift}
-            shape={state.driftShape}
-            onOriginal={() => {
-              for (const part of /** @type {const} */ (["depth", "seconds", "sides"])) {
-                const { onChanged } = setters(DRIFT, part);
-                const original = part === "seconds" ? DRIFT_SHAPE[part] : 100 * DRIFT_SHAPE[part];
-                onChanged(readFacet(state, DRIFT, part), original);
-              }
-              mixer.setDriftShape(DRIFT_SHAPE);
-            }}
-            bind={bindDrift}
-            dragging={dragging}
-            onDragging={setDragging}
-          />
-          <MixesPanel
-            open={place === "mixes"}
-            onClose={goHome}
-            mixes={mixer.savedMixes}
-            onSave={mixer.saveMix}
-            onLoad={mixer.loadMix}
-            onDelete={mixer.deleteMix}
-            recent={mixer.recent}
-            onUndo={mixer.undoRecent}
-            onBackup={mixer.backUp}
-            onRestore={mixer.restore}
-            current={mixer.mixName}
-            getShareUrl={getShareUrl}
-          />
-          <SoundsPanel
-            open={place === "sounds"}
-            onClose={goHome}
-            isOn={(id) => state.sounds[id].enabled}
-            onToggle={toggleSound}
-            stars={mixer.stars}
-            onStarsChange={mixer.changeStars}
+          <Rows
+            ids={rowIds}
+            state={state}
+            bind={bind}
+            onTurnOn={turnOn}
+            onPick={() => openSheet("sounds")}
           />
         </div>
+
+        {detailSound ? (
+          <DetailPanel
+            key={detailSound.id}
+            open={sheet === "detail"}
+            onClose={closeSheet}
+            sound={detailSound}
+            settings={detailSettings}
+            bind={(facet) => bind(detailSound.id, facet)}
+            onFilterChange={(filter) => mixer.setSoundFilter(detailSound.id, filter)}
+            onWidthChange={(width) => mixer.setSoundWidth(detailSound.id, width)}
+            onFrequencyChange={(hz) => {
+              history.record(
+                `${detailSound.id}:frequency`,
+                readFacet(state, detailSound.id, "frequency"),
+              );
+              mixer.setSoundFrequency(detailSound.id, hz);
+              if (!opensInRow) take(detailSound.id, "frequency");
+            }}
+            onReset={() => {
+              setters(detailSound.id, "tone").onReset(0);
+              if (detailSettings.shift !== undefined) setters(detailSound.id, "shift").onReset(0);
+            }}
+            onSteadyChange={
+              state.drift ? (steady) => mixer.setSoundSteady(detailSound.id, steady) : undefined
+            }
+            onNotchOthers={
+              detailSound.kind === "tone" && activeSounds.length > 1
+                ? () => mixer.notchOthersAt(detailSettings.frequency)
+                : undefined
+            }
+            playing={state.playing}
+            starred={isStarred(detailSound, mixer.stars)}
+            onStarToggle={() => {
+              const starred = !isStarred(detailSound, mixer.stars);
+              mixer.changeStars((stars) => withStar(stars, detailSound, starred));
+            }}
+            onPower={() => (detailSettings.enabled ? turnOff : turnOn)(detailSound.id)}
+          />
+        ) : (
+          <MasterPanel
+            open={sheet === "detail"}
+            onClose={closeSheet}
+            balance={bind(MASTER, "balance")}
+            cap={volumeCap}
+            volume={state.masterVolume}
+            onSet={mixer.setVolumeCap}
+            onRemove={mixer.removeVolumeCap}
+          />
+        )}
+        <TimerPanel
+          open={sheet === "timer"}
+          onClose={closeSheet}
+          endsAt={sleepEndsAt}
+          bind={bind(TIMER, "timer")}
+          onSet={timer.set}
+        />
+        <DriftPanel
+          open={sheet === "drift"}
+          onClose={closeSheet}
+          on={state.drift}
+          onToggle={mixer.setDrift}
+          shape={state.driftShape}
+          onOriginal={() => {
+            for (const part of /** @type {const} */ (["depth", "seconds", "sides"])) {
+              const { onChanged } = setters(DRIFT, part);
+              const original = part === "seconds" ? DRIFT_SHAPE[part] : 100 * DRIFT_SHAPE[part];
+              onChanged(readFacet(state, DRIFT, part), original);
+            }
+            mixer.setDriftShape(DRIFT_SHAPE);
+          }}
+          bind={(part) => bind(DRIFT, part)}
+        />
+        <MixesPanel
+          open={sheet === "mixes"}
+          onClose={closeSheet}
+          mixes={mixer.savedMixes}
+          onSave={mixer.saveMix}
+          onLoad={mixer.loadMix}
+          onDelete={mixer.deleteMix}
+          recent={mixer.recent}
+          onUndo={mixer.undoRecent}
+          onBackup={mixer.backUp}
+          onRestore={mixer.restore}
+          current={mixer.mixName}
+          getShareUrl={getShareUrl}
+        />
+        <SoundsPanel
+          open={sheet === "sounds"}
+          onClose={closeSheet}
+          isOn={(id) => state.sounds[id].enabled}
+          onToggle={toggleSound}
+          stars={mixer.stars}
+          onStarsChange={mixer.changeStars}
+        />
+        <ThemesPanel open={sheet === "themes"} onClose={closeSheet} />
 
         <Notices
           error={mixer.error}
@@ -455,20 +462,45 @@ export default function Mixer({ status }) {
           sharedLink={mixer.sharedLink}
           onAcceptShared={mixer.acceptSharedMix}
           onDismissShared={mixer.dismissSharedMix}
-          recent={isHome || mixer.recent?.kind === "notched" ? mixer.recent : null}
+          recent={sheet !== "mixes" ? mixer.recent : null}
           onUndo={mixer.undoRecent}
           savingFailed={mixer.savingFailed}
         />
       </div>
 
-      <KeyBar
-        playing={state.playing}
-        onTogglePlayback={mixer.togglePlayback}
-        drift={state.drift}
-        sleepEndsAt={sleepEndsAt}
-        home={isHome}
-        onOpen={setPlace}
-      />
+      <div
+        className="foot"
+        data-place="foot"
+        data-master-open={opensInRow && heldKey === `${MASTER}:level` ? "" : undefined}
+        onKeyDown={handleFootKey}
+      >
+        <Dial
+          bind={held && bind(held.id, held.facet)}
+          look={look}
+          steps={held ? history.stepsOf(heldKey) : undefined}
+          onUndo={actions?.onUndo}
+          onRedo={actions?.onRedo}
+          onReset={actions?.onReset}
+          onDetail={hasDetail ? () => openDetail(held.id) : undefined}
+          onTurnOn={
+            heldSound && !state.sounds[heldSound.id].enabled
+              ? () => turnOn(heldSound.id)
+              : undefined
+          }
+        />
+        <div className="master" data-place="master">
+          <Bar bind={bind(MASTER, "level")} />
+        </div>
+        <KeyBar
+          playing={state.playing}
+          onTogglePlayback={mixer.togglePlayback}
+          drift={state.drift}
+          sleepEndsAt={sleepEndsAt}
+          mixName={mixer.mixName}
+          open={sheet}
+          onOpen={(next) => (next === sheet ? closeSheet() : openSheet(next))}
+        />
+      </div>
     </div>
   );
 }
