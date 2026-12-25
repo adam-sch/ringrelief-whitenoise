@@ -324,6 +324,27 @@ describe("scene driver", () => {
     expect(root.dataset.scene).toBeUndefined();
   });
 
+  it("doesn't use up its tries while nothing may be drawn", () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const theme = createTheme();
+    const { push } = theme.frames;
+    theme.frames.push = () => {
+      throw new Error("broken");
+    };
+    driver.update(theme, PLAYING);
+    settle();
+    setMedia("forced-colors", true);
+    for (let i = 0; i <= MOST_RETRIES; i++) {
+      setHidden(true);
+      setHidden(false);
+      window.dispatchEvent(new Event("resize"));
+    }
+    theme.frames.push = push;
+    setMedia("forced-colors", false);
+    settle();
+    expect(root.dataset.scene).toBe("on");
+  });
+
   it("leaves a scene that is too slow with one picture after each change", () => {
     const theme = createTheme();
     theme.cost = BUDGET_MS + 10;

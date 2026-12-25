@@ -47,17 +47,25 @@ Owner tags: **[You]** = Adam · **[Claude]** = Claude Code · **[Both]** = needs
 - [x] **[Claude]** New options: the bars of "Loom 2: Ribbon" over the night keeper's valley,
       without strands (decision 45)
 - [x] **[You]** Choose one of the new options: all three, each as a theme (decision 47)
-- [ ] **[Claude]** Themes (ADR 0009), branch `feat/themes`, which replaces pull request #40:
-      shared controls, driver and picker first, then Lantern, Water and Timber
+- [x] **[Claude]** Themes (ADR 0009), built on branch `feat/themes`, which replaces pull request #40.
+      Not merged, not live. Preview: `http://hamhub:4101` (no sound there: that needs https)
   - [x] Theme machinery (ADR 0009) and shared controls for all three ways of the scale (ADR 0010)
   - [x] What the critics found in the controls: dead touches, double taps, words at rest
         (`e2e/touch.spec.js`)
-  - [ ] The scenes of Lantern, Water and Timber, on their own branches
-  - [ ] Browser tests that measure the finished pictures: contrast, brightness, time per picture
-- [ ] **[Claude]** The lifting-finger fix (a slow drag lost up to 2%) goes live with the next deploy;
+  - [x] The scenes of Lantern, Water and Timber
+  - [x] What the critics found in the pictures and by trying to break it (`e2e/screens.spec.js`)
+  - [x] Browser tests that measure the finished pictures: contrast, brightness, size of the
+        controls (`e2e/pictures.spec.js`)
+- [ ] **[You]** Say whether the themes go live: pull request, merge, deploy, and close #40
+- [ ] **[Claude]** Known limits of the themes, all small: in very large desktop windows Lantern is
+      slightly over its drawing budget; the longest names are cut after two lines in narrow places;
+      with many sounds the rows cover most of the picture
+- [ ] **[Both]** Never tried with the themes: a real phone, a whole night, battery use, Firefox,
+      Safari, a screen reader, the update of an installed version 1
+- [ ] **[Claude]** The lifting-finger fix (a slow drag lost up to 2%) is in `feat/themes`;
       version 1 still has the fault
 - [x] **[Claude]** A fourth design, more daring (decision 44): "The night keeper"
-- [ ] **[You]** Use the new design for a night on the phone and say what to change
+- [ ] **[You]** Once it is live: use the new design for a night on the phone and say what to change
 - [ ] **[You]** Try on the phone: the new sliders, the drift controls, a call or alarm interrupting playback, and whether levels sound as before
 - [ ] **[You]** Listen first to these loops, which measurements flagged (nobody has listened): `crickets-montenegro-beach` (sudden wave jumps), `fan-airplane-beijing-moscow` (probable voices), `wind-basement` (buzzer-like bursts), `heartbeat-61` (one beat repeated)
 - [ ] **[You]** Then these, which have events that could wake a sleeper: `thunder-storm`, `purr-loud`, `claude-fireplace`, `ocean-almeria`, `thunder-distant-storm`, `wind-cactus`, `thunder-country`

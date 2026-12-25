@@ -38,7 +38,9 @@ on a row that has just moved under it.
   click handler too, and the tests touch with a finger of true size.
 - **Nothing that was tapped becomes something else under the finger.** Words at the foot, the line
   that says what was loaded, a deleted mix and the themes keep their places. Where that is not
-  possible `use-double-taps.js` stops a second tap at the same place within half a second.
+  possible `use-double-taps.js` stops a second tap at the same place within half a second, if it
+  would hit another control than the first. Twice on the same control counts twice, unless the
+  control is marked with `data-once`.
 - **At rest** words and bars go down to half together, which leaves every word at 2:1 or more. The
   ground of a sheet stays. Nothing moves or is drawn again then: the drift is still heard, but the
   bars stand at their level until the screen wakes (`e2e/screens.spec.js`). Moving bars kept the

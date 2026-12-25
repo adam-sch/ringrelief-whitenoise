@@ -259,7 +259,8 @@ export function startSceneDriver(canvas, { readDrift, readNeedle }) {
   }
   /** Another size or a new look at the page: what went wrong may have been about the old one. */
   function tryAgain() {
-    if (!broken || retries >= MOST_RETRIES) return;
+    // Not while nothing may be drawn: that would use up a try for nothing.
+    if (!broken || retries >= MOST_RETRIES || document.hidden || mustNotDraw()) return;
     broken = false;
     retries++;
   }
@@ -271,7 +272,7 @@ export function startSceneDriver(canvas, { readDrift, readNeedle }) {
   /** Hidden and forced colors: nothing is drawn, and all of it is caught up with afterwards. */
   function handleViewChange() {
     if (mustNotDraw()) clear();
-    if (!document.hidden) tryAgain();
+    tryAgain();
     slowPictures = 0; // it may have been the phone that was busy, not the scene
     if (canDraw()) handlePlacesChange();
     else cancel();

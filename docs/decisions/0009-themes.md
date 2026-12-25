@@ -76,8 +76,10 @@ button; the picture fades over, and a second choice replaces the first.
 object, contrast of the token pairs, brightness by role (grounds, words, lit parts), rules that stay
 below their attribute, and scenes on a fake canvas with 0, 1, 5 and 12 sounds, every category, odd
 sizes and nothing in hand. Browser tests take the same path in each theme and measure what a
-unit test cannot: contrast of words over the finished picture, its mean brightness, the size of
-every control, time per picture, and that switching while playing leaves the sound alone.
+unit test cannot: contrast of words over the finished picture, its mean brightness and the size of
+every control (`e2e/pictures.spec.js`), and that switching while playing leaves the sound alone.
+The time per picture is not tested: a machine without a graphics chip says nothing about a phone.
+There the driver's budget is the guard.
 
 ## Rejected
 
