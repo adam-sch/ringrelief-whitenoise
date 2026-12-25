@@ -44,9 +44,12 @@ Owner tags: **[You]** = Adam · **[Claude]** = Claude Code · **[Both]** = needs
 - [x] **[Claude]** Build "One at a time" (decisions 42 and 43, ADR 0008)
 - [x] **[You]** Look at the four designs: change first (decision 45). Pull request #40 is not
       merged and version 1 stays live
-- [ ] **[Claude]** New options: the bars of "Loom 2: Ribbon" over the night keeper's valley,
+- [x] **[Claude]** New options: the bars of "Loom 2: Ribbon" over the night keeper's valley,
       without strands (decision 45)
-- [ ] **[You]** Choose one of the new options, or parts to combine
+- [ ] **[You]** Choose one of the new options, "Light", "Water" or "Timber", or parts to combine
+      (decision 46): https://claude.ai/artifact/PkBdtVmvgsysYMq8oxdXH8
+- [ ] **[Claude]** The lifting-finger fix (a slow drag lost up to 2%) goes live with the next deploy;
+      version 1 still has the fault
 - [x] **[Claude]** A fourth design, more daring (decision 44): "The night keeper"
 - [ ] **[You]** Use the new design for a night on the phone and say what to change
 - [ ] **[You]** Try on the phone: the new sliders, the drift controls, a call or alarm interrupting playback, and whether levels sound as before
