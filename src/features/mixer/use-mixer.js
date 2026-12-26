@@ -12,6 +12,7 @@ import { loadStars } from "./sound-browser";
 import { syncEngine } from "./sync-engine";
 import { usePersistedMix } from "./use-persisted-mix";
 import { useSavedData } from "./use-saved-data";
+import { endOf, held, HELD_FOR_MS, loadSleepTimer, running, storeSleepTimer } from "./sleep-timer";
 import { loadVolumeCap, storeVolumeCap } from "./volume-cap";
 
 /** The sleep timer fades out over its last minute. */
@@ -100,8 +101,9 @@ export function useMixer() {
   const error = problem ?? describeFailed(missing);
   /** @type {import("react").RefObject<ReturnType<typeof createAudioEngine> | null>} */
   const engineRef = useRef(null);
-  /** When the sleep timer stops playback (a Date.now() timestamp), or null if it's off. */
-  const [sleepEndsAt, setSleepEndsAt] = useState(/** @type {number | null} */ (null));
+  const [sleepTimer, setSleepTimer] = useState(() => loadSleepTimer(storage));
+  /** When it stops playback (a Date.now() timestamp), or null if it is off or held. */
+  const sleepEndsAt = endOf(sleepTimer);
   /** The mix in this page's link (`#mix=…`), offered until loaded or dismissed. */
   const [sharedLink, setSharedLink] = useState(readSharedLink);
   /** Name of the saved mix last loaded, shown on the lock screen. */
@@ -178,10 +180,20 @@ export function useMixer() {
     return () => window.removeEventListener("hashchange", handleHashChange);
   }, []);
 
+  useEffect(() => {
+    storeSleepTimer(sleepTimer, storage);
+    if (sleepTimer === null || !("heldAt" in sleepTimer)) return;
+    const forget = setTimeout(
+      () => setSleepTimer(null),
+      Math.max(0, sleepTimer.heldAt + HELD_FOR_MS - Date.now()),
+    );
+    return () => clearTimeout(forget);
+  }, [sleepTimer, storage]);
+
   // Sleep timer: fade out over the last SLEEP_FADE_SECONDS, then pause. The fade is
   // scheduled on the audio clock up front, because phones throttle page timers with the
-  // screen off; the pause only needs to happen eventually. Re-runs when playback starts,
-  // so a timer set while paused still gets its fade.
+  // screen off; the pause only needs to happen eventually. Re-runs when playback starts
+  // again after an interruption, during which the timer goes on.
   const onSleepTimerEnd = useEffectEvent(() => pause());
   useEffect(() => {
     if (sleepEndsAt === null) {
@@ -334,19 +346,21 @@ export function useMixer() {
     // Told directly, because after an interruption `state.playing` is already false: this
     // is what keeps the engine from resuming by itself.
     if (engineRef.current?.isInitialized) engineRef.current.pause();
-    setSleepEndsAt(null);
+    setSleepTimer((timer) => held(timer, Date.now())); // off if its time is up
     dispatch({ type: "pause" });
   }
 
   /** @param {number} minutes */
   function startSleepTimer(minutes) {
     if (engineRef.current?.isInitialized) engineRef.current.cancelSleepFade();
-    setSleepEndsAt(Date.now() + minutes * 60_000);
+    const now = Date.now();
+    const timer = { left: minutes * 60_000, heldAt: now };
+    setSleepTimer(state.playing ? running(timer, now) : timer);
   }
 
   function cancelSleepTimer() {
     if (engineRef.current?.isInitialized) engineRef.current.cancelSleepFade();
-    setSleepEndsAt(null);
+    setSleepTimer(null);
   }
 
   /** @param {number | null} cap */
@@ -361,7 +375,7 @@ export function useMixer() {
   }
 
   async function play() {
-    if (isSleepTimerOver()) setSleepEndsAt(null); // or it would pause again at once
+    if (isSleepTimerOver()) setSleepTimer(null); // or it would pause again at once
     try {
       engineRef.current ??= createAudioEngine({
         // The browser stopped the audio (a call, another app): show it as paused, so the
@@ -378,6 +392,7 @@ export function useMixer() {
       });
       await engineRef.current.init();
       clearError();
+      setSleepTimer((timer) => running(timer, Date.now()));
       dispatch({ type: "play" });
     } catch (cause) {
       setProblem(`Audio could not start: ${cause.message}`);
@@ -437,6 +452,7 @@ export function useMixer() {
       const summary = `The other sounds have a notch at ${Math.round(frequency)} Hz.`;
       setRecent({ kind: "notched", source: "saved", name: null, missing: 0, summary, undo });
     },
+    sleepTimer,
     sleepEndsAt,
     startSleepTimer,
     cancelSleepTimer,

@@ -147,7 +147,7 @@ for (const { id: theme, name: themeName, scale: way } of THEMES) {
 
       const timer = await openSheet(page, /^Timer/, "Sleep timer");
       await timer.getByRole("button", { name: "Stop after 30 minutes" }).click();
-      await expect(timer.getByRole("timer")).toBeVisible();
+      await expect(timer.getByText("Waits for Play, with 30:00 left.")).toBeVisible();
       await expect(page.getByRole("button", { name: "Timer, 30m left" })).toBeVisible();
 
       // Save it, change it, and get it back; also after a reload, with the theme.
@@ -164,6 +164,7 @@ for (const { id: theme, name: themeName, scale: way } of THEMES) {
       await page.reload();
       await expect(bars(page)).toHaveCount(3);
       expect(await storedMix(page)).toEqual(mix);
+      await expect(page.getByRole("button", { name: "Timer, 30m left" })).toBeVisible();
       await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
     });
 

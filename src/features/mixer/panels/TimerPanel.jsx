@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Bar } from "../Bar";
 import { describeMinutes, formatClock, formatRemaining } from "../describe";
+import { endOf, timeLeft } from "../sleep-timer";
 import { watchResting } from "../use-rest";
 import { Panel } from "./Panel";
 
@@ -14,17 +15,18 @@ const CHOICES = [
 ];
 
 /**
- * Stops playback after a while, fading out over the last minute.
+ * Stops playback after a while, fading out over the last minute. While nothing plays it waits.
  *
  * @param {object} props
  * @param {boolean} props.open
  * @param {() => void} props.onClose
- * @param {number | null} props.endsAt Date.now() timestamp, or null when off
+ * @param {import("../sleep-timer").SleepTimer | null} props.timer null when off
  * @param {object} props.bind what `Bar` needs
  * @param {(minutes: number) => void} props.onSet at once; 0 turns it off
  */
-export function TimerPanel({ open, onClose, endsAt, bind, onSet }) {
+export function TimerPanel({ open, onClose, timer, bind, onSet }) {
   const { value } = bind.held;
+  const endsAt = endOf(timer);
   return (
     <Panel open={open} title="Sleep timer" onClose={onClose}>
       <div role="group" aria-label="Stop after" className="quick">
@@ -44,13 +46,14 @@ export function TimerPanel({ open, onClose, endsAt, bind, onSet }) {
         <Bar bind={bind} />
         <div data-row="" className="sheet-part timer-end">
           <p className="panel-note">
-            {endsAt === null ? (
-              "The sound fades out over the last minute."
-            ) : (
+            {endsAt !== null ? (
               <Countdown endsAt={endsAt} />
-            )}
+            ) : (
+              timer && `Waits for Play, with ${formatRemaining(timeLeft(timer, 0))} left. `
+            )}{" "}
+            The sound fades out over the last minute.
           </p>
-          {endsAt !== null && (
+          {timer !== null && (
             <button type="button" onClick={() => onSet(0)} className="panel-word">
               Cancel timer
             </button>
@@ -86,7 +89,7 @@ function Countdown({ endsAt }) {
       <span role="timer" aria-live="off">
         Stops in {formatRemaining(Math.max(0, endsAt - now))}
       </span>
-      . The sound fades out over the last minute.
+      .
     </>
   );
 }

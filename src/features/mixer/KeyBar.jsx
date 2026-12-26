@@ -1,14 +1,19 @@
 import { useEffect, useState } from "react";
 import { shortDuration } from "./describe";
+import { timeLeft } from "./sleep-timer";
 
-/** @param {{ endsAt: number }} props Its own component so only this renders as time passes. */
-function TimeLeft({ endsAt }) {
+/**
+ * Its own component so only this renders as time passes.
+ *
+ * @param {{ sleepTimer: import("./sleep-timer").SleepTimer }} props
+ */
+function TimeLeft({ sleepTimer }) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 10_000);
     return () => clearInterval(timer);
   }, []);
-  const left = shortDuration(Math.max(0, Math.ceil((endsAt - now) / 60_000)));
+  const left = shortDuration(Math.ceil(timeLeft(sleepTimer, now) / 60_000));
   return (
     <>
       <span className="sr-only">Timer, </span>
@@ -27,13 +32,13 @@ function TimeLeft({ endsAt }) {
  * @param {boolean} props.playing
  * @param {() => void} props.onTogglePlayback
  * @param {boolean} props.drift
- * @param {number | null} props.sleepEndsAt
+ * @param {import("./sleep-timer").SleepTimer | null} props.sleepTimer
  * @param {string | null} props.mixName of the saved mix that is loaded
  * @param {string | null} props.open the sheet that is open
  * @param {(sheet: "timer" | "drift" | "mixes" | "sounds") => void} props.onOpen opens it, or
  *   closes it if it is open
  */
-export function KeyBar({ playing, onTogglePlayback, drift, sleepEndsAt, mixName, open, onOpen }) {
+export function KeyBar({ playing, onTogglePlayback, drift, sleepTimer, mixName, open, onOpen }) {
   /** @param {"timer" | "drift" | "mixes" | "sounds"} sheet */
   const opens = (sheet) => ({
     type: /** @type {const} */ ("button"),
@@ -44,13 +49,17 @@ export function KeyBar({ playing, onTogglePlayback, drift, sleepEndsAt, mixName,
   });
   return (
     <nav aria-label="Controls" className="keys">
-      <button {...opens("timer")} data-active={sleepEndsAt === null ? undefined : ""}>
+      <button {...opens("timer")} data-active={sleepTimer === null ? undefined : ""}>
         <svg viewBox="0 0 28 22" aria-hidden="true">
           <circle cx="14" cy="11" r="9" />
           <path d="M14 5.500V11l3.600 2.400" />
         </svg>
         <span>
-          {sleepEndsAt === null ? "Timer" : <TimeLeft key={sleepEndsAt} endsAt={sleepEndsAt} />}
+          {sleepTimer === null ? (
+            "Timer"
+          ) : (
+            <TimeLeft key={JSON.stringify(sleepTimer)} sleepTimer={sleepTimer} />
+          )}
         </span>
       </button>
       <button {...opens("drift")} data-active={drift ? "" : undefined}>

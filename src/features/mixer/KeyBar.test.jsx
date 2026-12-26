@@ -10,7 +10,7 @@ function keyBar(props) {
       playing={false}
       onTogglePlayback={() => {}}
       drift={false}
-      sleepEndsAt={null}
+      sleepTimer={null}
       mixName={null}
       open={null}
       onOpen={() => {}}
@@ -57,8 +57,8 @@ describe("KeyBar", () => {
 
   it("counts the sleep timer down", () => {
     vi.useFakeTimers();
-    const sleepEndsAt = Date.now() + 61 * 60_000;
-    const { rerender } = render(keyBar({ sleepEndsAt }));
+    const sleepTimer = { endsAt: Date.now() + 61 * 60_000 };
+    const { rerender } = render(keyBar({ sleepTimer }));
     expect(key(/^Timer/)).toHaveTextContent("Timer, 1h 1m left");
 
     act(() => vi.advanceTimersByTime(2 * 60_000));
