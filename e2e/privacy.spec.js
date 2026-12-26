@@ -27,7 +27,7 @@ test("talks to nobody else, and stores only its own settings on the device", asy
   await mixes.getByLabel("Mix name").fill("Evening");
   await mixes.getByRole("button", { name: "Save current mix" }).click();
   await openSheet(page, /^Timer/, "Sleep timer");
-  await expect(page.getByText("Works offline")).toBeAttached({ timeout: 60_000 });
+  await expect(page.locator("html")).toHaveAttribute("data-offline", "ready", { timeout: 60_000 });
 
   expect([...others]).toEqual([]);
   expect(sent).toEqual([]);
