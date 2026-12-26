@@ -244,22 +244,3 @@ export function startOffline({
     serviceWorker.removeEventListener("controllerchange", onNewWorker);
   };
 }
-
-/**
- * Short status for the header.
- *
- * @param {OfflineProgress} progress
- * @returns {string}
- */
-export function offlineLabel({ status, saved, total }) {
-  switch (status) {
-    case "ready":
-      return "Works offline";
-    case "saving":
-      return `Saving for offline: ${saved} of ${total}`;
-    case "waiting":
-      return "Offline once on Wi-Fi";
-    default:
-      return `Offline: ${saved} of ${total} saved`;
-  }
-}

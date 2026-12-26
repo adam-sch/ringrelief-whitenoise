@@ -76,10 +76,8 @@ const rowOf = (root, key) => root.querySelector(`[data-bar="${key}"]`);
  *
  * A theme draws the picture behind all that and says where the fine scale is: at the foot,
  * with its needle in the middle or under the knob, or in the row of the bar.
- *
- * @param {{ status?: import("react").ReactNode }} props `status` is the offline status
  */
-export default function Mixer({ status }) {
+export default function Mixer() {
   const mixer = useMixer();
   const { state, volumeCap, sleepEndsAt } = mixer;
   const { theme, isSaved: isThemeSaved } = useTheme();
@@ -365,11 +363,7 @@ export default function Mixer({ status }) {
       <Picture frame={frame} readDrift={mixer.readDrift} needleRef={needleRef} />
       <div ref={stageRef} tabIndex={-1} className="stage" onClick={handleStageClick}>
         <div className="scroller" data-scrolls="" inert={sheet !== null}>
-          <Head
-            stopsAt={state.playing ? sleepEndsAt : null}
-            status={status}
-            onThemes={() => openSheet("themes")}
-          />
+          <Head stopsAt={state.playing ? sleepEndsAt : null} onThemes={() => openSheet("themes")} />
           <Rows
             ids={rowIds}
             state={state}

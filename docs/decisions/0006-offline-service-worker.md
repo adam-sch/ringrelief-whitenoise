@@ -30,10 +30,12 @@ network is unavailable. The sounds are 43 loops, about 39 MB in all.
 - Build output, sounds and the worklet are served from the saved copy first. Sounds and
   the worklet have their content hash in the address (`?v=`, from
   `src/data/file-versions.json`, written by `pnpm versions` and checked by a test).
-- "Works offline" appears only when this build and every sound are saved.
+- The copy counts as ready only when this build and every sound are saved. The app doesn't show
+  it: since 2026-12-25 that is taken for granted (decision 53); the browser tests read it from
+  `data-offline` on the root element.
 - Where the browser says that the connection is metered (`navigator.connection`: cellular, or
   data saver), only the app itself is saved, so it opens offline with the sounds it makes itself;
-  the recordings wait for another connection, and the status says so. Added 2026-12-25 (decision 51).
+  the recordings wait for another connection. Added 2026-12-25 (decision 51).
 - The page asks for persistent storage, so the browser keeps the files when space runs
   low.
 
