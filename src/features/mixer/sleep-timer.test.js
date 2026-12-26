@@ -44,6 +44,7 @@ describe("sleep timer", () => {
     expect(loadSleepTimer(undefined, NOW + MINUTE)).toEqual({ left: 5 * MINUTE, heldAt: NOW });
     storeSleepTimer(null);
     expect(loadSleepTimer(undefined, NOW)).toBeNull();
+    expect(Object.keys(localStorage)).toEqual(["ringrelief:sleep-timer:v1"]); // nothing set aside
   });
 
   it.each(["7", '"x"', "{}", '{"left":-1,"heldAt":1}', '{"left":60000}', '{"endsAt":"soon"}', "{"])(

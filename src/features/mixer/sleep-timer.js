@@ -64,5 +64,6 @@ export function loadSleepTimer(storage = createSafeStorage(), now = Date.now()) 
 export function storeSleepTimer(timer, storage = createSafeStorage()) {
   // Off is what nothing stored means: a visit without a timer writes nothing.
   if (timer === null && readJson(storage, SLEEP_TIMER_KEY) === null) return;
-  writeJson(storage, SLEEP_TIMER_KEY, timer);
+  // Not null: another kind of value counts as damage, and the old one would be set aside.
+  writeJson(storage, SLEEP_TIMER_KEY, timer ?? {});
 }
