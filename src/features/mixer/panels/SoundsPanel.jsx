@@ -132,12 +132,7 @@ function Sounds({ view, onView, query, isOn, onToggle, stars, onStarsChange }) {
               )}
             </button>
           ))}
-          <button
-            type="button"
-            aria-expanded={all}
-            onClick={() => setAll(!all)}
-            className="categories-more"
-          >
+          <button type="button" onClick={() => setAll(!all)} className="categories-more">
             {all ? "Less" : "More"}
           </button>
         </div>

@@ -34,6 +34,12 @@
     }
   }
 
+  @media (width <= 380px) {
+    .sheet {
+      --edge: 22px;
+    }
+  }
+
   /* The foot is taller in one theme than in another. The themes to choose from must not move
      with it, so this sheet hangs from its top: just enough for the tallest foot. */
   .sheet[data-hangs] {
