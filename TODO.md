@@ -17,7 +17,7 @@ On the phone:
 - [ ] **[You]** Use the new design for a night on the phone and say what to change
 - [ ] **[You]** Try on the phone: the new sliders, the drift controls, a call or alarm interrupting playback, and whether levels sound as before
 - [ ] **[You]** On the phone: Android's Back goes one step back, and the first touch on the dimmed screen only wakes it
-- [ ] **[You]** On the phone: open the app once online, wait for "Works offline", then try it with Tailscale off
+- [ ] **[You]** On the phone: open the app online and leave it open for a few minutes, then try it with Tailscale off
 - [ ] **[You]** Try it on your Android phone at `https://hamhub.taileaf539.ts.net:8443` (Tailscale on)
 - [ ] **[You]** Check that playback continues on Android with the screen off
 - [ ] **[You]** On the phone: lock-screen controls appear, and play/pause from them works

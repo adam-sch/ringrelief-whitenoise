@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SOUNDS } from "@/data/sounds";
 import { NOISE_WORKLET_URL } from "@/lib/audio/constants";
-import { SOUND_URLS, loadedAppFiles, offlineLabel, pageScripts, startOffline } from "./offline";
+import { SOUND_URLS, loadedAppFiles, pageScripts, startOffline } from "./offline";
 
 const ORIGIN = "https://mixer.test";
 const MAIN = "/_next/static/chunks/main.js";
@@ -207,15 +207,5 @@ describe("startOffline", () => {
     const storage = { persist: vi.fn(() => Promise.resolve(true)) };
     start({ storage });
     expect(storage.persist).toHaveBeenCalled();
-  });
-});
-
-describe("offlineLabel", () => {
-  it.each([
-    ["saving", "Saving for offline: 12 of 43"],
-    ["incomplete", "Offline: 12 of 43 saved"],
-    ["ready", "Works offline"],
-  ])("%s", (status, label) => {
-    expect(offlineLabel({ status, saved: 12, total: 43 })).toBe(label);
   });
 });

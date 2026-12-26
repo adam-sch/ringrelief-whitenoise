@@ -23,7 +23,6 @@ const Mixer = dynamic(() => import("./Mixer"), {
   ),
 });
 
-/** @param {{ status: import("react").ReactNode }} props */
-export default function ClientMixer({ status }) {
-  return <Mixer status={status} />;
+export default function ClientMixer() {
+  return <Mixer />;
 }

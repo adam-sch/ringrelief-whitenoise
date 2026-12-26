@@ -45,7 +45,7 @@ describe("SoundsPanel", () => {
     render(<Harness />);
     expect(screen.queryByRole("switch")).toBeNull();
     expect(within(categories()).getAllByRole("button")).toHaveLength(
-      new Set(SOUNDS.map((s) => s.category)).size + 1,
+      new Set(SOUNDS.map((s) => s.category)).size + 2, // and "Starred" and "More"
     );
 
     await view("Night");

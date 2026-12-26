@@ -30,7 +30,9 @@ network is unavailable. The sounds are 43 loops, about 39 MB in all.
 - Build output, sounds and the worklet are served from the saved copy first. Sounds and
   the worklet have their content hash in the address (`?v=`, from
   `src/data/file-versions.json`, written by `pnpm versions` and checked by a test).
-- "Works offline" appears only when this build and every sound are saved.
+- The copy counts as ready only when this build and every sound are saved. The app doesn't show
+  it: since 2026-12-25 that is taken for granted (decision 53); the browser tests read it from
+  `data-offline` on the root element.
 - The page asks for persistent storage, so the browser keeps the files when space runs
   low.
 
