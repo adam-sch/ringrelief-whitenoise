@@ -7,8 +7,6 @@ Owner tags: **[You]** = Adam · **[Claude]** = Claude Code · **[Both]** = needs
 
 Decide:
 
-- [ ] **[You]** Pull request #43: one tap on Play starts pink noise, and the recordings wait for Wi-Fi.
-      Merge and deploy it?
 - [ ] **[You]** The sleep timer, as it has always been: Pause or a reload cancels it without a word, and
       it counts down before Play is pressed. Keep it so, or let it wait and go on?
 
