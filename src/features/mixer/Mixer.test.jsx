@@ -927,6 +927,21 @@ describe("Mixer", () => {
       expect(screen.queryByRole("button", { name: "Load Bedtime" })).not.toBeInTheDocument();
     });
 
+    it("starts with pink noise when no sound is on, and leaves a mix alone", async () => {
+      const { page } = setUp();
+      await page.click("Play");
+      expect(await screen.findByRole("button", { name: "Pause" })).toBeInTheDocument();
+      expect(screen.getAllByRole("slider", { name: / level$/ })).toHaveLength(1);
+      const level = screen.getByRole("slider", { name: "Pink noise level" });
+      expect(level).toHaveValue("80");
+
+      fireEvent.change(level, { target: { value: "30" } });
+      await page.click("Pause");
+      await page.click("Play");
+      expect(screen.getAllByRole("slider", { name: / level$/ })).toHaveLength(1);
+      expect(screen.getByRole("slider", { name: "Pink noise level" })).toHaveValue("30");
+    });
+
     it("toggles playback with the space bar, but not while a control has focus", async () => {
       const user = userEvent.setup();
       render(<Mixer />);

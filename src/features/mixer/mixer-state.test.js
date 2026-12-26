@@ -54,6 +54,17 @@ describe("mixerReducer", () => {
     expect(state.sounds["white-noise"]).toBe(initial.sounds["white-noise"]);
   });
 
+  it("starts with a sound at the given volume only when no volume was set before", () => {
+    const start = { type: "startWith", id: "white-noise", volume: 0.8 };
+    const started = (state) => mixerReducer(state, start).sounds["white-noise"];
+
+    expect(started(initial)).toMatchObject({ enabled: true, volume: 0.8 });
+    const set = { type: "setSoundVolume", id: "white-noise", volume: 0.2 };
+    expect(started(mixerReducer(initial, set))).toMatchObject({ enabled: true, volume: 0.2 });
+    const louder = mixerReducer(initial, { type: "setMasterVolume", volume: 1 });
+    expect(started(louder)).toMatchObject({ enabled: true, volume: 0.5 });
+  });
+
   it("clamps volumes to 0–1", () => {
     expect(mixerReducer(initial, { type: "setMasterVolume", volume: 1.5 }).masterVolume).toBe(1);
     expect(

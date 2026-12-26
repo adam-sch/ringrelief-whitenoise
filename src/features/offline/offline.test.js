@@ -162,6 +162,44 @@ describe("startOffline", () => {
     });
   });
 
+  it("leaves the sounds for later on a metered connection, but saves the app", async () => {
+    const connection = Object.assign(new EventTarget(), { type: "cellular", saveData: false });
+    start({ connection });
+    await waitForStatus("waiting");
+    expect(serviceWorker.saved).toContain(MAIN);
+    expect(serviceWorker.saved).toContain(NOISE_WORKLET_URL);
+    expect(SOUND_URLS.filter((url) => serviceWorker.saved.has(url))).toEqual([]);
+
+    const adopts = () => serviceWorker.messages.filter(({ type }) => type === "adopt");
+    await vi.waitFor(() => expect(adopts()).toHaveLength(1));
+    expect(adopts()[0].keepOld).toBe(true);
+
+    connection.type = "wifi";
+    await vi.waitFor(() => {
+      connection.dispatchEvent(new Event("change"));
+      expect(lastProgress().status).toBe("ready");
+    });
+    expect(SOUND_URLS.filter((url) => !serviceWorker.saved.has(url))).toEqual([]);
+  });
+
+  it("doesn't keep the page on a metered connection when a file of the app is missing", async () => {
+    serviceWorker.broken.add(MAIN);
+    start({ connection: { type: "cellular" } });
+    await waitForStatus("waiting");
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(serviceWorker.messages.map(({ type }) => type)).not.toContain("adopt");
+  });
+
+  it("stops in the middle when the connection becomes metered", async () => {
+    const connection = Object.assign(new EventTarget(), { type: "wifi", saveData: false });
+    onProgress.mockImplementation(({ saved }) => {
+      if (saved > 20) connection.saveData = true;
+    });
+    start({ connection });
+    await waitForStatus("waiting");
+    expect(lastProgress().saved).toBeLessThan(40);
+  });
+
   it("tries again when a new service worker takes over from one that doesn't answer", async () => {
     vi.useFakeTimers();
     try {

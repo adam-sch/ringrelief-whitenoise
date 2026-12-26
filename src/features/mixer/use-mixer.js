@@ -18,6 +18,12 @@ import { loadVolumeCap, storeVolumeCap } from "./volume-cap";
 export const SLEEP_FADE_SECONDS = 60;
 
 /**
+ * What Play starts with when no sound is on. The app makes it itself, so it needs no download.
+ * With the default master volume its gain is 24 dB below full (0.8³ × 0.5³, see volumeToGain).
+ */
+export const STARTER = Object.freeze({ id: "pink-noise", volume: 0.8 });
+
+/**
  * Runs `syncEngine` and reports both ways it can fail: by throwing, or by returning a
  * `play()` that fails later.
  *
@@ -379,7 +385,10 @@ export function useMixer() {
   }
 
   function togglePlayback() {
-    return state.playing ? pause() : play();
+    if (state.playing) return pause();
+    // Somebody who has just opened the app at night gets sound with one tap.
+    if (activeLabels.length === 0) dispatch({ type: "startWith", ...STARTER });
+    return play();
   }
 
   return {

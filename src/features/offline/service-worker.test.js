@@ -184,6 +184,23 @@ describe("service worker", () => {
     expect([...cache.files.keys()].sort()).toEqual(["/", scriptOf("two"), "/sounds/waves.ogg"]);
   });
 
+  it("opens a new build offline with the old sounds while the new ones are still to come", async () => {
+    const [old, next] = [`${SOUND}?v=1`, `${SOUND}?v=2`];
+    server[old] = "old rain";
+    await runBuild("one", { sounds: [old] });
+    deploy("two");
+    await openPage();
+    const scripts = [scriptOf("two")];
+    await ask({ type: "save", urls: scripts });
+    const adopt = { type: "adopt", scripts, app: scripts, sounds: [next], keepOld: true };
+    expect(await ask(adopt)).toEqual({ current: true });
+    expect(cache.files.has(scriptOf("one"))).toBe(false);
+
+    goOffline();
+    expect(await openPage()).toBe(pageFor("two"));
+    expect(await (await request(next)).text()).toBe("old rain");
+  });
+
   it("doesn't let an older tab adopt a newer page or drop its files", async () => {
     await runBuild("one");
     deploy("two");

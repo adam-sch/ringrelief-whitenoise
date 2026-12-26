@@ -41,6 +41,7 @@ export function Rows({ ids, state, bind, onTurnOn, onPick }) {
     return (
       <div className="rows-empty" data-place="rows">
         <p>No sounds are on.</p>
+        <p>Play starts with pink noise.</p>
         <button type="button" onClick={onPick}>
           Pick some
         </button>

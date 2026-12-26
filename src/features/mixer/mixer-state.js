@@ -52,6 +52,7 @@ export const FREQUENCY_RANGE = Object.freeze({ min: 125, max: 16_000 });
  *   | { type: "pause" }
  *   | { type: "setMasterVolume", volume: number }
  *   | { type: "setMasterBalance", balance: number }
+ *   | { type: "startWith", id: string, volume: number }
  *   | { type: "toggleSound", id: string }
  *   | { type: "setSoundVolume", id: string, volume: number }
  *   | { type: "setSoundBalance", id: string, balance: number }
@@ -149,6 +150,16 @@ export function mixerReducer(state, action) {
       return { ...state, masterVolume: clamp(action.volume, 0, 1) };
     case "setMasterBalance":
       return { ...state, masterBalance: clamp(action.balance, -1, 1) };
+    // The volume is only used while this sound and the master volume are both at their
+    // defaults: with the master turned up, it would be a sudden jump.
+    case "startWith": {
+      const untouched = state.masterVolume === DEFAULT_MASTER_VOLUME;
+      return updateSound(state, action.id, (sound) => ({
+        ...sound,
+        enabled: true,
+        volume: untouched && sound.volume === DEFAULT_SOUND_VOLUME ? action.volume : sound.volume,
+      }));
+    }
     case "toggleSound":
       return updateSound(state, action.id, (sound) => ({ ...sound, enabled: !sound.enabled }));
     case "setSoundVolume":

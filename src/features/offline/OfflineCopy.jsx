@@ -22,6 +22,7 @@ export function OfflineCopy({ enabled = process.env.NODE_ENV === "production" })
       // The mixer loads after the page (see ClientMixer), so its files need naming too.
       loadApp: () => import("@/features/mixer/Mixer"),
       storage: navigator.storage,
+      connection: navigator.connection,
       onProgress: ({ status }) => {
         document.documentElement.dataset.offline = status;
       },
