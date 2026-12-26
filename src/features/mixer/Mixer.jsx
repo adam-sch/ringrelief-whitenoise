@@ -79,7 +79,7 @@ const rowOf = (root, key) => root.querySelector(`[data-bar="${key}"]`);
  */
 export default function Mixer() {
   const mixer = useMixer();
-  const { state, volumeCap, sleepEndsAt } = mixer;
+  const { state, volumeCap, sleepTimer, sleepEndsAt } = mixer;
   const { theme, isSaved: isThemeSaved } = useTheme();
   const opensInRow = theme.scale === "row";
   const history = useHistory(mixer.mixCount);
@@ -102,7 +102,7 @@ export default function Mixer() {
   const timer = useTimerSetting({
     shown: sheet === "timer",
     dragging: dragging !== null,
-    endsAt: sleepEndsAt,
+    timer: sleepTimer,
     onStart: mixer.startSleepTimer,
     onCancel: mixer.cancelSleepTimer,
   });
@@ -425,7 +425,7 @@ export default function Mixer() {
         <TimerPanel
           open={sheet === "timer"}
           onClose={closeSheet}
-          endsAt={sleepEndsAt}
+          timer={sleepTimer}
           bind={bind(TIMER, "timer")}
           onSet={timer.set}
         />
@@ -506,7 +506,7 @@ export default function Mixer() {
           playing={state.playing}
           onTogglePlayback={mixer.togglePlayback}
           drift={state.drift}
-          sleepEndsAt={sleepEndsAt}
+          sleepTimer={sleepTimer}
           mixName={mixer.mixName}
           open={sheet}
           onOpen={(next) => (next === sheet ? closeSheet() : openSheet(next))}

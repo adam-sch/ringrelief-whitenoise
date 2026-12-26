@@ -1012,6 +1012,37 @@ describe("Mixer", () => {
       expect(saved().sounds["white-noise"].steady).toBe(false);
     });
 
+    it("holds the sleep timer over a pause and a reload, and goes on with Play", async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      try {
+        const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+        const { unmount } = render(<Mixer />);
+        const page = mixerPage(user);
+        await page.open("Sleep timer");
+        await page.click("Stop after 15 minutes");
+        expect(screen.getByText(/^Waits for Play, with 15:00 left/)).toBeInTheDocument();
+        act(() => vi.advanceTimersByTime(20 * 60_000)); // doesn't count before Play
+        await user.click(screen.getByRole("button", { name: "Play" }));
+        expect(await screen.findByRole("timer")).toHaveTextContent(/^Stops in 1[45]:/);
+
+        act(() => vi.advanceTimersByTime(5 * 60_000));
+        await user.click(screen.getByRole("button", { name: "Pause" }));
+        act(() => vi.advanceTimersByTime(30 * 60_000));
+        expect(page.keyOf("Sleep timer")).toHaveTextContent("10m");
+
+        unmount();
+        render(<Mixer />);
+        expect(page.keyOf("Sleep timer")).toHaveTextContent("10m");
+        await user.click(screen.getByRole("button", { name: "Play" }));
+        expect(await screen.findByText(/^Stops at/, { selector: "header p" })).toBeInTheDocument();
+        act(() => vi.advanceTimersByTime(10 * 60_000));
+        expect(screen.getByRole("button", { name: "Play" })).toBeInTheDocument();
+        expect(page.keyOf("Sleep timer")).toHaveTextContent("Timer");
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
     it("fades out and pauses when the sleep timer ends", async () => {
       vi.useFakeTimers({ shouldAdvanceTime: true });
       try {

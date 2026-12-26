@@ -1,14 +1,16 @@
 import { useEffect, useEffectEvent, useState } from "react";
 import { SCALES } from "./scales";
+import { timeLeft } from "./sleep-timer";
 
 /** Keys and the wheel set the timer once they rest this long, not at every step on the way. */
 export const SETTLE_MS = 400;
 
-/** @param {number | null} endsAt @returns {number} whole minutes, as its bar can show them */
-const minutesLeft = (endsAt) =>
-  endsAt === null
-    ? 0
-    : Math.min(SCALES.timer.max, Math.max(0, Math.ceil((endsAt - Date.now()) / 60_000)));
+/**
+ * @param {import("./sleep-timer").SleepTimer | null} timer
+ * @returns {number} whole minutes, as its bar can show them
+ */
+const minutesLeft = (timer) =>
+  Math.min(SCALES.timer.max, Math.ceil(timeLeft(timer, Date.now()) / 60_000));
 
 /**
  * The sleep timer as a value that a bar can set. While a finger or a key is still choosing,
@@ -17,23 +19,23 @@ const minutesLeft = (endsAt) =>
  * @param {object} options
  * @param {boolean} options.shown whether its bar can be seen
  * @param {boolean} options.dragging
- * @param {number | null} options.endsAt Date.now() timestamp, or null when off
+ * @param {import("./sleep-timer").SleepTimer | null} options.timer null when off
  * @param {(minutes: number) => void} options.onStart
  * @param {() => void} options.onCancel
  */
-export function useTimerSetting({ shown, dragging, endsAt, onStart, onCancel }) {
-  const [left, setLeft] = useState(() => minutesLeft(endsAt));
+export function useTimerSetting({ shown, dragging, timer, onStart, onCancel }) {
+  const [left, setLeft] = useState(() => minutesLeft(timer));
   /** Minutes on the bar that are not the timer's yet. */
   const [draft, setDraft] = useState(/** @type {number | null} */ (null));
 
   // Every second, but only a new minute renders anything.
   useEffect(() => {
     if (!shown) return;
-    const look = () => setLeft(minutesLeft(endsAt));
+    const look = () => setLeft(minutesLeft(timer));
     look();
     const interval = setInterval(look, 1000);
     return () => clearInterval(interval);
-  }, [shown, endsAt]);
+  }, [shown, timer]);
 
   /** @param {number} minutes */
   function set(minutes) {
@@ -50,8 +52,8 @@ export function useTimerSetting({ shown, dragging, endsAt, onStart, onCancel }) 
   });
   useEffect(() => {
     if (draft === null || dragging) return;
-    const timer = setTimeout(() => settle(draft), SETTLE_MS);
-    return () => clearTimeout(timer);
+    const settling = setTimeout(() => settle(draft), SETTLE_MS);
+    return () => clearTimeout(settling);
   }, [draft, dragging]);
 
   return { minutes: draft ?? left, set, setDraft };

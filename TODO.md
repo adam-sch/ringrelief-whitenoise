@@ -5,11 +5,6 @@ Owner tags: **[You]** = Adam · **[Claude]** = Claude Code · **[Both]** = needs
 
 ## Waiting on Adam
 
-Decide:
-
-- [ ] **[You]** The sleep timer, as it has always been: Pause or a reload cancels it without a word, and
-      it counts down before Play is pressed. Keep it so, or let it wait and go on?
-
 On the phone:
 
 - [ ] **[You]** Use the new design for a night on the phone and say what to change
@@ -20,13 +15,15 @@ On the phone:
 - [ ] **[You]** Check that playback continues on Android with the screen off
 - [ ] **[You]** On the phone: lock-screen controls appear, and play/pause from them works
 
-By ear, or whenever:
+## Before launch
 
-- [ ] **[You]** Listen first to these loops, which measurements flagged (nobody has listened): `crickets-montenegro-beach` (sudden wave jumps), `fan-airplane-beijing-moscow` (probable voices), `wind-basement` (buzzer-like bursts), `heartbeat-61` (one beat repeated)
-- [ ] **[You]** Then these, which have events that could wake a sleeper: `thunder-storm`, `purr-loud`, `claude-fireplace`, `ocean-almeria`, `thunder-distant-storm`, `wind-cactus`, `thunder-country`
-- [ ] **[You]** Remove recordings you don't like (delete the catalog entry, its file in `public/sounds/`, and its row in `docs/sounds.md`)
-- [ ] **[You]** Try Claude's corner; keep, change, or drop each feature
-- [ ] **[You]** Listen to the new loops and prune; adjust curated picks with stars
+Far off, and more will come (decisions 52, 55 and 56). Nothing here is to be done yet.
+
+- [ ] **[You]** Review the sounds, first the ones that measurements flagged (nobody has listened): `crickets-montenegro-beach` (sudden wave jumps), `fan-airplane-beijing-moscow` (probable voices), `wind-basement` (buzzer-like bursts), `heartbeat-61` (one beat repeated)
+- [ ] **[You]** Then those with events that could wake a sleeper: `thunder-storm`, `purr-loud`, `claude-fireplace`, `ocean-almeria`, `thunder-distant-storm`, `wind-cactus`, `thunder-country`
+- [ ] **[You]** Then the rest, and Claude's corner. To remove one: its catalog entry, its file in `public/sounds/`, and its row in `docs/sounds.md`
+- [ ] **[You]** Choose the open-source license for the code
+- [ ] **[Claude]** Link `public/licenses.txt` from the app
 
 ## Now — Foundation (Phase 1)
 

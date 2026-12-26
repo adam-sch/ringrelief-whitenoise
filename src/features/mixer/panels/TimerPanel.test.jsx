@@ -12,18 +12,18 @@ const onCancel = vi.fn();
 
 function Harness() {
   const [dragging, setDragging] = useState(null);
-  const [endsAt, setEndsAt] = useState(/** @type {number | null} */ (null));
+  const [sleepTimer, setSleepTimer] = useState(null);
   const timer = useTimerSetting({
     shown: true,
     dragging: dragging !== null,
-    endsAt,
+    timer: sleepTimer,
     onStart(minutes) {
       onStart(minutes);
-      setEndsAt(Date.now() + minutes * 60_000);
+      setSleepTimer({ endsAt: Date.now() + minutes * 60_000 });
     },
     onCancel() {
       onCancel();
-      setEndsAt(null);
+      setSleepTimer(null);
     },
   });
   const bind = fakeBind("timer", "timer", {
@@ -34,7 +34,7 @@ function Harness() {
     onChanged: (from, to) => (from === to ? timer.setDraft(null) : timer.set(to)),
     onStep: timer.setDraft,
   });
-  return <TimerPanel open onClose={() => {}} endsAt={endsAt} bind={bind} onSet={timer.set} />;
+  return <TimerPanel open onClose={() => {}} timer={sleepTimer} bind={bind} onSet={timer.set} />;
 }
 
 const slider = () => screen.getByRole("slider", { name: "Stop after" });
