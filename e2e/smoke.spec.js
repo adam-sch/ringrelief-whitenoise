@@ -22,6 +22,24 @@ test("loads with the mixer, and credits a recording in its details", async ({ pa
   await expect(ocean.getByRole("link", { name: /^CC/ })).toBeInViewport();
 });
 
+test("opens the sounds on a phone with a few categories, the rest behind More", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await turnOn(page, "Cat purring loudly");
+  const sounds = await openSheet(page, "Add", "Sounds");
+  const categories = sounds.getByRole("group", { name: "Category" }).getByRole("button");
+  await expect(categories.filter({ hasText: "Rain" })).toBeInViewport({ ratio: 1 });
+  await expect(categories.filter({ hasText: "Heartbeat" })).toBeHidden();
+  await expect(categories.filter({ hasText: "Purring" })).toBeVisible(); // one of them is on
+
+  await categories.filter({ hasText: "More" }).tap();
+  await expect(categories.filter({ hasText: "Heartbeat" })).toBeVisible();
+  await closeSheet(sounds);
+  await openSheet(page, "Add", "Sounds");
+  await expect(categories.filter({ hasText: "Heartbeat" })).toBeHidden();
+});
+
 test("plays generated noise and a recording", async ({ page }) => {
   await page.goto("/");
   const loop = page.waitForResponse((response) => response.url().includes("/sounds/"));
@@ -104,7 +122,7 @@ test("opens a shared mix link in another browser", async ({ page, context, brows
 test("works offline after the first visit", async ({ page, context }) => {
   test.setTimeout(120_000);
   await page.goto("/");
-  await expect(page.getByText("Works offline")).toBeVisible({ timeout: 90_000 });
+  await expect(page.locator("html")).toHaveAttribute("data-offline", "ready", { timeout: 90_000 });
 
   await context.setOffline(true);
   // Something never saved must fail, which proves the network is really gone.

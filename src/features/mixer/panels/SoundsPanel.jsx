@@ -34,12 +34,14 @@ export function SoundsPanel({ open, onClose, ...sounds }) {
   const [view, setView] = useState(/** @type {string | null} */ (null));
   const [query, setQuery] = useState("");
   const [wasOpen, setWasOpen] = useState(open);
+  const [visit, setVisit] = useState(0);
   if (open !== wasOpen) {
     setWasOpen(open);
     // It opens on the menu, with nothing searched for.
     if (open) {
       setView(null);
       setQuery("");
+      setVisit(visit + 1);
     }
   }
   const isInside = open && view !== null;
@@ -67,13 +69,16 @@ export function SoundsPanel({ open, onClose, ...sounds }) {
         )
       }
     >
-      <Sounds view={view} onView={setView} query={query} {...sounds} />
+      <Sounds key={visit} view={view} onView={setView} query={query} {...sounds} />
     </Panel>
   );
 }
 
 function Sounds({ view, onView, query, isOn, onToggle, stars, onStarsChange }) {
   const [detailed, setDetailed] = useState(/** @type {string | null} */ (null));
+  // On a phone the menu has only the common categories at first (lists.css); a larger screen
+  // shows all of them, and no "More".
+  const [all, setAll] = useState(false);
 
   // What the starred view shows is settled when it opens, so a sound that is turned off
   // or loses its star stays where it was, and a slip can be put right with a second tap.
@@ -100,14 +105,21 @@ function Sounds({ view, onView, query, isOn, onToggle, stars, onStarsChange }) {
   return (
     <div className="sounds">
       {view === null && !search && (
-        <div key="menu" role="group" aria-label="Category" className="categories panel-arrive">
+        <div
+          key="menu"
+          role="group"
+          aria-label="Category"
+          data-all={all ? "" : undefined}
+          className="categories panel-arrive"
+        >
           <button type="button" onClick={() => show(STARRED)}>
             Starred
           </button>
-          {CATEGORY_LIST.map(({ id, short }) => (
+          {CATEGORY_LIST.map(({ id, short, common }) => (
             <button
               key={id}
               type="button"
+              data-rare={common || soundsIn(id).some((sound) => isOn(sound.id)) ? undefined : ""}
               onClick={() => show(id)}
               style={{ "--dye": `var(--dye-${id}, var(--bar))` }}
             >
@@ -120,6 +132,14 @@ function Sounds({ view, onView, query, isOn, onToggle, stars, onStarsChange }) {
               )}
             </button>
           ))}
+          <button
+            type="button"
+            aria-expanded={all}
+            onClick={() => setAll(!all)}
+            className="categories-more"
+          >
+            {all ? "Less" : "More"}
+          </button>
         </div>
       )}
       {search && view === null && found.length === 0 && (

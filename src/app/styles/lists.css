@@ -26,6 +26,32 @@
     text-align: left;
   }
 
+  .categories-more {
+    color: var(--muted);
+  }
+
+  @media (width >= 600px) {
+    .categories .categories-more {
+      display: none;
+    }
+  }
+
+  /* On a phone: closer together, and only the common ones until "More". */
+  @media (width < 600px) {
+    .categories {
+      grid-template-columns: 1fr 1fr;
+      padding-top: 6px;
+    }
+
+    .categories button {
+      min-height: 46px;
+    }
+
+    .categories:not([data-all]) [data-rare] {
+      display: none;
+    }
+  }
+
   /* Something in there is on. */
   .lamp {
     flex: none;
