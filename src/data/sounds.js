@@ -26,25 +26,26 @@ import { versionedUrl } from "./file-versions";
 /**
  * Display order and headings of the categories. `short` labels the category's tab in
  * the sound browser. The recording categories follow the sound library's own
- * (tools/sounds/grab.py); a category with no sounds yet is not shown.
+ * (tools/sounds/grab.py); a category with no sounds yet is not shown. On a phone the list opens
+ * with the `common` ones.
  *
- * @type {readonly { id: SoundCategory, label: string, short: string }[]}
+ * @type {readonly { id: SoundCategory, label: string, short: string, common?: boolean }[]}
  */
 export const CATEGORIES = Object.freeze([
-  { id: "noise", label: "Noise", short: "Noise" },
-  { id: "tone", label: "Tone", short: "Tone" },
-  { id: "rain", label: "Rain", short: "Rain" },
-  { id: "thunder", label: "Thunder", short: "Thunder" },
-  { id: "ocean", label: "Ocean", short: "Ocean" },
-  { id: "stream", label: "Streams and rivers", short: "Streams" },
+  { id: "noise", label: "Noise", short: "Noise", common: true },
+  { id: "tone", label: "Tone", short: "Tone", common: true },
+  { id: "rain", label: "Rain", short: "Rain", common: true },
+  { id: "thunder", label: "Thunder", short: "Thunder", common: true },
+  { id: "ocean", label: "Ocean", short: "Ocean", common: true },
+  { id: "stream", label: "Streams and rivers", short: "Streams", common: true },
   { id: "waterfall", label: "Waterfalls", short: "Waterfalls" },
   { id: "shower", label: "Shower and running water", short: "Shower" },
   { id: "underwater", label: "Underwater", short: "Underwater" },
-  { id: "wind", label: "Wind", short: "Wind" },
-  { id: "night", label: "Crickets and night insects", short: "Night" },
+  { id: "wind", label: "Wind", short: "Wind", common: true },
+  { id: "night", label: "Crickets and night insects", short: "Night", common: true },
   { id: "forest", label: "Forest", short: "Forest" },
-  { id: "fire", label: "Fire", short: "Fire" },
-  { id: "fan", label: "Fans and air conditioning", short: "Fans" },
+  { id: "fire", label: "Fire", short: "Fire", common: true },
+  { id: "fan", label: "Fans and air conditioning", short: "Fans", common: true },
   { id: "appliance", label: "Appliances", short: "Appliances" },
   { id: "vehicle", label: "Vehicles", short: "Vehicles" },
   { id: "hum", label: "Room tone and hum", short: "Hum" },
